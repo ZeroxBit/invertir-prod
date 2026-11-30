@@ -1,0 +1,12 @@
+// Esquema de Prisma compartido por apps/api y (más adelante) apps/worker.
+// Vive en la raíz del monorepo a propósito; la CLI se invoca con `--schema ../../prisma/schema.prisma`.
+// Los modelos se añaden en la Fase 1.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}

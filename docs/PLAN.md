@@ -1,0 +1,301 @@
+# Plan — Invertir Pro
+
+Aplicación web de mercados financieros para consultar cotizaciones, ver gráficos y analizar acciones, con funciones similares a las de un portal como investing.com (portada de mercados, ficha de cada activo, análisis técnico, fundamentales, calendarios, screener, watchlists, portafolio y alertas).
+
+> **Límites importantes**
+> - Se replican *funcionalidades*, no la marca, el diseño ni los contenidos de investing.com. Identidad visual propia.
+> - **No se extraen datos de investing.com** (scraping): sus términos lo prohíben. Todos los datos vienen de proveedores con licencia.
+> - La app muestra información, no da asesoría de inversión. Llevará un aviso visible y dirá cuánto retraso tiene cada dato.
+
+---
+
+## 1. Funcionalidades
+
+### 1.1 Portada de mercados
+- Índices principales de EE.UU.: S&P 500, Nasdaq, Dow Jones y Russell 2000. Si el plan del proveedor no incluye índices, se muestran con sus ETF equivalentes (SPY, QQQ, DIA, IWM).
+- Divisas (EUR/USD, USD/MXN…), materias primas (oro, petróleo…), cripto y bonos del Tesoro de EE.UU.
+- Mayores alzas, mayores bajas y acciones más negociadas.
+- Mini-gráfico (sparkline) en cada fila.
+- Titulares de noticias y próximos eventos del calendario.
+
+### 1.2 Ficha de activo (acción)
+Cabecera en tiempo real con precio, cambio, cambio %, rango del día, rango de 52 semanas, volumen, capitalización y P/E. Pestañas:
+
+| Pestaña | Contenido |
+|---|---|
+| Resumen | Datos clave, mini-gráfico, resumen técnico, noticias recientes |
+| Gráfico | Gráfico interactivo completo (ver §2) |
+| Datos históricos | Tabla OHLCV por día, semana o mes, rango de fechas y descarga CSV* |
+| Finanzas | Estado de resultados, balance y flujo de efectivo, anuales y trimestrales |
+| Ratios | Valoración, rentabilidad, liquidez y endeudamiento (P/E, EV/EBITDA, ROE, ROIC, márgenes…) |
+| Dividendos | Historial, rendimiento y fechas ex-dividendo |
+| Resultados | EPS e ingresos reales frente a estimados, próxima fecha de reporte |
+| Análisis técnico | Resumen de señales, medias móviles, osciladores y puntos pivote (ver §1.3) |
+| Perfil | Descripción, sector, industria, empleados, directivos y sitio web |
+| Noticias | Noticias del activo |
+
+\* Solo si la licencia del proveedor permite la redistribución.
+
+### 1.3 Análisis técnico
+- **Resumen** por temporalidad (5m, 15m, 1h, 5h, 1D, 1S, 1M): Compra fuerte / Compra / Neutral / Venta / Venta fuerte, con indicador tipo velocímetro.
+- **Medias móviles**: MA5, MA10, MA20, MA50, MA100 y MA200, simples y exponenciales, cada una con su señal.
+- **Osciladores**: RSI(14), Estocástico, StochRSI, MACD, ADX, Williams %R, CCI, ATR, ROC, Ultimate Oscillator y Bull/Bear Power.
+- **Puntos pivote**: clásico, Fibonacci, Camarilla, Woodie y DeMark.
+- Las reglas de cada señal (por ejemplo, RSI > 70 indica sobrecompra) se documentan y se configuran en un solo lugar.
+
+### 1.4 Descubrimiento
+- **Buscador global** con autocompletado por símbolo, nombre o ISIN.
+- **Screener**: filtros por país, bolsa, sector, industria, capitalización, P/E, rendimiento por dividendo, cambio %, RSI, volumen…; columnas configurables; filtros guardables.
+- **Calendarios**: económico (importancia, dato real, previsión y anterior), resultados, dividendos, splits y salidas a bolsa.
+- **Noticias**: agregadas del proveedor, siempre con su fuente.
+- **Herramientas**: mapa de calor del mercado (por sector o índice), conversor de divisas y comparador de acciones.
+
+### 1.5 Funciones de usuario
+- Registro e inicio de sesión.
+- **Watchlists**: varias listas, cotizaciones en vivo y columnas configurables.
+- **Portafolio**: registro manual de compras, ventas y dividendos; posiciones, costo promedio, ganancia o pérdida realizada y no realizada, gráfico del valor del portafolio y de su distribución.
+- **Alertas** de precio, de cambio % o de indicador (por ejemplo, RSI < 30), con aviso en la app y por correo.
+- Guardado de la configuración de gráficos (indicadores, temporalidad y tipo).
+
+### 1.6 Fuera del MVP (fases posteriores)
+Herramientas de dibujo en el gráfico, comentarios y comunidad, planes de pago, app móvil y análisis profundo de forex o cripto.
+
+---
+
+## 2. Gráficos
+
+### 2.1 Gráfico de precio (componente principal)
+- **Tipos**: velas, OHLC, línea, área, Heikin-Ashi y barras de volumen.
+- **Intervalos**: 1m, 5m, 15m, 30m, 1h, 4h, 1D, 1S y 1M.
+- **Rangos rápidos**: 1D, 5D, 1M, 3M, 6M, YTD, 1A, 5A y Máx.
+- **Indicadores superpuestos**: SMA, EMA, Bandas de Bollinger, VWAP y Parabolic SAR.
+- **Paneles inferiores**: volumen, RSI, MACD, Estocástico, ATR y OBV.
+- **Comparación** con otro símbolo o índice en % de cambio.
+- Cursor en cruz con los valores OHLC y la leyenda de indicadores; zoom y desplazamiento; actualización en vivo de la última vela.
+- Modo claro y oscuro.
+
+**Librería recomendada**: TradingView *Lightweight Charts*. Es de código abierto (Apache 2.0), muy rápida con series largas y está pensada para datos financieros. Su licencia pide atribución a TradingView. No trae herramientas de dibujo; se pueden añadir después con su API de *plugins/primitives*.
+Alternativa: *TradingView Advanced Charts*, que sí trae dibujo y más de 100 indicadores. Es gratuita, pero hay que solicitarla y su licencia es restrictiva. Ver la decisión D4.
+
+### 2.2 Gráficos de análisis (ECharts)
+- Barras de ingresos, utilidad neta y EPS (anual y trimestral).
+- Líneas de márgenes (bruto, operativo y neto) a lo largo del tiempo.
+- EPS real frente a estimado (sorpresa de resultados).
+- Historial de dividendos y rendimiento.
+- Mapa de calor del mercado (treemap por sector, coloreado por cambio %).
+- Velocímetro del resumen técnico.
+- Portafolio: línea de valor en el tiempo y dona de distribución por activo o sector.
+- Sparklines en tablas (portada, watchlists y screener).
+
+---
+
+## 3. Arquitectura y stack
+
+```
+            ┌──────────────┐  REST + WebSocket   ┌──────────────┐
+ Navegador ─▶ apps/web     │────────────────────▶│ apps/api     │──▶ PostgreSQL + TimescaleDB
+            │ Next.js (SSR)│                     │ NestJS       │──▶ Redis (caché, pub/sub)
+            └──────────────┘                     └──────┬───────┘
+                                                        │ BullMQ (colas en Redis)
+                                                 ┌──────▼───────┐
+                                                 │ apps/worker  │──▶ Proveedor(es) de datos
+                                                 │ ingesta/jobs │    (vía adaptador)
+                                                 └──────────────┘
+```
+
+| Capa | Elección | Motivo |
+|---|---|---|
+| Monorepo | pnpm workspaces + Turborepo | Tipos compartidos entre frontend y backend |
+| Frontend | Next.js (App Router) + TypeScript + Tailwind | SSR para el SEO de las fichas de activo |
+| Estado y datos en el cliente | TanStack Query + Zustand | Caché de peticiones y estado de la UI |
+| Gráficos | Lightweight Charts + ECharts | Ver §2 |
+| Backend | NestJS + TypeScript | Modular; guards, pipes y WebSocket gateways |
+| ORM | Prisma (migraciones en SQL crudo para TimescaleDB) | Tipado y migraciones |
+| Base de datos | PostgreSQL + TimescaleDB | Hypertables y agregados continuos para series OHLCV |
+| Caché y tiempo real | Redis (caché de cotizaciones, pub/sub y colas BullMQ) | Baja latencia |
+| Tiempo real | Socket.IO (gateway de NestJS) con una sala por símbolo | Envía cotizaciones a los clientes suscritos |
+| Autenticación | JWT de acceso + refresh token en cookie httpOnly; contraseñas con argon2 | Estándar y seguro |
+| Pruebas | Vitest/Jest (unitarias) + Playwright (e2e) | |
+| Infraestructura | Docker Compose en desarrollo; Dockerfiles + GitHub Actions para CI | |
+
+### 3.1 Estructura del repositorio
+```
+invertir-pro/
+├── apps/
+│   ├── web/          # Next.js
+│   ├── api/          # NestJS (REST + WebSocket)
+│   └── worker/       # NestJS standalone: jobs BullMQ de ingesta, indicadores y alertas
+├── packages/
+│   ├── shared/       # Tipos, DTOs, enums y esquemas zod compartidos
+│   ├── indicators/   # Indicadores técnicos en TypeScript puro, sin dependencias, con tests
+│   └── market-data/  # Interfaz MarketDataProvider + adaptadores (real y mock)
+├── prisma/           # Esquema y migraciones
+├── docker-compose.yml
+└── docs/
+```
+
+### 3.2 Fuentes de datos
+Todo el acceso a datos pasa por una interfaz `MarketDataProvider` (cotizaciones, velas, fundamentales, calendarios y noticias). Así se puede cambiar o combinar proveedores sin tocar el resto, y existe un **adaptador mock** con datos sintéticos para desarrollar y probar sin gastar cuota de API.
+
+**Alcance de mercados: solo EE.UU.** (decidido el 2026-11-30; la Bolsa Mexicana queda fuera).
+
+| Necesidad | Fuente |
+|---|---|
+| Cotizaciones y velas (acciones y ETF de EE.UU.) | **Twelve Data** |
+| Fundamentales (estados financieros) | Twelve Data, plan Pro o superior; alternativa: Financial Modeling Prep |
+| Calendario económico y noticias | Por definir en la Fase 6 (Finnhub o Financial Modeling Prep) |
+| Tipo de cambio USD/MXN (conversor) | API SIE de Banxico (oficial y gratuita, con token; hay que citar la fuente) |
+
+Lo que se comprobó de Twelve Data (2026-11-30):
+- El plan gratuito **Basic** (8 créditos/min, 800/día) incluye NYSE y Nasdaq en tiempo real. Basta para desarrollar.
+- **Licencia**: Basic no permite uso comercial. Para mostrar datos a usuarios de una web pública hace falta un plan de empresa (**Venture**, desde $149 USD/mes, o $124 USD/mes con pago anual), y la redistribución requiere un acuerdo aparte. Antes de publicar hay que contratarlo y confirmar las condiciones.
+- Los estados financieros (resultados, balance y flujo) se incluyen desde el plan Pro (en planes de empresa, desde Venture).
+
+Variables de entorno (las añade el usuario en `.env`; nunca se suben al repositorio): `TWELVE_DATA_API_KEY` y `BANXICO_TOKEN`.
+
+### 3.3 Modelo de datos (tablas principales)
+- `exchanges`, `instruments` (símbolo, bolsa, nombre, tipo, país, moneda, sector, industria, ISIN y símbolo del proveedor)
+- `candles_1m` y `candles_1d` (hypertables). Los intervalos 5m, 15m, 1h, 4h, 1S y 1M se generan como agregados continuos.
+- `quotes_latest` (respaldo en BD; la fuente rápida es Redis)
+- `financial_statements` (tipo, periodo, fecha fiscal y datos en jsonb), `ratios_snapshot`, `company_profiles`
+- `dividends`, `splits`, `earnings` (estimado y real de EPS e ingresos)
+- `economic_events`, `news_articles` + `news_instruments`
+- `users`, `refresh_tokens`
+- `watchlists`, `watchlist_items`
+- `portfolios`, `transactions` (compra, venta o dividendo; cantidad, precio, comisión y fecha)
+- `alerts` (tipo, condición, umbral, estado y último disparo), `notifications`
+- `saved_screens`, `chart_layouts` (jsonb)
+
+### 3.4 API (REST `/api/v1`)
+- `GET /instruments/search?q=`
+- `GET /instruments/:symbol` (también `/quote`, `/candles?interval=&from=&to=`, `/technical?interval=`, `/financials?statement=&period=`, `/ratios`, `/dividends`, `/earnings`, `/profile` y `/news`)
+- `GET /markets/overview`, `GET /markets/movers?type=gainers|losers|active`, `GET /markets/heatmap?index=`
+- `POST /screener`
+- `GET /calendar/economic|earnings|dividends?from=&to=&country=`
+- `GET /news`
+- `POST /auth/register|login|refresh|logout`, `GET /me`
+- CRUD de `/watchlists`, `/portfolios` (con `/transactions`), `/alerts` y `/chart-layouts`
+- **WebSocket**: `subscribe { symbols: [] }` → eventos `quote` y `candle`
+
+### 3.5 Jobs del worker
+| Job | Frecuencia |
+|---|---|
+| Sincronizar el catálogo de instrumentos | Diario |
+| Cotizaciones → Redis + pub/sub | Cada N segundos en horario de mercado |
+| Cierre de velas intradía y velas diarias (EOD) | Continuo / al cierre |
+| Carga del histórico de velas al dar de alta un símbolo | Bajo demanda |
+| Fundamentales, ratios y perfil | Semanal y tras cada reporte |
+| Calendarios | Diario |
+| Noticias | Cada 10 minutos |
+| Resumen técnico de símbolos populares (precalculado) | Cada minuto por temporalidad |
+| Evaluación de alertas | Con cada actualización de cotización |
+
+Todos los jobs respetan los límites de peticiones del proveedor, con reintentos y backoff.
+
+### 3.6 Requisitos no funcionales
+- Español de México: zona horaria `America/Mexico_City` y formatos de moneda y número `es-MX`.
+- Diseño responsive, usable en el móvil.
+- Rendimiento: consulta de velas en menos de 200 ms (p95) con caché; fichas de activo renderizadas en el servidor (SSR).
+- Seguridad: validación de entradas, rate limiting, cabeceras con helmet, CORS restringido y secretos en variables de entorno.
+- Observabilidad: logs estructurados (pino), `/health` y métricas básicas de los jobs.
+- Aviso legal y del retraso de los datos en todas las páginas de cotizaciones.
+
+---
+
+## 4. Fases y subtareas
+
+Pensado para ejecutarse con la habilidad **orquestar**: cada subtarea es un encargo al agente `programador`, con sus archivos y su criterio de terminado. ⇄ marca las subtareas que pueden ir en paralelo con la anterior.
+
+**MVP = Fases 0 a 3, más F5.1 y F5.2.**
+
+### Fase 0 — Cimientos
+| ID | Subtarea | Archivos | Terminado cuando |
+|---|---|---|---|
+| F0.1 | Monorepo: pnpm, Turborepo, tsconfig base, ESLint y Prettier | `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json` | `pnpm install && pnpm lint` sin errores |
+| F0.2 ⇄ | Docker Compose (TimescaleDB y Redis) + `.env.example` | `docker-compose.yml`, `.env.example` | `docker compose up` con ambos servicios sanos |
+| F0.3 | Esqueleto de la API NestJS: config, Prisma y `/health` | `apps/api/**`, `prisma/schema.prisma` | `GET /health` → 200 con la BD conectada |
+| F0.4 ⇄ | Esqueleto de la web Next.js: layout, navegación, tokens de diseño y modo oscuro | `apps/web/**` | Página de inicio carga; build sin errores |
+| F0.5 ⇄ | Paquete `shared` con tipos base | `packages/shared/**` | Lo importan la web y la API |
+
+### Fase 1 — Datos de mercado
+| ID | Subtarea | Archivos | Terminado cuando |
+|---|---|---|---|
+| F1.1 | Esquema y migraciones: instrumentos, velas (hypertables y agregados continuos) y cotizaciones | `prisma/**` | Las migraciones se aplican; existen las hypertables y los agregados |
+| F1.2 ⇄ | `MarketDataProvider` + adaptador mock + adaptador del proveedor elegido | `packages/market-data/**` | Tests del adaptador mock en verde; el adaptador real responde con una API key de prueba |
+| F1.3 | Worker: catálogo, histórico de velas, EOD y sondeo de cotizaciones hacia Redis | `apps/worker/**` | Con el mock, las tablas y Redis se llenan |
+| F1.4 | Endpoints de búsqueda, instrumento, cotización y velas | `apps/api/src/instruments/**` | Tests e2e en verde |
+| F1.5 | Gateway WebSocket de cotizaciones | `apps/api/src/realtime/**` | Un cliente de prueba recibe actualizaciones de los símbolos suscritos |
+
+### Fase 2 — Interfaz principal y gráfico
+| ID | Subtarea | Archivos | Terminado cuando |
+|---|---|---|---|
+| F2.1 | Buscador global con autocompletado | `apps/web/src/components/search/**` | Encuentra por símbolo y por nombre; navegable con el teclado |
+| F2.2 ⇄ | Portada de mercados: índices, divisas, ganadoras y perdedoras, sparklines | `apps/web/src/app/(markets)/**` | Muestra datos del mock y se actualiza en vivo |
+| F2.3 | Ficha de activo: cabecera en vivo y pestaña Resumen (SSR) | `apps/web/src/app/acciones/[symbol]/**` | Renderiza en el servidor; el precio se actualiza por WebSocket |
+| F2.4 ⇄ | Componente `PriceChart` (Lightweight Charts): tipos, intervalos, rangos, volumen y crosshair | `apps/web/src/components/chart/**` | Cambia de tipo, intervalo y rango; la última vela avanza en vivo |
+| F2.5 | Pestaña Datos históricos + CSV | `apps/web/src/app/acciones/[symbol]/historicos/**` | La tabla filtra por fechas; el CSV se descarga (si la licencia lo permite) |
+
+### Fase 3 — Análisis técnico
+| ID | Subtarea | Archivos | Terminado cuando |
+|---|---|---|---|
+| F3.1 | Paquete `indicators`: SMA, EMA, WMA, RSI, MACD, Bollinger, Estocástico, StochRSI, ATR, ADX, CCI, Williams %R, ROC, OBV, VWAP, Ultimate Oscillator, Bull/Bear Power y los 5 tipos de pivotes | `packages/indicators/**` | Tests contra valores de referencia conocidos en verde |
+| F3.2 | Indicadores en el gráfico (superpuestos y en panel), configurables | `apps/web/src/components/chart/**` | Se añaden y quitan indicadores; los parámetros son editables |
+| F3.3 ⇄ | Motor de resumen técnico + endpoint `/technical` + caché | `apps/api/src/technical/**`, `apps/worker/src/jobs/technical*` | Devuelve las señales por temporalidad; tests de las reglas |
+| F3.4 | Pestaña Análisis técnico (velocímetro, medias móviles, osciladores y pivotes) | `apps/web/src/app/acciones/[symbol]/tecnico/**` | Coincide con la respuesta del endpoint en todas las temporalidades |
+| F3.5 | Comparar símbolos en el gráfico (% de cambio) | `apps/web/src/components/chart/**` | Superpone 2 o más símbolos normalizados |
+
+### Fase 4 — Fundamentales
+| ID | Subtarea | Archivos | Terminado cuando |
+|---|---|---|---|
+| F4.1 | Ingesta de estados financieros, ratios, perfil, dividendos y resultados | `apps/worker/src/jobs/fundamentals*`, `prisma/**` | Las tablas se llenan desde el proveedor y desde el mock |
+| F4.2 | Endpoints de fundamentales | `apps/api/src/fundamentals/**` | Tests e2e en verde |
+| F4.3 | Pestañas Finanzas, Ratios, Dividendos, Resultados y Perfil, con gráficos ECharts | `apps/web/src/app/acciones/[symbol]/**` | Alterna anual/trimestral; los gráficos cuadran con las tablas |
+
+### Fase 5 — Usuarios
+| ID | Subtarea | Archivos | Terminado cuando |
+|---|---|---|---|
+| F5.1 | Autenticación: registro, login, refresh y logout | `apps/api/src/auth/**`, `apps/web/src/app/(auth)/**` | Flujo e2e completo; rutas protegidas |
+| F5.2 | Watchlists (API y UI) con cotizaciones en vivo | `apps/api/src/watchlists/**`, `apps/web/src/app/watchlists/**` | CRUD completo; precios en vivo |
+| F5.3 | Portafolio: transacciones, posiciones, P&L y gráficos | `apps/api/src/portfolios/**`, `apps/web/src/app/portafolio/**` | Cálculos de P&L verificados con tests |
+| F5.4 | Alertas: evaluador en el worker, notificaciones en la app y por correo | `apps/worker/src/jobs/alerts*`, `apps/api/src/alerts/**`, UI | Una alerta se dispara una sola vez y llega el aviso |
+| F5.5 ⇄ | Guardado de la configuración de gráficos por usuario | `apps/api/src/chart-layouts/**`, componente del gráfico | Al recargar se restaura el layout |
+
+### Fase 6 — Descubrimiento
+| ID | Subtarea | Archivos | Terminado cuando |
+|---|---|---|---|
+| F6.1 | Screener: filtros dinámicos en la API, UI y filtros guardados | `apps/api/src/screener/**`, `apps/web/src/app/screener/**` | Combina filtros; responde en menos de 500 ms |
+| F6.2 ⇄ | Calendarios económico, de resultados y de dividendos | `apps/api/src/calendar/**`, `apps/web/src/app/calendario/**` | Filtra por fecha, país e importancia |
+| F6.3 ⇄ | Noticias (general y por símbolo) | `apps/api/src/news/**`, `apps/web/src/app/noticias/**` | Lista paginada con fuente y enlace |
+| F6.4 | Mapa de calor y conversor de divisas | `apps/web/src/app/herramientas/**` | El treemap se colorea por cambio %; el conversor usa Banxico |
+
+### Fase 7 — Calidad y despliegue
+| ID | Subtarea | Terminado cuando |
+|---|---|---|
+| F7.1 | Tests e2e con Playwright de los flujos clave | Búsqueda → ficha → gráfico → watchlist en verde |
+| F7.2 | Revisión de seguridad (rate limiting, cabeceras, validación, autenticación) | Sin hallazgos críticos |
+| F7.3 | SEO y rendimiento (metadatos, sitemap, Lighthouse) | Lighthouse ≥ 90 en las fichas de activo |
+| F7.4 | Dockerfiles, CI en GitHub Actions y despliegue | El pipeline compila, prueba y despliega |
+
+---
+
+## 5. Decisiones
+
+**Tomadas**
+| # | Decisión | Resultado |
+|---|---|---|
+| D1 | Proveedor de datos principal | Twelve Data (clave Basic gratuita en desarrollo), detrás de la interfaz `MarketDataProvider` |
+| D2 | Mercados del MVP | Solo EE.UU. (acciones y ETF), más forex y cripto. Sin Bolsa Mexicana |
+| D3 | Tiempo real o diferido | Tiempo real de EE.UU. en desarrollo (Basic lo incluye); en producción, lo que permita el plan de empresa contratado |
+
+**Pendientes**
+| # | Decisión | Opciones | Recomendación |
+|---|---|---|---|
+| D4 | Librería del gráfico | Lightweight Charts / TradingView Advanced Charts | Lightweight Charts; reevaluar cuando se quieran herramientas de dibujo |
+| D5 | Hosting | VPS con Docker / Vercel (web) + Railway o Fly (API, worker y BD) | Se decide en la Fase 7 |
+| D6 | Plan de datos para producción | Twelve Data Venture u otro proveedor con licencia de visualización pública | Decidir antes de publicar (Fase 7) |
+
+## 6. Riesgos
+- **Costo y licencia de los datos**: es el riesgo principal. El plan gratuito no permite uso comercial, y mostrar datos al público exige un plan de empresa. Mitigación: interfaz de proveedor intercambiable y contratar la licencia antes de publicar (D6).
+- **Límite del plan gratuito** (8 peticiones/min): en desarrollo, usar el mock por defecto y la clave real solo con un puñado de símbolos.
+- **Límites de peticiones**: mitigación con caché en Redis, precálculo en el worker y backoff.
+- **Precisión de los indicadores**: mitigación con tests contra valores de referencia en F3.1.

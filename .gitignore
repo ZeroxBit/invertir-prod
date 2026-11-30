@@ -1,0 +1,17 @@
+# Dependencias
+node_modules
+
+# Artefactos de build y caché
+dist
+.next
+.turbo
+coverage
+
+# Variables de entorno (se versiona solo .env.example)
+.env
+.env.*
+!.env.example
+
+# Logs y sistema
+*.log
+.DS_Store

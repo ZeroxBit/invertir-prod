@@ -1,0 +1,23 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# pnpm 10 bloquea los scripts de postinstall de las dependencias.
+# Añade aquí los paquetes que necesiten ejecutarlos (p. ej. prisma, @prisma/client,
+# @prisma/engines, esbuild, sharp, argon2, @nestjs/core).
+onlyBuiltDependencies:
+  # Descarga los binarios del motor de Prisma durante la instalación.
+  - '@prisma/engines'
+
+# Scripts revisados que no hacen falta: el cliente de Prisma se genera con el
+# postinstall de apps/api y @swc/core trae su binario nativo como dependencia opcional.
+ignoredBuiltDependencies:
+  - '@prisma/client'
+  - 'prisma'
+  - '@swc/core'
+
+# El esquema de Prisma vive en la raíz (prisma/schema.prisma) y la CLI resuelve
+# `@prisma/client` desde el directorio del esquema; sin esto intenta instalarlo ella misma.
+publicHoistPattern:
+  - '@prisma/client'
+  - 'prisma'

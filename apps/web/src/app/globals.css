@@ -1,0 +1,85 @@
+@import 'tailwindcss';
+
+/* El modo oscuro se activa con la clase `dark` en <html> (la gestiona next-themes). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Tokens de diseño de Invertir Pro.
+ * Paleta neutra, un único acento azul petróleo y verde/rojo para subidas/bajadas.
+ * Todos los colores de texto (foreground, muted-foreground, accent, positive, negative y
+ * warning) superan el contraste AA (4.5:1) sobre --background, --surface y --surface-muted.
+ */
+:root {
+  color-scheme: light;
+  --background: #f5f6f8;
+  --surface: #ffffff;
+  --surface-muted: #eceff3;
+  --foreground: #12161c;
+  --muted-foreground: #556070;
+  --border: #d9dee5;
+  --accent: #0b6a88;
+  --accent-foreground: #ffffff;
+  --positive: #0b7a45;
+  --negative: #c42b33;
+  --warning: #945a00;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0d1117;
+  --surface: #151b23;
+  --surface-muted: #1d252f;
+  --foreground: #e6eaf0;
+  --muted-foreground: #9aa5b4;
+  --border: #2b3440;
+  --accent: #4fb4d6;
+  --accent-foreground: #071821;
+  --positive: #3dbb7e;
+  --negative: #f4726f;
+  --warning: #e3a73b;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-warning: var(--warning);
+
+  --font-sans:
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+@layer base {
+  /* Tailwind 4 usa currentColor por defecto en los bordes; usamos el token. */
+  *,
+  ::after,
+  ::before {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Cifras alineadas en columnas (precios, variaciones, volúmenes…). */
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}

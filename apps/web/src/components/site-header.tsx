@@ -1,0 +1,107 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useRef, useState, type KeyboardEvent } from 'react';
+import { NAV_ITEMS, isActivePath } from '@/lib/navigation';
+import { CloseIcon, MenuIcon } from './icons';
+import { ThemeToggle } from './theme-toggle';
+
+const MOBILE_MENU_ID = 'menu-movil';
+
+function NavLinks({
+  pathname,
+  variant,
+  onNavigate,
+}: {
+  pathname: string;
+  variant: 'desktop' | 'mobile';
+  onNavigate?: () => void;
+}) {
+  const base =
+    'rounded-md font-medium transition-colors aria-[current=page]:bg-accent/10 aria-[current=page]:text-accent';
+  const idle = 'text-muted-foreground hover:bg-surface-muted hover:text-foreground';
+  const size = variant === 'desktop' ? 'px-3 py-1.5 text-sm' : 'block px-3 py-2.5 text-base';
+
+  return (
+    <ul className={variant === 'desktop' ? 'flex items-center gap-1' : 'flex flex-col gap-1'}>
+      {NAV_ITEMS.map((item) => {
+        const active = isActivePath(pathname, item.href);
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              aria-current={active ? 'page' : undefined}
+              onClick={onNavigate}
+              className={`${base} ${size} ${active ? '' : idle}`}
+            >
+              {item.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function SiteHeader() {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const [lastPathname, setLastPathname] = useState(pathname);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Cierra el menú móvil al cambiar de ruta (también con los botones atrás/adelante).
+  if (pathname !== lastPathname) {
+    setLastPathname(pathname);
+    setOpen(false);
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.key === 'Escape' && open) {
+      setOpen(false);
+      menuButtonRef.current?.focus();
+    }
+  }
+
+  return (
+    <header onKeyDown={handleKeyDown} className="sticky top-0 z-40 border-b bg-surface">
+      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-4 px-4 sm:px-6">
+        <Link
+          href="/"
+          className="rounded-md text-lg font-bold tracking-tight text-foreground"
+          aria-label="Invertir Pro, ir a la portada"
+        >
+          Invertir <span className="text-accent">Pro</span>
+        </Link>
+
+        <nav aria-label="Principal" className="hidden md:block">
+          <NavLinks pathname={pathname} variant="desktop" />
+        </nav>
+
+        <div className="ml-auto flex items-center gap-2">
+          <ThemeToggle />
+          <button
+            ref={menuButtonRef}
+            type="button"
+            aria-label="Menú de navegación"
+            aria-expanded={open}
+            aria-controls={MOBILE_MENU_ID}
+            onClick={() => setOpen((value) => !value)}
+            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-md border text-foreground hover:bg-surface-muted md:hidden"
+          >
+            {open ? <CloseIcon /> : <MenuIcon />}
+          </button>
+        </div>
+      </div>
+
+      <nav
+        id={MOBILE_MENU_ID}
+        aria-label="Principal"
+        hidden={!open}
+        className="absolute inset-x-0 top-full border-b bg-surface px-4 py-2 shadow-sm md:hidden"
+      >
+        <NavLinks pathname={pathname} variant="mobile" onNavigate={() => setOpen(false)} />
+      </nav>
+    </header>
+  );
+}

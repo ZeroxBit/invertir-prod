@@ -1,0 +1,49 @@
+import type { Metadata } from 'next';
+import { Inter } from 'next/font/google';
+import { SiteFooter } from '@/components/site-footer';
+import { SiteHeader } from '@/components/site-header';
+import { ThemeProvider } from '@/components/theme-provider';
+import './globals.css';
+
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+export const metadata: Metadata = {
+  title: {
+    default: 'Invertir Pro',
+    template: '%s · Invertir Pro',
+  },
+  description:
+    'Cotizaciones, gráficos y análisis de acciones de EE.UU. en español: mercados, screener, calendario y noticias.',
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    // `suppressHydrationWarning`: next-themes añade la clase del tema a <html> antes de hidratar.
+    <html lang="es-MX" suppressHydrationWarning className={inter.variable}>
+      <body className="flex min-h-dvh flex-col bg-background font-sans text-foreground antialiased">
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <a
+            href="#contenido"
+            className="sr-only rounded-md bg-accent px-3 py-2 text-sm font-medium text-accent-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50"
+          >
+            Saltar al contenido
+          </a>
+          <SiteHeader />
+          <main id="contenido" className="flex-1">
+            {children}
+          </main>
+          <SiteFooter />
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

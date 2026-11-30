@@ -1,0 +1,13 @@
+dist
+.next
+next-env.d.ts
+coverage
+pnpm-lock.yaml
+node_modules
+.turbo
+
+# Archivos de otros encargos o ajenos al formato del monorepo (no reformatear)
+.claude
+docs/PLAN.md
+docker
+docker-compose.yml
