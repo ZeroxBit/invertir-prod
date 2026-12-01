@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { validateEnv } from './env.schema';
@@ -9,9 +12,29 @@ describe('validateEnv', () => {
     expect(validateEnv({ DATABASE_URL })).toEqual({
       NODE_ENV: 'development',
       DATABASE_URL,
+      REDIS_URL: 'redis://localhost:6390',
       API_PORT: 3201,
       CORS_ORIGIN: 'http://localhost:3200',
     });
+  });
+
+  it('respeta REDIS_URL, con o sin índice de base de datos y con TLS', () => {
+    expect(validateEnv({ DATABASE_URL, REDIS_URL: 'redis://localhost:6390/2' }).REDIS_URL).toBe(
+      'redis://localhost:6390/2',
+    );
+    expect(
+      validateEnv({ DATABASE_URL, REDIS_URL: 'rediss://usuario:clave@host:6380' }).REDIS_URL,
+    ).toBe('rediss://usuario:clave@host:6380');
+  });
+
+  it('REDIS_URL vacía se trata como ausente y usa el valor por defecto', () => {
+    expect(validateEnv({ DATABASE_URL, REDIS_URL: '' }).REDIS_URL).toBe('redis://localhost:6390');
+  });
+
+  it('rechaza una REDIS_URL que no es de Redis', () => {
+    expect(() => validateEnv({ DATABASE_URL, REDIS_URL: 'http://localhost:6390' })).toThrowError(
+      /REDIS_URL: debe ser una URL de Redis/,
+    );
   });
 
   it('convierte API_PORT a número y respeta CORS_ORIGIN y NODE_ENV', () => {
@@ -63,5 +86,23 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ API_PORT: 'abc' })).toThrowError(
       /DATABASE_URL: es obligatoria[\s\S]*API_PORT: debe ser un número/,
     );
+  });
+
+  it('la plantilla .env.example es una configuración válida de la API', () => {
+    const template = readFileSync(
+      resolve(__dirname, '..', '..', '..', '..', '.env.example'),
+      'utf8',
+    );
+    const env: Record<string, string> = {};
+    for (const line of template.split('\n')) {
+      const match = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(line.trim());
+      if (match) env[match[1] as string] = match[2] as string;
+    }
+
+    expect(validateEnv(env)).toMatchObject({
+      REDIS_URL: 'redis://localhost:6390',
+      API_PORT: 3201,
+      CORS_ORIGIN: 'http://localhost:3200',
+    });
   });
 });

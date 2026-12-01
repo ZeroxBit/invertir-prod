@@ -43,6 +43,11 @@ export interface Instrument {
   industry?: string;
   /** Código ISIN del valor. */
   isin?: string;
+  /**
+   * Código MIC de la bolsa donde cotiza (ISO 10383, por ejemplo `XNGS` para Nasdaq o `XLON` para
+   * Londres). No lo tienen las divisas ni las criptomonedas.
+   */
+  micCode?: string;
 }
 
 /** Cotización actual de un instrumento. */

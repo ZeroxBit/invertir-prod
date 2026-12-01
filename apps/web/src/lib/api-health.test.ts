@@ -6,13 +6,13 @@ const okBody: HealthStatus = {
   status: 'ok',
   timestamp: '2026-11-30T21:00:00.000Z',
   uptimeSeconds: 42,
-  services: { database: 'up' },
+  services: { database: 'up', redis: 'up' },
 };
 
 const degradedBody: HealthStatus = {
   ...okBody,
   status: 'degraded',
-  services: { database: 'down' },
+  services: { database: 'down', redis: 'up' },
 };
 
 function jsonResponse(body: unknown, status: number): Response {
@@ -72,6 +72,31 @@ describe('getApiHealth', () => {
     await expect(getApiHealth()).resolves.toEqual({ state: 'offline', health: null });
   });
 
+  it('devuelve degraded cuando solo Redis está caído', async () => {
+    const redisDown: HealthStatus = {
+      ...okBody,
+      status: 'degraded',
+      services: { database: 'up', redis: 'down' },
+    };
+    fetchMock.mockResolvedValue(jsonResponse(redisDown, 503));
+
+    await expect(getApiHealth()).resolves.toEqual({ state: 'degraded', health: redisDown });
+  });
+
+  it('devuelve offline si falta el estado de Redis (cuerpo de una versión antigua de la API)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ ...okBody, services: { database: 'up' } }, 200));
+
+    await expect(getApiHealth()).resolves.toEqual({ state: 'offline', health: null });
+  });
+
+  it('devuelve offline si el estado de un servicio no es up ni down', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ ...okBody, services: { database: 'up', redis: 'slow' } }, 200),
+    );
+
+    await expect(getApiHealth()).resolves.toEqual({ state: 'offline', health: null });
+  });
+
   it('devuelve offline ante un código HTTP inesperado', async () => {
     fetchMock.mockResolvedValue(jsonResponse(okBody, 502));
 
@@ -106,5 +131,25 @@ describe('describeApiHealth', () => {
       'API con problemas (base de datos)',
     );
     expect(describeApiHealth({ state: 'offline', health: null })).toBe('API no disponible');
+  });
+
+  it('nombra Redis, y todos los servicios caídos, en el texto', () => {
+    const redisDown: HealthStatus = {
+      ...okBody,
+      status: 'degraded',
+      services: { database: 'up', redis: 'down' },
+    };
+    const bothDown: HealthStatus = {
+      ...okBody,
+      status: 'degraded',
+      services: { database: 'down', redis: 'down' },
+    };
+
+    expect(describeApiHealth({ state: 'degraded', health: redisDown })).toBe(
+      'API con problemas (Redis)',
+    );
+    expect(describeApiHealth({ state: 'degraded', health: bothDown })).toBe(
+      'API con problemas (base de datos, Redis)',
+    );
   });
 });

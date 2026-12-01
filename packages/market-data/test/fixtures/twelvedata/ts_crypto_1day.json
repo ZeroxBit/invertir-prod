@@ -1,0 +1,34 @@
+{
+  "meta": {
+    "symbol": "BTC/USD",
+    "interval": "1day",
+    "currency_base": "Bitcoin",
+    "currency_quote": "US Dollar",
+    "exchange": "Binance",
+    "type": "Digital Currency"
+  },
+  "values": [
+    {
+      "datetime": "2026-11-30",
+      "open": "60013.02",
+      "high": "60652.01",
+      "low": "57968.47",
+      "close": "58016.82"
+    },
+    {
+      "datetime": "2026-11-29",
+      "open": "59373.34",
+      "high": "61000",
+      "low": "58237",
+      "close": "60013.02"
+    },
+    {
+      "datetime": "2026-11-28",
+      "open": "59923.1",
+      "high": "60266.01",
+      "low": "58934.56",
+      "close": "59373.34"
+    }
+  ],
+  "status": "ok"
+}

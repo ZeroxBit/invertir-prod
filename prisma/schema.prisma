@@ -1,12 +1,128 @@
 // Esquema de Prisma compartido por apps/api y (más adelante) apps/worker.
 // Vive en la raíz del monorepo a propósito; la CLI se invoca con `--schema ../../prisma/schema.prisma`.
-// Los modelos se añaden en la Fase 1.
+//
+// Convenciones: modelos y campos en camelCase en Prisma, tablas y columnas en snake_case en la BD
+// (`@@map` / `@map`). Todas las fechas son `timestamptz` (UTC). Las velas diarias llevan como `time`
+// las 00:00 UTC de la fecha de sesión (ver packages/shared/src/time.ts).
+//
+// Las tablas `candles_1m` y `candles_1d` son hypertables de TimescaleDB. Prisma no sabe expresarlo:
+// la conversión (`create_hypertable`) está a mano en el SQL de la migración `init_market_data`.
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [pg_trgm, timescaledb]
+}
+
+/// Tipo de instrumento. Debe coincidir con `INSTRUMENT_TYPES` de `@invertir/shared`.
+enum InstrumentType {
+  stock
+  index
+  etf
+  forex
+  crypto
+  commodity
+  bond
+
+  @@map("instrument_type")
+}
+
+/// Instrumento financiero negociable (acción, ETF, divisa, cripto, etc.).
+model Instrument {
+  id             Int            @id @default(autoincrement())
+  /// Símbolo o ticker (por ejemplo, `AAPL`).
+  symbol         String         @unique
+  name           String
+  exchange       String
+  /// Código MIC de la bolsa (ISO 10383), por ejemplo `XNAS`.
+  micCode        String?        @map("mic_code")
+  type           InstrumentType
+  /// Divisa de cotización (ISO 4217).
+  currency       String
+  country        String?
+  sector         String?
+  industry       String?
+  isin           String?
+  /// Símbolo tal como lo conoce el proveedor de datos, si difiere de `symbol`.
+  providerSymbol String?        @map("provider_symbol")
+  /// El worker sigue sus cotizaciones y velas (lista corta `TRACKED_SYMBOLS`).
+  isTracked      Boolean        @default(false) @map("is_tracked")
+  isActive       Boolean        @default(true) @map("is_active")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  candles1m   Candle1m[]
+  candles1d   Candle1d[]
+  quoteLatest QuoteLatest?
+
+  // Búsqueda por similitud (pg_trgm) en `GET /instruments/search`.
+  @@index([symbol(ops: raw("gin_trgm_ops"))], type: Gin, map: "instruments_symbol_trgm_idx")
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "instruments_name_trgm_idx")
+  @@index([isTracked])
+  @@map("instruments")
+}
+
+/// Vela de 1 minuto (hypertable de TimescaleDB, partición de 1 día). `time` es el inicio de la vela.
+model Candle1m {
+  instrumentId Int        @map("instrument_id")
+  time         DateTime   @db.Timestamptz(3)
+  open         Float
+  high         Float
+  low          Float
+  close        Float
+  /// La cripto no trae volumen.
+  volume       Float      @default(0)
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@id([instrumentId, time])
+  @@map("candles_1m")
+}
+
+/// Vela diaria (hypertable de TimescaleDB, partición de 365 días). `time` son las 00:00 UTC de la sesión.
+model Candle1d {
+  instrumentId Int        @map("instrument_id")
+  time         DateTime   @db.Timestamptz(3)
+  open         Float
+  high         Float
+  low          Float
+  close        Float
+  /// La cripto no trae volumen.
+  volume       Float      @default(0)
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@id([instrumentId, time])
+  @@map("candles_1d")
+}
+
+/// Última cotización conocida de cada instrumento (respaldo en BD; la fuente rápida es Redis).
+model QuoteLatest {
+  instrumentId  Int        @id @map("instrument_id")
+  price         Float
+  change        Float
+  changePercent Float      @map("change_percent")
+  volume        Float
+  previousClose Float      @map("previous_close")
+  dayHigh       Float      @map("day_high")
+  dayLow        Float      @map("day_low")
+  /// Momento de la cotización según el proveedor.
+  quotedAt      DateTime   @map("quoted_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  instrument    Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@map("quotes_latest")
+}
+
+/// Ajustes internos clave-valor. Hoy solo `market_data_kind`: qué tipo de datos de mercado hay en
+/// la BD (`mock` o `real`), para no mezclar velas simuladas con reales (ver apps/worker).
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("app_settings")
 }

@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
+    // Los tests de integración necesitan PostgreSQL: se ejecutan aparte con `pnpm test:integration`.
+    exclude: ['**/node_modules/**', 'test/integration/**'],
     // Entorno mínimo y fijo para que los tests no dependan del .env local de cada máquina.
     env: {
       NODE_ENV: 'test',

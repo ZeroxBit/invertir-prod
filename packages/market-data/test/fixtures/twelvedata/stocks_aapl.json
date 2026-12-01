@@ -1,0 +1,19 @@
+{
+  "data": [
+    {
+      "symbol": "AAPL",
+      "name": "Apple Inc.",
+      "currency": "USD",
+      "exchange": "NASDAQ",
+      "mic_code": "XNGS",
+      "country": "United States",
+      "type": "Common Stock",
+      "figi_code": "BBG000B9Y5X2",
+      "cfi_code": "ESVUFR",
+      "isin": "request_access_via_add_ons",
+      "cusip": "request_access_via_add_ons"
+    }
+  ],
+  "count": 1,
+  "status": "ok"
+}

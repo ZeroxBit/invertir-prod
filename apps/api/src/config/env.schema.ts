@@ -6,6 +6,12 @@ export const envSchema = z.object({
   DATABASE_URL: z.string({ error: 'es obligatoria' }).regex(/^postgres(ql)?:\/\/.+/, {
     error: 'debe ser una URL de PostgreSQL (postgresql://usuario:clave@host:puerto/base)',
   }),
+  REDIS_URL: z
+    .string()
+    .regex(/^rediss?:\/\/.+/, {
+      error: 'debe ser una URL de Redis (redis://host:puerto o redis://host:puerto/indice)',
+    })
+    .default('redis://localhost:6390'),
   API_PORT: z.coerce
     .number({ error: 'debe ser un número' })
     .int({ error: 'debe ser un número entero' })

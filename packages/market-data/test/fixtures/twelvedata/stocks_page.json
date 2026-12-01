@@ -1,0 +1,45 @@
+{
+  "data": [
+    {
+      "symbol": "A",
+      "name": "AgileThought, Inc. Class A Common Stock",
+      "currency": "USD",
+      "exchange": "NYSE",
+      "mic_code": "XNYS",
+      "country": "United States",
+      "type": "Common Stock",
+      "figi_code": "BBG000C2V541",
+      "cfi_code": "ESVUFR",
+      "isin": "request_access_via_add_ons",
+      "cusip": "request_access_via_add_ons"
+    },
+    {
+      "symbol": "AA",
+      "name": "Alcoa Corporation",
+      "currency": "USD",
+      "exchange": "NYSE",
+      "mic_code": "XNYS",
+      "country": "United States",
+      "type": "Common Stock",
+      "figi_code": "BBG00B3T3HK5",
+      "cfi_code": "ESVUFR",
+      "isin": "request_access_via_add_ons",
+      "cusip": "request_access_via_add_ons"
+    },
+    {
+      "symbol": "AAC",
+      "name": "Ares Acquisition Corp. III Class A Ordinary Shares",
+      "currency": "USD",
+      "exchange": "NYSE",
+      "mic_code": "XNYS",
+      "country": "United States",
+      "type": "Common Stock",
+      "figi_code": "BBG024PDRMG8",
+      "cfi_code": "ESVUFR",
+      "isin": "request_access_via_add_ons",
+      "cusip": "request_access_via_add_ons"
+    }
+  ],
+  "count": 3,
+  "status": "ok"
+}

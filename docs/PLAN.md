@@ -151,11 +151,28 @@ Lo que se comprobó de Twelve Data (2026-11-30):
 - **Licencia**: Basic no permite uso comercial. Para mostrar datos a usuarios de una web pública hace falta un plan de empresa (**Venture**, desde $149 USD/mes, o $124 USD/mes con pago anual), y la redistribución requiere un acuerdo aparte. Antes de publicar hay que contratarlo y confirmar las condiciones.
 - Los estados financieros (resultados, balance y flujo) se incluyen desde el plan Pro (en planes de empresa, desde Venture).
 
-Variables de entorno (las añade el usuario en `.env`; nunca se suben al repositorio): `TWELVE_DATA_API_KEY` y `BANXICO_TOKEN`.
+**ETF UCITS en Londres y Xetra** (decidido el 2026-11-30): ETF domiciliados en Irlanda que replican índices de EE.UU. (CSPX, VUAA, IWDA, EQQQ…). Vienen de **Alpha Vantage** (plan gratuito):
+- Límites: 25 peticiones/día y 1 petición/segundo.
+- Solo hay velas diarias, con unos 1 día de retraso; no hay intradía.
+- `TIME_SERIES_DAILY` devuelve las velas y, de las dos últimas, se calcula la cotización: **1 petición por ETF al día**.
+- `SYMBOL_SEARCH` también consume cuota, así que la búsqueda va primero contra la BD.
+- Se comprobó con `CSPX.LON` (búsqueda, cotización y velas).
+
+**Símbolo canónico**: los instrumentos de EE.UU., forex y cripto usan el ticker tal cual (`AAPL`, `BRK.B`, `EUR/USD`). Los de bolsas europeas llevan sufijo de bolsa: `.L` Londres, `.DE` Xetra, `.AS` Ámsterdam (`CSPX.L`, `SXR8.DE`). Cada adaptador traduce al formato de su proveedor (Alpha Vantage: `CSPX.LON`, `SXR8.DEX`, `CSPX.AMS`). Así `symbol` sigue siendo único aunque el mismo ticker cotice en varias bolsas.
+
+**Enrutado** (con `MARKET_DATA_PROVIDER=live`; con `mock`, que es el valor por defecto, todo es simulado):
+- **Alpha Vantage**: SOLO valores domiciliados en Irlanda (ISIN que empieza por `IE`) que cotizan en bolsas europeas. Como Alpha Vantage no da el ISIN, se usa una lista curada en código (`packages/market-data`) con símbolo canónico, ISIN y símbolo del proveedor:
+  - CSPX.L (IE00B5BMR087), VUAA.L (IE00BFMXXD54), VUSA.L (IE00B3XXRP09), IWDA.L (IE00B4L5Y983), EQQQ.L (IE0032077012), CNDX.L (IE00B53SZB19), VWRA.L (IE00BK5BQT80) y SXR8.DE (IE00B5BMR087).
+- **Twelve Data**: todo lo demás (acciones y ETF de EE.UU., forex y cripto). Las empresas domiciliadas en Irlanda que cotizan en EE.UU. (ACN, MDT, LIN…) se quedan aquí, en tiempo real y sin gastar la cuota de Alpha Vantage.
+- Los valores de bolsas europeas no irlandeses quedan fuera del catálogo.
+
+El proyecto es **solo para pruebas y uso local**: las licencias comerciales no aplican. Yahoo Finance se descartó porque no tiene API oficial y exige esquivar sus protecciones anti-bot.
+
+Variables de entorno (las añade el usuario en `.env`; nunca se suben al repositorio): `TWELVE_DATA_API_KEY`, `ALPHA_VANTAGE_API_KEY` y `BANXICO_TOKEN`.
 
 ### 3.3 Modelo de datos (tablas principales)
 - `exchanges`, `instruments` (símbolo, bolsa, nombre, tipo, país, moneda, sector, industria, ISIN y símbolo del proveedor)
-- `candles_1m` y `candles_1d` (hypertables). Los intervalos 5m, 15m, 1h, 4h, 1S y 1M se generan como agregados continuos.
+- `candles_1m` y `candles_1d` (hypertables). Los intervalos 5m, 15m, 30m, 1h y 4h se calculan desde `candles_1m`, y 1S y 1M desde `candles_1d`, con `time_bucket` al consultar. Los agregados continuos quedan como optimización para cuando el volumen de datos lo pida.
 - `quotes_latest` (respaldo en BD; la fuente rápida es Redis)
 - `financial_statements` (tipo, periodo, fecha fiscal y datos en jsonb), `ratios_snapshot`, `company_profiles`
 - `dividends`, `splits`, `earnings` (estimado y real de EPS e ingresos)
@@ -175,7 +192,12 @@ Variables de entorno (las añade el usuario en `.env`; nunca se suben al reposit
 - `GET /news`
 - `POST /auth/register|login|refresh|logout`, `GET /me`
 - CRUD de `/watchlists`, `/portfolios` (con `/transactions`), `/alerts` y `/chart-layouts`
-- **WebSocket**: `subscribe { symbols: [] }` → eventos `quote` y `candle`
+- **WebSocket** (Socket.IO, namespace `/realtime`, mismo puerto que la API):
+  - El cliente envía `subscribe` / `unsubscribe` con `{ symbols: [] }` (hasta 50 por mensaje y 50 por conexión) y puede pasar un callback de acuse, que recibe `{ symbols }` o `{ message }`.
+  - Al suscribirse recibe al instante la última cotización de cada símbolo (estado inicial, leído de Redis) y, después, un evento `quote` cada vez que el worker publica una.
+  - Las entradas inválidas emiten `error`.
+  - Solo se aceptan conexiones del origen de la web (`CORS_ORIGIN`).
+- **Redis por índices**: 0 desarrollo, 1 tests del worker, 2 tests de la API. Claves `quote:<símbolo>` (JSON de `Quote`, 48 h), canal pub/sub `quotes` y `worker:heartbeat`.
 
 ### 3.5 Jobs del worker
 | Job | Frecuencia |
@@ -191,6 +213,15 @@ Variables de entorno (las añade el usuario en `.env`; nunca se suben al reposit
 | Evaluación de alertas | Con cada actualización de cotización |
 
 Todos los jobs respetan los límites de peticiones del proveedor, con reintentos y backoff.
+
+**Presupuesto del plan gratuito de Twelve Data** (8 créditos/min, 800/día, medido el 2026-11-30):
+- Cada símbolo de `/quote` o `/time_series` cuesta 1 crédito, aunque se pidan varios en una sola llamada.
+- `/stocks`, `/etfs` y `/symbol_search` no consumen créditos.
+- En consecuencia: el catálogo se sincroniza completo, pero solo se consultan cotizaciones y velas de una lista corta de símbolos seguidos (`TRACKED_SYMBOLS`), y el sondeo es configurable y respeta un tope diario.
+- En desarrollo, el proveedor por defecto es el mock.
+- Gasto estimado con la lista por defecto (13 símbolos de Twelve Data): **638 de 800 créditos por día de mercado**. Se reparte en cotizaciones cada 15 min con el mercado abierto más una pasada al cierre (489), velas de 1 min cada hora (136) y velas diarias (13). La carga inicial gasta 26 más, una sola vez. El worker registra la estimación al arrancar y avisa si no cabe.
+- Alpha Vantage: unas 8 peticiones al día, una por ETF irlandés, a las 07:00 UTC.
+- Medido en real el 2026-12-01: el catálogo completo tarda 7.5 s (19,754 instrumentos tras filtrar OTC) y la carga inicial de 21 símbolos, unos 139 s.
 
 ### 3.6 Requisitos no funcionales
 - Español de México: zona horaria `America/Mexico_City` y formatos de moneda y número `es-MX`.

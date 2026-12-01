@@ -1,0 +1,78 @@
+{
+  "data": [
+    {
+      "symbol": "SPY",
+      "name": "State Street SPDR S\u0026P 500 ETF Trust",
+      "currency": "USD",
+      "exchange": "IEX",
+      "mic_code": "IEXG",
+      "country": "",
+      "figi_code": "BBG00DJD5D26",
+      "cfi_code": "CEOIEU",
+      "isin": "request_access_via_add_ons",
+      "cusip": "request_access_via_add_ons"
+    },
+    {
+      "symbol": "SPY",
+      "name": "State Street SPDR S\u0026P 500 ETF Trust",
+      "currency": "USD",
+      "exchange": "NYSE",
+      "mic_code": "ARCX",
+      "country": "United States",
+      "figi_code": "BBG000BDTF76",
+      "cfi_code": "CECILU",
+      "isin": "request_access_via_add_ons",
+      "cusip": "request_access_via_add_ons"
+    },
+    {
+      "symbol": "SPY",
+      "name": "SPDR S\u0026P 500 ETF Trust",
+      "currency": "AUD",
+      "exchange": "ASX",
+      "mic_code": "XASX",
+      "country": "Australia",
+      "figi_code": "BBG0079MWXL5",
+      "cfi_code": "CEOJLU",
+      "isin": "request_access_via_add_ons",
+      "cusip": "request_access_via_add_ons"
+    },
+    {
+      "symbol": "SPY",
+      "name": "State Street SPDR S\u0026P 500 ETF Trust",
+      "currency": "MXN",
+      "exchange": "BMV",
+      "mic_code": "XMEX",
+      "country": "Mexico",
+      "figi_code": "BBG000CG49V2",
+      "cfi_code": "CECJLU",
+      "isin": "request_access_via_add_ons",
+      "cusip": "request_access_via_add_ons"
+    },
+    {
+      "symbol": "SPY",
+      "name": "SS SPDR S\u0026P 500 ETF Trust - CEDEAR",
+      "currency": "ARS",
+      "exchange": "BCBA",
+      "mic_code": "XBUE",
+      "country": "Argentina",
+      "figi_code": "BBG014LSN0G2",
+      "cfi_code": "ESVUFR",
+      "isin": "request_access_via_add_ons",
+      "cusip": "request_access_via_add_ons"
+    },
+    {
+      "symbol": "SPY",
+      "name": "SPDR S\u0026P 500 ETF Trust",
+      "currency": "AUD",
+      "exchange": "CXA",
+      "mic_code": "CXAC",
+      "country": "Australia",
+      "figi_code": "BBG0079MWXR9",
+      "cfi_code": "CECILU",
+      "isin": "request_access_via_add_ons",
+      "cusip": "request_access_via_add_ons"
+    }
+  ],
+  "count": 6,
+  "status": "ok"
+}

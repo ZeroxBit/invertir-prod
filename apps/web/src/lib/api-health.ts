@@ -15,7 +15,12 @@ const OFFLINE: ApiHealthResult = { state: 'offline', health: null };
 /** Nombre en español de cada servicio del que depende la API. */
 const SERVICE_LABELS: Record<keyof HealthStatus['services'], string> = {
   database: 'base de datos',
+  redis: 'Redis',
 };
+
+function isServiceStatus(value: unknown): boolean {
+  return value === 'up' || value === 'down';
+}
 
 function isHealthStatus(value: unknown): value is HealthStatus {
   if (typeof value !== 'object' || value === null) return false;
@@ -24,7 +29,8 @@ function isHealthStatus(value: unknown): value is HealthStatus {
     (status === 'ok' || status === 'degraded') &&
     typeof services === 'object' &&
     services !== null &&
-    (services.database === 'up' || services.database === 'down')
+    isServiceStatus(services.database) &&
+    isServiceStatus(services.redis)
   );
 }
 
@@ -32,7 +38,7 @@ function isHealthStatus(value: unknown): value is HealthStatus {
  * Consulta `GET /health` de la API y normaliza la respuesta. Nunca lanza una excepción.
  *
  * - `online`: la API responde 200 con `status: 'ok'`.
- * - `degraded`: la API responde, pero algún servicio (la base de datos) está caído. La API
+ * - `degraded`: la API responde, pero algún servicio (la base de datos o Redis) está caído. La API
  *   contesta 503 con un cuerpo válido, por eso no se trata como un error.
  * - `offline`: sin URL configurada, error de red, tiempo agotado, código HTTP inesperado o
  *   cuerpo que no es un `HealthStatus`.

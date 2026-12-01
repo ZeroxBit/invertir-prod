@@ -1,0 +1,60 @@
+{
+  "MSFT": {
+    "symbol": "MSFT",
+    "name": "Microsoft Corporation Common Stock",
+    "exchange": "NASDAQ",
+    "mic_code": "XNGS",
+    "currency": "USD",
+    "datetime": "2026-11-30",
+    "timestamp": 1796049000,
+    "last_quote_at": 1796070600,
+    "open": "494.58",
+    "high": "495.85",
+    "low": "485.81",
+    "close": "488.2",
+    "volume": "1040752",
+    "previous_close": "492.85001",
+    "change": "-4.65001",
+    "percent_change": "-0.94349316",
+    "average_volume": "25061065",
+    "is_market_open": true,
+    "fifty_two_week": {
+      "low": "349.20001",
+      "high": "559.15002",
+      "low_change": "138.99999",
+      "high_change": "-70.95002",
+      "low_change_percent": "39.80526",
+      "high_change_percent": "-12.68891",
+      "range": "349.200012 - 559.150024"
+    }
+  },
+  "SPY": {
+    "symbol": "SPY",
+    "name": "State Street SPDR S\u0026P 500 ETF Trust",
+    "exchange": "NYSE",
+    "mic_code": "ARCX",
+    "currency": "USD",
+    "datetime": "2026-11-30",
+    "timestamp": 1796049000,
+    "last_quote_at": 1796070600,
+    "open": "731.85",
+    "high": "735.25",
+    "low": "728.945",
+    "close": "733.7",
+    "volume": "1299506",
+    "previous_close": "728.32001",
+    "change": "5.37999",
+    "percent_change": "0.73868528",
+    "average_volume": "68824581",
+    "is_market_open": true,
+    "fifty_two_week": {
+      "low": "629.28003",
+      "high": "781.62000",
+      "low_change": "104.41997",
+      "high_change": "-47.92000",
+      "low_change_percent": "16.59356",
+      "high_change_percent": "-6.13086",
+      "range": "629.280029 - 781.619995"
+    }
+  }
+}

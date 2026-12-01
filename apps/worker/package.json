@@ -1,0 +1,42 @@
+{
+  "name": "@invertir/worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Worker de Invertir Pro: trae datos de mercado de los proveedores y los guarda en PostgreSQL y Redis (NestJS + BullMQ)",
+  "scripts": {
+    "dev": "nest start --watch",
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "lint": "eslint src test",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.mts",
+    "clean": "rm -rf dist",
+    "prisma:generate": "node scripts/prisma-generate.mjs",
+    "market-data:reset": "dotenv -e ../../.env -- node dist/cli/market-data-reset.js"
+  },
+  "dependencies": {
+    "@invertir/market-data": "workspace:*",
+    "@invertir/shared": "workspace:*",
+    "@nestjs/bullmq": "^11.0.5",
+    "@nestjs/common": "^11.2.12",
+    "@nestjs/config": "^4.0.4",
+    "@nestjs/core": "^11.2.12",
+    "@prisma/client": "^6.19.3",
+    "bullmq": "^5.81.6",
+    "ioredis": "^5.11.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^11.0.24",
+    "@swc/core": "^1.16.22",
+    "@types/node": "^24.19.4",
+    "dotenv-cli": "^11.1.0",
+    "prisma": "^6.19.3",
+    "typescript": "~6.0.3",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "prisma:generate": {
+      "dependsOn": ["@invertir/api#prisma:generate"]
+    }
+  }
+}

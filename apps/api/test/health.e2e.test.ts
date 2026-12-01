@@ -7,18 +7,22 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { createFakeRedis, withFakeRedis } from './helpers/fake-redis';
 
 const CORS_ORIGIN = 'http://localhost:3200';
 
 describe('API (e2e)', () => {
   let app: INestApplication;
   const isHealthy = vi.fn<() => Promise<boolean>>();
+  const redis = createFakeRedis();
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(PrismaService)
-      .useValue({ isHealthy })
-      .compile();
+    const moduleRef = await withFakeRedis(
+      Test.createTestingModule({ imports: [AppModule] })
+        .overrideProvider(PrismaService)
+        .useValue({ isHealthy }),
+      redis,
+    ).compile();
 
     app = moduleRef.createNestApplication();
     configureApp(app, { corsOrigin: CORS_ORIGIN });
@@ -31,6 +35,8 @@ describe('API (e2e)', () => {
 
   beforeEach(() => {
     isHealthy.mockReset();
+    redis.commands.status = 'ready';
+    redis.commands.ping.mockReset().mockResolvedValue('PONG');
   });
 
   describe('GET /health', () => {
@@ -46,7 +52,7 @@ describe('API (e2e)', () => {
         status: 'ok',
         timestamp: expect.any(String),
         uptimeSeconds: expect.any(Number),
-        services: { database: 'up' },
+        services: { database: 'up', redis: 'up' },
       });
       expect(new Date(body.timestamp).toISOString()).toBe(body.timestamp);
       expect(Number.isInteger(body.uptimeSeconds)).toBe(true);
@@ -62,8 +68,36 @@ describe('API (e2e)', () => {
         status: 'degraded',
         timestamp: expect.any(String),
         uptimeSeconds: expect.any(Number),
-        services: { database: 'down' },
+        services: { database: 'down', redis: 'up' },
       });
+    });
+
+    it('responde 503 y degraded si Redis está caído, y 200 de nuevo cuando vuelve', async () => {
+      isHealthy.mockResolvedValue(true);
+      redis.commands.status = 'reconnecting';
+
+      const down = await request(app.getHttpServer()).get('/health').expect(503);
+
+      expect(down.body).toEqual({
+        status: 'degraded',
+        timestamp: expect.any(String),
+        uptimeSeconds: expect.any(Number),
+        services: { database: 'up', redis: 'down' },
+      });
+
+      redis.commands.status = 'ready';
+      const up = await request(app.getHttpServer()).get('/health').expect(200);
+
+      expect((up.body as HealthStatus).services).toEqual({ database: 'up', redis: 'up' });
+    });
+
+    it('responde 503 con los dos servicios caídos', async () => {
+      isHealthy.mockResolvedValue(false);
+      redis.commands.ping.mockRejectedValue(new Error('Connection is closed.'));
+
+      const response = await request(app.getHttpServer()).get('/health').expect(503);
+
+      expect((response.body as HealthStatus).services).toEqual({ database: 'down', redis: 'down' });
     });
 
     it('queda fuera del prefijo api/v1', async () => {
