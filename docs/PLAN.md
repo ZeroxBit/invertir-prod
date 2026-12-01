@@ -260,11 +260,22 @@ Pensado para ejecutarse con la habilidad **orquestar**: cada subtarea es un enca
 ### Fase 2 — Interfaz principal y gráfico
 | ID | Subtarea | Archivos | Terminado cuando |
 |---|---|---|---|
-| F2.1 | Buscador global con autocompletado | `apps/web/src/components/search/**` | Encuentra por símbolo y por nombre; navegable con el teclado |
-| F2.2 ⇄ | Portada de mercados: índices, divisas, ganadoras y perdedoras, sparklines | `apps/web/src/app/(markets)/**` | Muestra datos del mock y se actualiza en vivo |
-| F2.3 | Ficha de activo: cabecera en vivo y pestaña Resumen (SSR) | `apps/web/src/app/acciones/[symbol]/**` | Renderiza en el servidor; el precio se actualiza por WebSocket |
-| F2.4 ⇄ | Componente `PriceChart` (Lightweight Charts): tipos, intervalos, rangos, volumen y crosshair | `apps/web/src/components/chart/**` | Cambia de tipo, intervalo y rango; la última vela avanza en vivo |
-| F2.5 | Pestaña Datos históricos + CSV | `apps/web/src/app/acciones/[symbol]/historicos/**` | La tabla filtra por fechas; el CSV se descarga (si la licencia lo permite) |
+Decisiones (2026-12-01):
+- **URLs**: las fichas van en `/instrumento/<slug>`, con `/` → `_` (`EUR/USD` → `EUR_USD`; `_` no existe en ningún símbolo). La ficha tiene tres pestañas como rutas: resumen, `/grafico` y `/historicos`.
+- **Datos**: solo los símbolos seguidos tienen cotización y velas (plan gratuito). La ficha de un instrumento no seguido muestra sus datos básicos y un aviso. "Seguir" desde la web llega con las watchlists (Fase 5).
+- **Portada**: endpoint `GET /api/v1/markets/overview`, con secciones de seguidos y los que más suben, más bajan y más se negocian (entre los seguidos). Los índices se muestran vía su ETF.
+- **Gráfico en vivo**: cada cotización actualiza la última vela; cada 60 s se piden de nuevo las últimas velas para abrir las siguientes. Así no hay que replicar en el cliente la alineación de sesión.
+
+| ID | Subtarea | Archivos | Terminado cuando |
+|---|---|---|---|
+| F2.0a | Contratos compartidos: slugs, `MarketOverview`, `InstrumentDetail.tracked`/`stats` | `packages/shared/**` | Tipos con tests |
+| F2.0b | API: `GET /markets/overview` y detalle con `tracked` y `stats` (52 semanas, volumen medio) | `apps/api/**` | Tests unitarios y de integración |
+| F2.W ⇄ | Base de la web: dependencias, cliente de la API, hook de tiempo real, formateadores es-MX y componentes comunes (cambio %, sparkline, tarjetas, tablas) | `apps/web/src/lib/**`, `apps/web/src/components/ui/**` | Tests y uso documentado |
+| F2.1 | Buscador global con autocompletado en la cabecera | `apps/web/src/components/search/**`, cabecera | Encuentra por símbolo y por nombre; navegable con el teclado |
+| F2.2 ⇄ | Portada de mercados | `apps/web/src/app/page.tsx`, `apps/web/src/components/markets/**` | Secciones y movers que se actualizan en vivo |
+| F2.4 ⇄ | Componente `PriceChart` (Lightweight Charts) con tipos, intervalos, rangos, volumen y crosshair | `apps/web/src/components/chart/**` | Cambia de tipo, intervalo y rango; la última vela avanza en vivo |
+| F2.3 | Ficha de instrumento: cabecera en vivo, resumen y gráfico (SSR); lista `/acciones` | `apps/web/src/app/instrumento/[slug]/**`, `apps/web/src/app/acciones/**` | Renderiza en el servidor; el precio se actualiza por WebSocket |
+| F2.5 | Pestaña Datos históricos + CSV | `apps/web/src/app/instrumento/[slug]/historicos/**` | La tabla filtra por fechas; el CSV se descarga (uso local) |
 
 ### Fase 3 — Análisis técnico
 | ID | Subtarea | Archivos | Terminado cuando |

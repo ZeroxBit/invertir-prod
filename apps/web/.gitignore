@@ -1,3 +1,4 @@
 # Generados por Next.js y TypeScript
 next-env.d.ts
 tsconfig.tsbuildinfo
+.vitest/

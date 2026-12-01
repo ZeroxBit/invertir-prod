@@ -40,6 +40,7 @@ function record(overrides: Partial<InstrumentRecord> = {}): InstrumentRecord {
     sector: null,
     industry: null,
     isin: null,
+    isTracked: true,
     quoteLatest: {
       price: 190.5,
       change: 1.5,
@@ -80,6 +81,7 @@ describe('Instrumentos (HTTP, repositorio simulado)', () => {
   const findBySymbol = vi.fn<InstrumentsRepository['findBySymbol']>();
   const search = vi.fn<InstrumentsRepository['search']>();
   const findCandles = vi.fn<InstrumentsRepository['findCandles']>();
+  const findStats = vi.fn<InstrumentsRepository['findStats']>();
 
   beforeAll(async () => {
     const moduleRef = await withFakeRedis(
@@ -87,7 +89,7 @@ describe('Instrumentos (HTTP, repositorio simulado)', () => {
         .overrideProvider(PrismaService)
         .useValue({ isHealthy: vi.fn() })
         .overrideProvider(InstrumentsRepository)
-        .useValue({ findBySymbol, search, findCandles }),
+        .useValue({ findBySymbol, search, findCandles, findStats }),
     ).compile();
 
     app = moduleRef.createNestApplication();
@@ -103,6 +105,8 @@ describe('Instrumentos (HTTP, repositorio simulado)', () => {
     findBySymbol.mockReset();
     search.mockReset();
     findCandles.mockReset();
+    findStats.mockReset();
+    findStats.mockResolvedValue({ high: null, low: null, sessions: 0, averageVolume: null });
     findBySymbol.mockImplementation((symbol) =>
       Promise.resolve([record(), EUR_USD, CSPX].find((r) => r.symbol === symbol) ?? null),
     );
@@ -197,6 +201,32 @@ describe('Instrumentos (HTTP, repositorio simulado)', () => {
         intraday: true,
         quote: { symbol: 'AAPL', price: 190.5, updatedAt: '2026-03-02T21:00:00.000Z' },
       });
+    });
+
+    it('incluye tracked y las estadísticas de las velas diarias', async () => {
+      findStats.mockResolvedValue({ high: 199.6, low: 124.2, sessions: 251, averageVolume: 6.1e7 });
+
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/instruments/AAPL')
+        .expect(200);
+
+      expect(response.body as InstrumentDetail).toMatchObject({
+        tracked: true,
+        stats: {
+          fiftyTwoWeekHigh: 199.6,
+          fiftyTwoWeekLow: 124.2,
+          averageVolume30d: 6.1e7,
+          sessions: 251,
+        },
+      });
+    });
+
+    it('stats es null si el instrumento no tiene velas diarias', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/instruments/CSPX.L')
+        .expect(200);
+
+      expect(response.body).toMatchObject({ stats: null });
     });
 
     it('normaliza el símbolo (minúsculas y espacios)', async () => {

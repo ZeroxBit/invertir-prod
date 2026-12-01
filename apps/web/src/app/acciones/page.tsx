@@ -1,13 +1,21 @@
 import type { Metadata } from 'next';
-import { ComingSoon } from '@/components/coming-soon';
+import type { MarketOverview } from '@invertir/shared';
+import { getMarketOverview, isApiError } from '@/lib/api';
+import { AccionesError, AccionesView } from './acciones-view';
 
-export const metadata: Metadata = { title: 'Acciones' };
+export const metadata: Metadata = { title: 'Acciones y ETF' };
 
-export default function AccionesPage() {
-  return (
-    <ComingSoon
-      title="Acciones"
-      description="Cotizaciones y fichas de acciones de EE.UU.: precio, gráfico, finanzas y análisis."
-    />
-  );
+/** Lista de acciones y ETF en seguimiento (los que tienen cotización), con precios en vivo. */
+export default async function AccionesPage() {
+  let overview: MarketOverview;
+  try {
+    // Tiempo de espera corto: con la API colgada el usuario ve antes el estado de error.
+    overview = await getMarketOverview({ cache: 'no-store', timeoutMs: 5_000 });
+  } catch (error) {
+    // Una API caída o lenta no debe romper la página; cualquier otro error es un fallo de
+    // programación y debe llegar al límite de errores de Next.
+    if (isApiError(error)) return <AccionesError />;
+    throw error;
+  }
+  return <AccionesView overview={overview} />;
 }

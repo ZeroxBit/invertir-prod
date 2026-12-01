@@ -4,6 +4,7 @@ import type {
   ApiErrorBody,
   CandlesResponse,
   InstrumentDetail,
+  InstrumentStats,
   InstrumentSummary,
   SearchResponse,
 } from './api';
@@ -35,15 +36,35 @@ describe('contratos de la API', () => {
         },
       ],
     };
-    const detail: InstrumentDetail = { ...search.results[0]!, quote: null, intraday: true };
+    const detail: InstrumentDetail = {
+      ...search.results[0]!,
+      quote: null,
+      intraday: true,
+      tracked: true,
+      stats: null,
+    };
     const candles: CandlesResponse = { symbol: 'AAPL', interval: '1d', candles: [] };
     const error: ApiErrorBody = { statusCode: 400, message: ['symbol inválido'] };
 
     expect(detail.quote).toBeNull();
     expect(detail.intraday).toBe(true);
+    expect(detail.tracked).toBe(true);
+    expect(detail.stats).toBeNull();
     expect(detail.micCode).toBe('XNGS');
     expect(candles.candles).toHaveLength(0);
     expect(error.statusCode).toBe(400);
+  });
+
+  it('las estadísticas admiten un volumen medio nulo (cripto y divisas no tienen volumen)', () => {
+    const stats: InstrumentStats = {
+      fiftyTwoWeekHigh: 100_000,
+      fiftyTwoWeekLow: 50_000,
+      averageVolume30d: null,
+      sessions: 365,
+    };
+
+    expect(stats.averageVolume30d).toBeNull();
+    expect(stats.fiftyTwoWeekHigh).toBeGreaterThan(stats.fiftyTwoWeekLow);
   });
 
   it('micCode es opcional: las divisas y la cripto no lo tienen', () => {

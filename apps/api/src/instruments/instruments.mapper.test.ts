@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   toInstrument,
   toInstrumentDetail,
+  toInstrumentStats,
   toInstrumentSummary,
   toQuote,
 } from './instruments.mapper';
-import type { InstrumentRecord, QuoteRecord, SearchRow } from './instruments.types';
+import type { InstrumentRecord, QuoteRecord, SearchRow, StatsRow } from './instruments.types';
 
 const QUOTE_RECORD: QuoteRecord = {
   price: 190.5,
@@ -31,6 +32,7 @@ const AAPL: InstrumentRecord = {
   sector: 'Technology',
   industry: 'Consumer Electronics',
   isin: 'US0378331005',
+  isTracked: true,
   quoteLatest: QUOTE_RECORD,
 };
 
@@ -46,6 +48,7 @@ const EUR_USD: InstrumentRecord = {
   sector: null,
   industry: null,
   isin: null,
+  isTracked: false,
   quoteLatest: null,
 };
 
@@ -120,9 +123,51 @@ describe('toInstrument', () => {
   });
 });
 
+const STATS = {
+  fiftyTwoWeekHigh: 199.6,
+  fiftyTwoWeekLow: 124.2,
+  averageVolume30d: 61_000_000,
+  sessions: 251,
+};
+
+describe('toInstrumentStats', () => {
+  it('traduce la fila agregada a las estadísticas del contrato', () => {
+    const row: StatsRow = { high: 199.6, low: 124.2, sessions: 251, averageVolume: 61_000_000 };
+
+    expect(toInstrumentStats(row)).toEqual(STATS);
+  });
+
+  it('conserva el volumen medio nulo (divisas y cripto no tienen volumen)', () => {
+    const row: StatsRow = { high: 1.12, low: 1.02, sessions: 250, averageVolume: null };
+
+    expect(toInstrumentStats(row)).toEqual({
+      fiftyTwoWeekHigh: 1.12,
+      fiftyTwoWeekLow: 1.02,
+      averageVolume30d: null,
+      sessions: 250,
+    });
+  });
+
+  it('devuelve null si no hay velas', () => {
+    expect(
+      toInstrumentStats({ high: null, low: null, sessions: 0, averageVolume: null }),
+    ).toBeNull();
+    expect(toInstrumentStats(null)).toBeNull();
+    expect(toInstrumentStats(undefined)).toBeNull();
+  });
+
+  it('con una sola vela devuelve las estadísticas de esa vela', () => {
+    expect(toInstrumentStats({ high: 10, low: 9, sessions: 1, averageVolume: 500 })).toMatchObject({
+      sessions: 1,
+      fiftyTwoWeekHigh: 10,
+      fiftyTwoWeekLow: 9,
+    });
+  });
+});
+
 describe('toInstrumentDetail', () => {
-  it('incluye todos los campos, la cotización e intraday', () => {
-    expect(toInstrumentDetail(AAPL, true)).toEqual({
+  it('incluye todos los campos, la cotización, intraday, tracked y las estadísticas', () => {
+    expect(toInstrumentDetail(AAPL, true, STATS)).toEqual({
       symbol: 'AAPL',
       name: 'Apple Inc.',
       exchange: 'NASDAQ',
@@ -135,14 +180,25 @@ describe('toInstrumentDetail', () => {
       micCode: 'XNGS',
       quote: toQuote('AAPL', QUOTE_RECORD),
       intraday: true,
+      tracked: true,
+      stats: STATS,
     });
   });
 
   it('devuelve quote null si no hay cotización', () => {
-    expect(toInstrumentDetail(EUR_USD, true).quote).toBeNull();
+    expect(toInstrumentDetail(EUR_USD, true, null).quote).toBeNull();
   });
 
   it('refleja intraday false para los instrumentos solo diarios', () => {
-    expect(toInstrumentDetail({ ...AAPL, symbol: 'CSPX.L' }, false).intraday).toBe(false);
+    expect(toInstrumentDetail({ ...AAPL, symbol: 'CSPX.L' }, false, null).intraday).toBe(false);
+  });
+
+  it('tracked sale de is_tracked', () => {
+    expect(toInstrumentDetail(AAPL, true, null).tracked).toBe(true);
+    expect(toInstrumentDetail(EUR_USD, true, null).tracked).toBe(false);
+  });
+
+  it('stats es null si no se le pasan estadísticas', () => {
+    expect(toInstrumentDetail(EUR_USD, true, null).stats).toBeNull();
   });
 });

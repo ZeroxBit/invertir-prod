@@ -15,7 +15,7 @@ function createRepository(rows: unknown[] = []) {
     // es el SQL con los marcadores de PostgreSQL ($1, $2...).
     return Prisma.sql(strings, ...values);
   };
-  return { repository, lastSql };
+  return { repository, lastSql, queryRaw };
 }
 
 describe('escapeLikePattern', () => {
@@ -117,6 +117,50 @@ describe('InstrumentsRepository.search', () => {
     const { repository } = createRepository(rows);
 
     await expect(repository.search('aapl', 10)).resolves.toBe(rows);
+  });
+});
+
+describe('InstrumentsRepository.findStats', () => {
+  const since = new Date('2025-12-01T15:00:00.000Z');
+
+  it('hace UNA consulta agregada con el instrumento y el inicio del periodo como parámetros', async () => {
+    const { repository, lastSql, queryRaw } = createRepository([
+      { high: 199.6, low: 124.2, sessions: 251, averageVolume: 6.1e7 },
+    ]);
+
+    const row = await repository.findStats(7, since);
+
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(row).toEqual({ high: 199.6, low: 124.2, sessions: 251, averageVolume: 6.1e7 });
+    const { text, values } = lastSql();
+    const flat = text.replace(/\s+/g, ' ');
+    expect(flat).toContain('FROM candles_1d');
+    expect(flat).toContain('max(high) AS "high"');
+    expect(flat).toContain('min(low) AS "low"');
+    expect(flat).toContain('count(*)::int AS "sessions"');
+    expect(values).toEqual([7, '2025-12-01T15:00:00.000Z', 30, 30]);
+  });
+
+  it('el volumen medio es solo de las últimas 30 sesiones y nulo si todas valen 0', async () => {
+    const { repository, lastSql } = createRepository([]);
+
+    await repository.findStats(7, since);
+
+    const flat = lastSql().text.replace(/\s+/g, ' ');
+    expect(flat).toContain('ROW_NUMBER'.toLowerCase() + '() OVER (ORDER BY time DESC)');
+    expect(flat).toContain('WHEN max(volume) FILTER (WHERE session_rank <= $3) > 0');
+    expect(flat).toContain('THEN avg(volume) FILTER (WHERE session_rank <= $4)');
+  });
+
+  it('sin filas devuelve unas estadísticas vacías, sin lanzar', async () => {
+    const { repository } = createRepository([]);
+
+    await expect(repository.findStats(7, since)).resolves.toEqual({
+      high: null,
+      low: null,
+      sessions: 0,
+      averageVolume: null,
+    });
   });
 });
 
@@ -251,5 +295,117 @@ describe('InstrumentsRepository.findCandles', () => {
     expect(flat).toContain('AND bucket <= $');
     expect(values).toContain('2026-03-02T15:00:00.000Z');
     expect(values).toContain('2026-03-02T20:00:00.000Z');
+  });
+});
+
+describe('InstrumentsRepository.findCandles: vela diaria provisional', () => {
+  const dailyPlan = {
+    kind: 'direct',
+    source: 'candles_1d',
+    provisionalTimezone: 'America/New_York',
+  } as const;
+
+  const sqlOf = async (params: Parameters<InstrumentsRepository['findCandles']>[0]) => {
+    const { repository, lastSql } = createRepository();
+    await repository.findCandles(params);
+    const { text, values } = lastSql();
+    return { flat: text.replace(/\s+/g, ' '), values };
+  };
+
+  it('1d con provisional: une candles_1d con las velas de 1 minuto agregadas por sesión', async () => {
+    const { flat, values } = await sqlOf({ instrumentId: 7, plan: dailyPlan, limit: 5 });
+
+    expect(flat).toContain(') AS daily_candles');
+    expect(flat).toContain('FROM candles_1d d WHERE d.instrument_id = $1 UNION ALL');
+    expect(flat).toContain('first(m.open, m.time) AS open');
+    expect(flat).toContain('max(m.high) AS high');
+    expect(flat).toContain('min(m.low) AS low');
+    expect(flat).toContain('last(m.close, m.time) AS close');
+    expect(flat).toContain('sum(m.volume) AS volume');
+    expect(flat).toContain('FROM candles_1m c');
+    expect(flat).toContain('GROUP BY m.session_date');
+    // El id del instrumento, la zona de la sesión y el límite, todos como parámetros.
+    expect(values).toContain('America/New_York');
+    expect(values.filter((value) => value === 7).length).toBeGreaterThanOrEqual(5);
+    expect(values.at(-1)).toBe(5);
+  });
+
+  it('la fecha de la sesión sale de la zona indicada y el time es la medianoche UTC de esa fecha', async () => {
+    const { flat } = await sqlOf({ instrumentId: 7, plan: dailyPlan, limit: 5 });
+
+    expect(flat).toMatch(/\(c\.time AT TIME ZONE \$\d+::text\)::date AS session_date/);
+    expect(flat).toContain("(m.session_date::timestamp AT TIME ZONE 'UTC') AS session_time");
+  });
+
+  it('solo añade las sesiones POSTERIORES a la última vela diaria, y solo lee las velas de 1 minuto posteriores', async () => {
+    const { flat } = await sqlOf({ instrumentId: 7, plan: dailyPlan, limit: 5 });
+
+    expect(flat).toMatch(
+      /WHERE p\.session_time > \(SELECT max\(time\) FROM candles_1d WHERE instrument_id = \$\d+\)/,
+    );
+    expect(flat).toMatch(
+      /AND c\.time >= \(SELECT max\(time\) FROM candles_1d WHERE instrument_id = \$\d+\) \+ INTERVAL '24 hours'/,
+    );
+  });
+
+  it('el límite y el rango se aplican por fuera, sobre la unión', async () => {
+    const { flat, values } = await sqlOf({
+      instrumentId: 7,
+      plan: dailyPlan,
+      from: new Date('2026-07-01T00:00:00.000Z'),
+      to: new Date('2026-07-14T00:00:00.000Z'),
+      limit: 1,
+    });
+
+    expect(flat).toMatch(
+      /\) AS daily_candles WHERE instrument_id = \$\d+ AND time >= \$\d+::timestamptz AND time <= \$\d+::timestamptz ORDER BY time DESC LIMIT \$\d+/,
+    );
+    expect(values).toContain('2026-07-01T00:00:00.000Z');
+    expect(values).toContain('2026-07-14T00:00:00.000Z');
+  });
+
+  it('1w y 1M agregan sobre la MISMA fuente (tabla derivada), sin duplicar la lógica', async () => {
+    const { flat, values } = await sqlOf({
+      instrumentId: 7,
+      plan: {
+        kind: 'bucket',
+        source: 'candles_1d',
+        width: '1 week',
+        timezone: 'UTC',
+        origin: UTC_ORIGIN,
+        provisionalTimezone: 'UTC',
+      },
+      limit: 10,
+    });
+
+    expect(flat).toContain('FROM ( SELECT d.instrument_id, d.time');
+    expect(flat).toContain(') AS daily_candles WHERE instrument_id');
+    expect(flat).toContain('first(open, time) AS open');
+    expect(values).toContain('1 week');
+    expect(flat.match(/UNION ALL/g)).toHaveLength(1);
+  });
+
+  it('sin provisionalTimezone (ETF irlandeses) lee solo candles_1d, como antes', async () => {
+    const { flat } = await sqlOf({
+      instrumentId: 7,
+      plan: { kind: 'direct', source: 'candles_1d' },
+      limit: 5,
+    });
+
+    expect(flat).toContain('FROM candles_1d WHERE instrument_id = $1');
+    expect(flat).not.toContain('UNION ALL');
+    expect(flat).not.toContain('candles_1m');
+    expect(flat).not.toContain('daily_candles');
+  });
+
+  it('las velas de 1 minuto directas no usan la unión con la provisional', async () => {
+    const { flat } = await sqlOf({
+      instrumentId: 7,
+      plan: { kind: 'direct', source: 'candles_1m' },
+      limit: 5,
+    });
+
+    expect(flat).toContain('FROM candles_1m WHERE instrument_id = $1');
+    expect(flat).not.toContain('UNION ALL');
   });
 });

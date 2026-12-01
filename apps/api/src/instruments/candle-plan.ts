@@ -21,14 +21,23 @@ export const US_SESSION_ORIGIN = '2001-01-01T14:30:00.000Z';
  */
 export const UTC_ORIGIN = '2001-01-01T00:00:00.000Z';
 
-/** Plan para obtener las velas de un intervalo. */
+/**
+ * Plan para obtener las velas de un intervalo.
+ *
+ * Los planes que leen de `candles_1d` pueden llevar `provisionalTimezone`: entonces la fuente es
+ * `candles_1d` MÁS una vela diaria provisional por cada sesión de `candles_1m` posterior a la última
+ * vela diaria (la del día en curso, que el worker solo escribe al cierre). Es la zona horaria con la
+ * que se calcula la fecha de esa sesión.
+ */
 export type CandlePlan =
   /** Velas guardadas tal cual (`1m` y `1d`). */
-  | { kind: 'direct'; source: CandleSource }
+  | { kind: 'direct'; source: CandleSource; provisionalTimezone?: string }
   /** Velas calculadas al consultar con `time_bucket`. */
   | {
       kind: 'bucket';
       source: CandleSource;
+      /** Ver {@link CandlePlan}. */
+      provisionalTimezone?: string;
       /** Ancho del bucket, como intervalo de PostgreSQL (`'1 hour'`). */
       width: string;
       /** Zona horaria con la que se calculan los buckets. */
@@ -58,19 +67,37 @@ export function usesUsSessionAlignment(type: InstrumentType): boolean {
 }
 
 /**
+ * Zona horaria con la que se calcula la fecha de la sesión de las velas diarias provisionales:
+ * Nueva York para acciones y ETF de EE.UU. (la sesión del 15:00 ET de un día de verano son las 19:00
+ * UTC, pero tras el cierre la fecha UTC ya puede ser la del día siguiente) y UTC para divisas,
+ * cripto y materias primas.
+ */
+export function provisionalTimezoneFor(type: InstrumentType): string {
+  return usesUsSessionAlignment(type) ? US_SESSION_TIMEZONE : 'UTC';
+}
+
+/**
  * Decide de qué tabla y cómo se obtienen las velas de un intervalo.
  *
  * - `1m` y `1d`: directas.
  * - `5m`, `15m`, `30m`, `1h` y `4h`: `time_bucket` sobre `candles_1m`, alineado a las 09:30 de
  *   Nueva York (acciones y ETF) o a UTC (divisas y cripto).
  * - `1w` y `1M`: `time_bucket` sobre `candles_1d`, en UTC (semana en lunes, mes en día 1).
+ *
+ * @param provisionalDaily Si es `true` (el instrumento tiene intradía), `1d`, `1w` y `1M` incluyen
+ * la vela diaria provisional de la sesión en curso, calculada con las velas de 1 minuto.
  */
-export function planCandles(interval: Timeframe, type: InstrumentType): CandlePlan {
+export function planCandles(
+  interval: Timeframe,
+  type: InstrumentType,
+  provisionalDaily = false,
+): CandlePlan {
+  const provisional = provisionalDaily ? { provisionalTimezone: provisionalTimezoneFor(type) } : {};
   switch (interval) {
     case '1m':
       return { kind: 'direct', source: 'candles_1m' };
     case '1d':
-      return { kind: 'direct', source: 'candles_1d' };
+      return { kind: 'direct', source: 'candles_1d', ...provisional };
     case '1w':
     case '1M':
       return {
@@ -79,6 +106,7 @@ export function planCandles(interval: Timeframe, type: InstrumentType): CandlePl
         width: BUCKET_WIDTHS[interval],
         timezone: 'UTC',
         origin: UTC_ORIGIN,
+        ...provisional,
       };
     case '5m':
     case '15m':

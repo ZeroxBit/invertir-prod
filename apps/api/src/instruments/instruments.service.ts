@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   CANDLES_DEFAULT_LIMIT,
   isIntraday,
@@ -13,16 +13,27 @@ import type { CandlesQueryDto } from './dto/candles-query.dto';
 import { SEARCH_DEFAULT_LIMIT, type SearchQueryDto } from './dto/search-query.dto';
 import { parseIsoInstant } from './iso-instant';
 import { planCandles } from './candle-plan';
-import { toInstrumentDetail, toInstrumentSummary, toQuote } from './instruments.mapper';
-import { InstrumentsRepository } from './instruments.repository';
+import { CLOCK, type Clock } from '../common/clock';
+import {
+  toInstrumentDetail,
+  toInstrumentStats,
+  toInstrumentSummary,
+  toQuote,
+} from './instruments.mapper';
+import { InstrumentsRepository, STATS_PERIOD_DAYS } from './instruments.repository';
 import type { InstrumentRecord } from './instruments.types';
 
 /** Mensaje del 400 al pedir velas intradía de un instrumento que solo tiene velas diarias. */
 export const DAILY_ONLY_ERROR = 'Este instrumento solo tiene velas diarias (1d, 1w, 1M)';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class InstrumentsService {
-  constructor(private readonly repository: InstrumentsRepository) {}
+  constructor(
+    private readonly repository: InstrumentsRepository,
+    @Inject(CLOCK) private readonly now: Clock,
+  ) {}
 
   async search(query: SearchQueryDto): Promise<SearchResponse> {
     const rows = await this.repository.search(query.q, query.limit ?? SEARCH_DEFAULT_LIMIT);
@@ -32,7 +43,9 @@ export class InstrumentsService {
   /** Ficha del instrumento. `symbol` ya viene normalizado y validado (`ParseSymbolPipe`). */
   async getDetail(symbol: string): Promise<InstrumentDetail> {
     const record = await this.requireInstrument(symbol);
-    return toInstrumentDetail(record, supportsIntraday(record.symbol));
+    const since = new Date(this.now().getTime() - STATS_PERIOD_DAYS * DAY_MS);
+    const stats = toInstrumentStats(await this.repository.findStats(record.id, since));
+    return toInstrumentDetail(record, supportsIntraday(record.symbol), stats);
   }
 
   async getQuote(symbol: string): Promise<Quote> {
@@ -52,7 +65,8 @@ export class InstrumentsService {
 
     const candles = await this.repository.findCandles({
       instrumentId: record.id,
-      plan: planCandles(interval, record.type),
+      // Con intradía, las velas diarias incluyen la provisional de la sesión en curso.
+      plan: planCandles(interval, record.type, supportsIntraday(record.symbol)),
       from: parseIsoInstant(query.from) ?? undefined,
       to: parseIsoInstant(query.to) ?? undefined,
       limit: query.limit ?? CANDLES_DEFAULT_LIMIT,

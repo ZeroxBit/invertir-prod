@@ -6,6 +6,7 @@ import {
   US_SESSION_TIMEZONE,
   UTC_ORIGIN,
   planCandles,
+  provisionalTimezoneFor,
   usesUsSessionAlignment,
 } from './candle-plan';
 
@@ -103,4 +104,66 @@ describe('usesUsSessionAlignment', () => {
       'commodity',
     ]);
   });
+});
+
+describe('provisionalTimezoneFor', () => {
+  it.each(['stock', 'etf', 'index', 'bond'] as const)(
+    '%s: la fecha de la sesión es la de Nueva York',
+    (type) => {
+      expect(provisionalTimezoneFor(type)).toBe('America/New_York');
+    },
+  );
+
+  it.each(['forex', 'crypto', 'commodity'] as const)(
+    '%s: la fecha de la sesión es la UTC',
+    (type) => {
+      expect(provisionalTimezoneFor(type)).toBe('UTC');
+    },
+  );
+
+  it('es la misma regla de alineación que las velas intradía', () => {
+    for (const type of INSTRUMENT_TYPES) {
+      expect(provisionalTimezoneFor(type) === 'America/New_York').toBe(
+        usesUsSessionAlignment(type),
+      );
+    }
+  });
+});
+
+describe('planCandles: vela diaria provisional', () => {
+  it('sin pedirla (por defecto) ningún plan la lleva', () => {
+    for (const interval of ['1m', '5m', '1h', '4h', '1d', '1w', '1M'] as const) {
+      expect(planCandles(interval, 'stock')).not.toHaveProperty('provisionalTimezone');
+    }
+  });
+
+  it('1d la lleva como plan directo sobre candles_1d', () => {
+    expect(planCandles('1d', 'stock', true)).toEqual({
+      kind: 'direct',
+      source: 'candles_1d',
+      provisionalTimezone: 'America/New_York',
+    });
+    expect(planCandles('1d', 'forex', true)).toEqual({
+      kind: 'direct',
+      source: 'candles_1d',
+      provisionalTimezone: 'UTC',
+    });
+  });
+
+  it.each(['1w', '1M'] as const)('%s la lleva y conserva su bucket en UTC', (interval) => {
+    expect(planCandles(interval, 'etf', true)).toMatchObject({
+      kind: 'bucket',
+      source: 'candles_1d',
+      timezone: 'UTC',
+      origin: UTC_ORIGIN,
+      provisionalTimezone: 'America/New_York',
+    });
+  });
+
+  it.each(['1m', '5m', '15m', '30m', '1h', '4h'] as const)(
+    '%s nunca la lleva, aunque se pida: no lee de candles_1d',
+    (interval) => {
+      expect(planCandles(interval, 'stock', true)).not.toHaveProperty('provisionalTimezone');
+    },
+  );
 });

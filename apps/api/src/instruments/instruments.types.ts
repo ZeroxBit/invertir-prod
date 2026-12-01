@@ -16,6 +16,7 @@ export const INSTRUMENT_SELECT = {
   sector: true,
   industry: true,
   isin: true,
+  isTracked: true,
   quoteLatest: {
     select: {
       price: true,
@@ -44,6 +45,18 @@ export interface SearchRow {
   type: InstrumentType;
   currency: string;
   micCode: string | null;
+}
+
+/** Resultado agregado de las velas diarias de un periodo (ver `findStats`). */
+export interface StatsRow {
+  /** Mayor `high` del periodo, o `null` si no hay velas. */
+  high: number | null;
+  /** Menor `low` del periodo, o `null` si no hay velas. */
+  low: number | null;
+  /** Número de velas del periodo. */
+  sessions: number;
+  /** Volumen medio de las últimas sesiones; `null` si todas tienen volumen 0 o no hay velas. */
+  averageVolume: number | null;
 }
 
 /** Parámetros para leer velas. */

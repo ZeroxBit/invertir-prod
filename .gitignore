@@ -5,6 +5,7 @@ node_modules
 dist
 .next
 .turbo
+.vitest/
 coverage
 
 # Variables de entorno (se versiona solo .env.example)

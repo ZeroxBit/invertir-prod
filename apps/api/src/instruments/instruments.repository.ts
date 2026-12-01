@@ -3,13 +3,74 @@ import { toUnixSeconds, type Candle } from '@invertir/shared';
 import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../prisma/prisma.service';
-import type { CandleSource } from './candle-plan';
+import type { CandlePlan, CandleSource } from './candle-plan';
 import {
   INSTRUMENT_SELECT,
   type FindCandlesParams,
   type InstrumentRecord,
   type SearchRow,
+  type StatsRow,
 } from './instruments.types';
+
+/** Días de velas diarias con los que se calculan las estadísticas (máximo y mínimo de 52 semanas). */
+export const STATS_PERIOD_DAYS = 365;
+
+/** Sesiones con las que se calcula el volumen medio de las estadísticas. */
+export const AVERAGE_VOLUME_SESSIONS = 30;
+
+/**
+ * Fuente de las velas diarias CON la provisional de la sesión en curso: una tabla derivada con las
+ * columnas de `candles_1d` (`daily_candles`) que une las velas guardadas y, por cada sesión de
+ * `candles_1m` POSTERIOR a la última vela diaria, una vela agregada de sus velas de 1 minuto
+ * (`first(open)`, `max(high)`, `min(low)`, `last(close)` y `sum(volume)`).
+ *
+ * - La fecha de la sesión es la fecha local de `timezone` de cada vela de 1 minuto, y el `time` de
+ *   la vela provisional, las 00:00 UTC de esa fecha (la convención de las velas diarias).
+ * - La provisional es "posterior": su `time` es mayor que el de la última vela diaria. Cuando el
+ *   worker escribe la vela real de esa sesión, tienen el mismo `time` y la provisional deja de
+ *   salir sola, sin duplicarse.
+ * - Sin ninguna vela diaria no hay provisionales (no hay "última" con la que comparar) y las velas de
+ *   1 minuto que se leen son solo las posteriores a la última vela diaria, no todo el histórico.
+ *
+ * Como sustituye a la tabla `candles_1d`, las consultas de `1d`, `1w` y `1M` usan la misma lógica.
+ */
+function dailyWithProvisional(instrumentId: number, timezone: string): Prisma.Sql {
+  return Prisma.sql`(
+    SELECT d.instrument_id, d.time, d.open, d.high, d.low, d.close, d.volume
+    FROM candles_1d d
+    WHERE d.instrument_id = ${instrumentId}
+    UNION ALL
+    SELECT ${instrumentId}::int AS instrument_id, p.session_time AS time,
+           p.open, p.high, p.low, p.close, p.volume
+    FROM (
+      SELECT
+        (m.session_date::timestamp AT TIME ZONE 'UTC') AS session_time,
+        first(m.open, m.time) AS open,
+        max(m.high) AS high,
+        min(m.low) AS low,
+        last(m.close, m.time) AS close,
+        sum(m.volume) AS volume
+      FROM (
+        SELECT (c.time AT TIME ZONE ${timezone}::text)::date AS session_date,
+               c.time, c.open, c.high, c.low, c.close, c.volume
+        FROM candles_1m c
+        WHERE c.instrument_id = ${instrumentId}
+          AND c.time >= (SELECT max(time) FROM candles_1d WHERE instrument_id = ${instrumentId})
+                        + INTERVAL '24 hours'
+      ) m
+      GROUP BY m.session_date
+    ) p
+    WHERE p.session_time > (SELECT max(time) FROM candles_1d WHERE instrument_id = ${instrumentId})
+  ) AS daily_candles`;
+}
+
+/** Fuente SQL de un plan: la tabla, o las velas diarias con la provisional (ver arriba). */
+function sourceOf(plan: CandlePlan, instrumentId: number): Prisma.Sql {
+  if (plan.source === 'candles_1d' && plan.provisionalTimezone !== undefined) {
+    return dailyWithProvisional(instrumentId, plan.provisionalTimezone);
+  }
+  return SOURCE_TABLES[plan.source];
+}
 
 /** Nombres de tabla fijos: el SQL nunca recibe un nombre de tabla que venga del usuario. */
 const SOURCE_TABLES: Record<CandleSource, Prisma.Sql> = {
@@ -50,6 +111,31 @@ export class InstrumentsRepository {
       where: { symbol },
       select: INSTRUMENT_SELECT,
     });
+  }
+
+  /**
+   * Estadísticas de las velas diarias desde `since` (una sola consulta agregada): mayor `high`,
+   * menor `low`, número de velas y volumen medio de las últimas {@link AVERAGE_VOLUME_SESSIONS}
+   * (`null` si todas tienen volumen 0, como las de divisas y cripto).
+   */
+  async findStats(instrumentId: number, since: Date): Promise<StatsRow> {
+    const [row] = await this.prisma.$queryRaw<StatsRow[]>`
+      WITH period AS (
+        SELECT high, low, volume, row_number() OVER (ORDER BY time DESC) AS session_rank
+        FROM candles_1d
+        WHERE instrument_id = ${instrumentId} AND time >= ${since.toISOString()}::timestamptz
+      )
+      SELECT
+        max(high) AS "high",
+        min(low) AS "low",
+        count(*)::int AS "sessions",
+        CASE
+          WHEN max(volume) FILTER (WHERE session_rank <= ${AVERAGE_VOLUME_SESSIONS}) > 0
+          THEN avg(volume) FILTER (WHERE session_rank <= ${AVERAGE_VOLUME_SESSIONS})
+        END AS "averageVolume"
+      FROM period
+    `;
+    return row ?? { high: null, low: null, sessions: 0, averageVolume: null };
   }
 
   /**
@@ -104,7 +190,7 @@ export class InstrumentsRepository {
   async findCandles(params: FindCandlesParams): Promise<Candle[]> {
     const rows =
       params.plan.kind === 'direct'
-        ? await this.queryStoredCandles(params, params.plan.source)
+        ? await this.queryStoredCandles(params, params.plan)
         : await this.queryBucketedCandles(params, params.plan);
 
     return rows.map((row) => ({
@@ -117,10 +203,10 @@ export class InstrumentsRepository {
     }));
   }
 
-  /** Velas guardadas tal cual (`1m` y `1d`). */
+  /** Velas guardadas tal cual (`1m` y `1d`; la `1d` con la provisional si el plan la pide). */
   private queryStoredCandles(
     { instrumentId, from, to, limit }: FindCandlesParams,
-    source: CandleSource,
+    plan: Extract<CandlePlan, { kind: 'direct' }>,
   ): Promise<CandleRow[]> {
     const fromFilter = from
       ? Prisma.sql`AND time >= ${from.toISOString()}::timestamptz`
@@ -131,7 +217,7 @@ export class InstrumentsRepository {
       SELECT start AS time, open, high, low, close, volume
       FROM (
         SELECT time AS start, open, high, low, close, volume
-        FROM ${SOURCE_TABLES[source]}
+        FROM ${sourceOf(plan, instrumentId)}
         WHERE instrument_id = ${instrumentId} ${fromFilter} ${toFilter}
         ORDER BY time DESC
         LIMIT ${limit}
@@ -149,7 +235,7 @@ export class InstrumentsRepository {
    */
   private queryBucketedCandles(
     { instrumentId, from, to, limit }: FindCandlesParams,
-    plan: Extract<FindCandlesParams['plan'], { kind: 'bucket' }>,
+    plan: Extract<CandlePlan, { kind: 'bucket' }>,
   ): Promise<CandleRow[]> {
     const { width, timezone, origin } = plan;
     const bucketOf = (instant: Prisma.Sql): Prisma.Sql =>
@@ -178,7 +264,7 @@ export class InstrumentsRepository {
           min(low) AS low,
           last(close, time) AS close,
           sum(volume) AS volume
-        FROM ${SOURCE_TABLES[plan.source]}
+        FROM ${sourceOf(plan, instrumentId)}
         WHERE instrument_id = ${instrumentId} ${sourceFrom} ${sourceTo}
         GROUP BY 1
       ),

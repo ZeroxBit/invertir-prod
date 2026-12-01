@@ -32,6 +32,7 @@ function record(overrides: Partial<InstrumentRecord> = {}): InstrumentRecord {
     sector: null,
     industry: null,
     isin: null,
+    isTracked: true,
     quoteLatest: QUOTE,
     ...overrides,
   };
@@ -52,17 +53,20 @@ describe('InstrumentsService', () => {
   const findBySymbol = vi.fn<InstrumentsRepository['findBySymbol']>();
   const search = vi.fn<InstrumentsRepository['search']>();
   const findCandles = vi.fn<InstrumentsRepository['findCandles']>();
+  const findStats = vi.fn<InstrumentsRepository['findStats']>();
+  const NOW = new Date('2026-12-01T15:00:00.000Z');
   let service: InstrumentsService;
 
   beforeEach(() => {
     findBySymbol.mockReset();
     search.mockReset();
     findCandles.mockReset();
-    service = new InstrumentsService({
-      findBySymbol,
-      search,
-      findCandles,
-    } as unknown as InstrumentsRepository);
+    findStats.mockReset();
+    findStats.mockResolvedValue({ high: null, low: null, sessions: 0, averageVolume: null });
+    service = new InstrumentsService(
+      { findBySymbol, search, findCandles, findStats } as unknown as InstrumentsRepository,
+      () => NOW,
+    );
   });
 
   describe('search', () => {
@@ -117,6 +121,69 @@ describe('InstrumentsService', () => {
         intraday: true,
         quote: { symbol: 'AAPL', price: 190.5, updatedAt: '2026-03-02T21:00:00.000Z' },
       });
+    });
+
+    it('incluye tracked y las estadísticas calculadas con las velas de los últimos 365 días', async () => {
+      findBySymbol.mockResolvedValue(record());
+      findStats.mockResolvedValue({ high: 199.6, low: 124.2, sessions: 251, averageVolume: 6.1e7 });
+
+      const detail = await service.getDetail('AAPL');
+
+      expect(findStats).toHaveBeenCalledTimes(1);
+      expect(findStats).toHaveBeenCalledWith(1, new Date('2025-12-01T15:00:00.000Z'));
+      expect(detail).toMatchObject({
+        tracked: true,
+        stats: {
+          fiftyTwoWeekHigh: 199.6,
+          fiftyTwoWeekLow: 124.2,
+          averageVolume30d: 6.1e7,
+          sessions: 251,
+        },
+      });
+    });
+
+    it('stats es null si no hay velas diarias, y tracked false si no se sigue', async () => {
+      findBySymbol.mockResolvedValue(record({ isTracked: false, quoteLatest: null }));
+
+      const detail = await service.getDetail('AAPL');
+
+      expect(detail).toMatchObject({ tracked: false, stats: null, quote: null });
+    });
+
+    it('conserva el volumen medio nulo de las divisas y la cripto', async () => {
+      findBySymbol.mockResolvedValue(record({ symbol: 'BTC/USD', type: 'crypto' }));
+      findStats.mockResolvedValue({
+        high: 99_000,
+        low: 40_000,
+        sessions: 365,
+        averageVolume: null,
+      });
+
+      const detail = await service.getDetail('BTC/USD');
+
+      expect(detail.stats).toEqual({
+        fiftyTwoWeekHigh: 99_000,
+        fiftyTwoWeekLow: 40_000,
+        averageVolume30d: null,
+        sessions: 365,
+      });
+    });
+
+    it('hace una sola consulta de estadísticas y ninguna en la cotización ni en las velas', async () => {
+      findBySymbol.mockResolvedValue(record());
+      findCandles.mockResolvedValue([]);
+
+      await service.getQuote('AAPL');
+      await service.getCandles('AAPL', { interval: '1d' } as CandlesQueryDto);
+
+      expect(findStats).not.toHaveBeenCalled();
+    });
+
+    it('con un instrumento que no existe no calcula estadísticas', async () => {
+      findBySymbol.mockResolvedValue(null);
+
+      await expect(service.getDetail('NOPE')).rejects.toThrow(NotFoundException);
+      expect(findStats).not.toHaveBeenCalled();
     });
 
     it('devuelve intraday false para un ETF irlandés y quote null si no hay cotización', async () => {
@@ -212,7 +279,8 @@ describe('InstrumentsService', () => {
 
       expect(findCandles).toHaveBeenCalledWith({
         instrumentId: 1,
-        plan: { kind: 'direct', source: 'candles_1d' },
+        // AAPL tiene intradía: la vela diaria incluye la provisional (fecha de Nueva York).
+        plan: { kind: 'direct', source: 'candles_1d', provisionalTimezone: 'America/New_York' },
         from: new Date('2026-01-01T00:00:00.000Z'),
         to: new Date('2026-03-02T14:30:00.000Z'),
         limit: 7,
@@ -232,6 +300,57 @@ describe('InstrumentsService', () => {
           plan: expect.objectContaining({ timezone: 'UTC', width: '4 hours' }),
         }),
       );
+    });
+
+    describe('vela diaria provisional', () => {
+      const planOf = async (symbol: string, interval: '1d' | '1w' | '1M' | '1m' | '1h') => {
+        findCandles.mockResolvedValue([]);
+        await service.getCandles(symbol, { interval } as CandlesQueryDto);
+        return (findCandles.mock.calls.at(-1)?.[0] as { plan: unknown }).plan;
+      };
+
+      it.each(['1d', '1w', '1M'] as const)(
+        '%s de una acción con intradía lleva la provisional con la zona de Nueva York',
+        async (interval) => {
+          findBySymbol.mockResolvedValue(record());
+
+          expect(await planOf('AAPL', interval)).toMatchObject({
+            provisionalTimezone: 'America/New_York',
+          });
+        },
+      );
+
+      it.each(['1d', '1w', '1M'] as const)(
+        '%s de una divisa lleva la provisional con fecha UTC',
+        async (interval) => {
+          findBySymbol.mockResolvedValue(
+            record({ id: 2, symbol: 'EUR/USD', type: 'forex', micCode: null }),
+          );
+
+          expect(await planOf('EUR/USD', interval)).toMatchObject({ provisionalTimezone: 'UTC' });
+        },
+      );
+
+      it('la cripto también usa la fecha UTC', async () => {
+        findBySymbol.mockResolvedValue(record({ id: 4, symbol: 'BTC/USD', type: 'crypto' }));
+
+        expect(await planOf('BTC/USD', '1d')).toMatchObject({ provisionalTimezone: 'UTC' });
+      });
+
+      it.each(['1d', '1w', '1M'] as const)(
+        '%s de un instrumento sin intradía (ETF irlandés) no lleva provisional',
+        async (interval) => {
+          findBySymbol.mockResolvedValue(CSPX);
+
+          expect(await planOf('CSPX.L', interval)).not.toHaveProperty('provisionalTimezone');
+        },
+      );
+
+      it.each(['1m', '1h'] as const)('%s no lleva provisional', async (interval) => {
+        findBySymbol.mockResolvedValue(record());
+
+        expect(await planOf('AAPL', interval)).not.toHaveProperty('provisionalTimezone');
+      });
     });
 
     it('responde 404 si el instrumento no existe y no lee velas', async () => {

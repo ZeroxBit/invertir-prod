@@ -1,0 +1,64 @@
+import type { MarketOverview } from '@invertir/shared';
+import { Card } from '@/components/ui';
+import { LocalTime } from '@/lib/local-time';
+import { AutoRefresh } from './auto-refresh';
+import { IndexStrip } from './index-strip';
+import { LiveStatus } from './live-status';
+import { Movers } from './movers';
+import { SectionTable } from './section-table';
+
+/** Contenedor común de la portada (lo comparten la vista de datos y la de error). */
+export function MarketsLayout({ children }: { children: React.ReactNode }) {
+  return <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6">{children}</div>;
+}
+
+/** Portada de mercados: índices, movers y una tabla por sección, con cotizaciones en vivo. */
+export function MarketsOverview({ overview }: { overview: MarketOverview }) {
+  // La API omite las secciones vacías; aquí también, por si llegara alguna.
+  const sections = overview.sections.filter((section) => section.items.length > 0);
+  const indices = sections.find((section) => section.id === 'indices');
+  const tables = sections.filter((section) => section.id !== 'indices');
+
+  return (
+    <MarketsLayout>
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Mercados</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Acciones y ETF de EE.UU., divisas y criptomonedas.
+          </p>
+        </div>
+        <div className="flex flex-col gap-1 text-xs text-muted-foreground sm:items-end">
+          <LiveStatus />
+          <p>
+            Lista generada: <LocalTime iso={overview.generatedAt} />
+          </p>
+        </div>
+      </header>
+
+      {sections.length === 0 ? (
+        <Card className="py-10 text-center">
+          <p className="font-medium">Todavía no hay cotizaciones para mostrar</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Cuando haya instrumentos con datos aparecerán aquí.
+          </p>
+        </Card>
+      ) : (
+        <>
+          {indices && <IndexStrip section={indices} />}
+          <Movers movers={overview.movers} />
+          {tables.map((section) => (
+            <SectionTable key={section.id} section={section} />
+          ))}
+        </>
+      )}
+
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Datos de Twelve Data (EE.UU., divisas y cripto) y Alpha Vantage (ETF irlandeses, cierre del
+        día anterior).
+      </p>
+
+      <AutoRefresh />
+    </MarketsLayout>
+  );
+}

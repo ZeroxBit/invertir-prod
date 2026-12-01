@@ -31,12 +31,39 @@ export interface SearchResponse {
   results: InstrumentSummary[];
 }
 
+/**
+ * Estadísticas de un instrumento, calculadas con sus velas diarias de los últimos 365 días.
+ */
+export interface InstrumentStats {
+  /** Máximo de las últimas 52 semanas (el mayor `high` de las velas diarias usadas). */
+  fiftyTwoWeekHigh: number;
+  /** Mínimo de las últimas 52 semanas (el menor `low` de las velas diarias usadas). */
+  fiftyTwoWeekLow: number;
+  /**
+   * Volumen medio de las últimas 30 sesiones, o `null` si no se puede calcular (por ejemplo, la
+   * cripto y las divisas no traen volumen).
+   */
+  averageVolume30d: number | null;
+  /** Número de velas diarias con las que se calcularon las estadísticas. */
+  sessions: number;
+}
+
 /** Respuesta de `GET /instruments/:symbol`: el instrumento con su última cotización. */
 export interface InstrumentDetail extends Instrument {
   /** Última cotización conocida, o `null` si todavía no hay ninguna. */
   quote: Quote | null;
   /** `false` si el instrumento solo tiene velas diarias (ETF irlandeses). */
   intraday: boolean;
+  /**
+   * `true` si el worker sigue el instrumento (`is_tracked`). Los que no se siguen no tienen
+   * cotización ni velas.
+   */
+  tracked: boolean;
+  /**
+   * Estadísticas de las velas diarias de los últimos 365 días, o `null` si el instrumento no tiene
+   * velas diarias.
+   */
+  stats: InstrumentStats | null;
 }
 
 /** Parámetros de consulta de `GET /instruments/:symbol/candles`. */

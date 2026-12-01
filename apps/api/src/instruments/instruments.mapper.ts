@@ -1,6 +1,12 @@
-import type { Instrument, InstrumentDetail, InstrumentSummary, Quote } from '@invertir/shared';
+import type {
+  Instrument,
+  InstrumentDetail,
+  InstrumentStats,
+  InstrumentSummary,
+  Quote,
+} from '@invertir/shared';
 
-import type { InstrumentRecord, QuoteRecord, SearchRow } from './instruments.types';
+import type { InstrumentRecord, QuoteRecord, SearchRow, StatsRow } from './instruments.types';
 
 /** Resultado de la búsqueda. `micCode` solo se incluye si el instrumento lo tiene. */
 export function toInstrumentSummary(row: SearchRow): InstrumentSummary {
@@ -45,11 +51,36 @@ export function toInstrument(record: InstrumentRecord): Instrument {
   };
 }
 
-/** Ficha de un instrumento con su última cotización (o `null`) y si tiene velas intradía. */
-export function toInstrumentDetail(record: InstrumentRecord, intraday: boolean): InstrumentDetail {
+/**
+ * Estadísticas de un instrumento a partir de la fila agregada de sus velas diarias, o `null` si no
+ * tiene ninguna vela en el periodo.
+ */
+export function toInstrumentStats(row: StatsRow | null | undefined): InstrumentStats | null {
+  if (!row || row.sessions === 0 || row.high === null || row.low === null) {
+    return null;
+  }
+  return {
+    fiftyTwoWeekHigh: row.high,
+    fiftyTwoWeekLow: row.low,
+    averageVolume30d: row.averageVolume,
+    sessions: row.sessions,
+  };
+}
+
+/**
+ * Ficha de un instrumento con su última cotización (o `null`), si tiene velas intradía, si el
+ * worker lo sigue y sus estadísticas (o `null`).
+ */
+export function toInstrumentDetail(
+  record: InstrumentRecord,
+  intraday: boolean,
+  stats: InstrumentStats | null,
+): InstrumentDetail {
   return {
     ...toInstrument(record),
     quote: record.quoteLatest ? toQuote(record.symbol, record.quoteLatest) : null,
     intraday,
+    tracked: record.isTracked,
+    stats,
   };
 }

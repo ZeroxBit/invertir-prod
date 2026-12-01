@@ -14,19 +14,31 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
+import { CLOCK } from '../../src/common/clock';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import {
   AAPL_1D,
   AAPL_1M,
+  BTC_1D,
   CSPX_1D,
   EURUSD_1M,
   EURUSD_OPEN,
+  NOW,
+  PRVA_1D,
+  PRVA_1M,
+  PRVB_1D,
+  PRVF_1D,
+  PRVF_1M,
+  PRVF_OPEN,
+  PROVISIONAL_SESSION,
   QUOTED_AT,
   QUOTES,
   SESSION_MINUTES,
+  SPY_1D,
   SUMMER_OPEN,
   WINTER_OPEN,
   assertTestDatabase,
+  expectedStats,
   seedDatabase,
 } from './seed';
 import { TEST_DATABASE_TIMEZONE } from './test-db';
@@ -114,7 +126,10 @@ describe('Instrumentos (integración: API real + PostgreSQL + TimescaleDB)', () 
   };
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(CLOCK)
+      .useValue(() => NOW)
+      .compile();
     app = moduleRef.createNestApplication();
     configureApp(app, { corsOrigin: 'http://localhost:3200' });
     await app.init();
@@ -334,6 +349,9 @@ describe('Instrumentos (integración: API real + PostgreSQL + TimescaleDB)', () 
         isin: 'US0378331005',
         micCode: 'XNGS',
         intraday: true,
+        // AAPL no se sigue (is_tracked = false) pero conserva velas diarias.
+        tracked: false,
+        stats: expectedStats(AAPL_1D),
         quote: { symbol: 'AAPL', ...QUOTES.AAPL, updatedAt: QUOTED_AT.toISOString() },
       });
     });
@@ -348,6 +366,8 @@ describe('Instrumentos (integración: API real + PostgreSQL + TimescaleDB)', () 
         type: 'forex',
         currency: 'USD',
         intraday: true,
+        tracked: true,
+        stats: null, // sin velas diarias
         quote: { symbol: 'EUR/USD', ...QUOTES['EUR/USD'], updatedAt: QUOTED_AT.toISOString() },
       });
     });
@@ -380,6 +400,68 @@ describe('Instrumentos (integración: API real + PostgreSQL + TimescaleDB)', () 
       const response = await get('/api/v1/instruments/SXR8.DE').expect(200);
 
       expect(response.body).toMatchObject({ symbol: 'SXR8.DE', intraday: false, quote: null });
+    });
+
+    describe('tracked y stats', () => {
+      const detailOf = async (symbol: string) =>
+        (await get(`/api/v1/instruments/${encodeURIComponent(symbol)}`).expect(200))
+          .body as InstrumentDetail;
+
+      it('tracked sale de is_tracked: true para los seguidos y false para el resto', async () => {
+        expect((await detailOf('SPY')).tracked).toBe(true);
+        expect((await detailOf('EUR/USD')).tracked).toBe(true);
+        expect((await detailOf('CSPX.L')).tracked).toBe(true);
+        expect((await detailOf('AAPL')).tracked).toBe(false);
+        expect((await detailOf('SXR8.DE')).tracked).toBe(false);
+        expect((await detailOf('NODATA')).tracked).toBe(false);
+      });
+
+      it('stats: máximo y mínimo de 52 semanas, volumen medio de 30 sesiones y nº de velas', async () => {
+        const { stats } = await detailOf('AAPL');
+        const expected = expectedStats(AAPL_1D);
+
+        expect(stats).toEqual(expected);
+        expect(stats?.sessions).toBe(AAPL_1D.length);
+        expect(stats?.fiftyTwoWeekHigh).toBe(Math.max(...AAPL_1D.map((c) => c.high)));
+        expect(stats?.fiftyTwoWeekLow).toBe(Math.min(...AAPL_1D.map((c) => c.low)));
+        // Media de las ÚLTIMAS 30 sesiones, no de todas.
+        const last30 = AAPL_1D.slice(-30);
+        expect(stats?.averageVolume30d).toBeCloseTo(
+          last30.reduce((sum, c) => sum + c.volume, 0) / 30,
+          6,
+        );
+      });
+
+      it('stats solo usa las velas de los últimos 365 días: la de hace más de un año no cuenta', async () => {
+        const { stats } = await detailOf('SPY');
+
+        expect(stats).toEqual(expectedStats(SPY_1D));
+        expect(stats?.sessions).toBe(SPY_1D.length);
+        expect(stats?.fiftyTwoWeekHigh).toBeLessThan(999);
+        expect(stats?.fiftyTwoWeekLow).toBeGreaterThan(1);
+      });
+
+      it('stats con velas diarias de un ETF irlandés', async () => {
+        const { stats } = await detailOf('CSPX.L');
+
+        expect(stats).toEqual(expectedStats(CSPX_1D));
+        expect(stats?.sessions).toBe(CSPX_1D.length);
+      });
+
+      it('averageVolume30d es null si todas las velas tienen volumen 0 (cripto y divisas)', async () => {
+        const { stats } = await detailOf('BTC/USD');
+
+        expect(stats).toEqual(expectedStats(BTC_1D));
+        expect(stats?.averageVolume30d).toBeNull();
+        expect(stats?.sessions).toBe(BTC_1D.length);
+        expect(stats?.fiftyTwoWeekHigh).toBeGreaterThan(stats?.fiftyTwoWeekLow ?? Infinity);
+      });
+
+      it('stats es null si no hay velas diarias', async () => {
+        expect((await detailOf('EUR/USD')).stats).toBeNull();
+        expect((await detailOf('NODATA')).stats).toBeNull();
+        expect((await detailOf('MSFT')).stats).toBeNull();
+      });
     });
 
     it('también devuelve los instrumentos dados de baja (solo la búsqueda los oculta)', async () => {
@@ -788,6 +870,188 @@ describe('Instrumentos (integración: API real + PostgreSQL + TimescaleDB)', () 
           '2026-02-01T00:00:00.000Z',
           '2026-03-01T00:00:00.000Z',
         ]);
+      });
+    });
+
+    describe('vela diaria provisional de la sesión en curso (1d, 1w y 1M)', () => {
+      const SESSION = PROVISIONAL_SESSION; // martes 14 de julio de 2026, 00:00 UTC
+      const NEXT_DAY = SESSION + DAY;
+      const daily = (symbol: string, query = '') =>
+        candlesOf(
+          `/api/v1/instruments/${encodeURIComponent(symbol)}/candles?interval=1d&limit=5000${query}`,
+        );
+      const lastOf = <T>(items: readonly T[]): T => items[items.length - 1] as T;
+
+      /** La vela diaria que se espera de unas velas de 1 minuto: todas son de la misma sesión. */
+      const sessionCandle = (minutes: readonly Candle[], time: number): Candle =>
+        aggregate(minutes, () => time)[0] as Candle;
+
+      it('1d: la última vela es la provisional, agregada de las velas de 1 minuto de la sesión', async () => {
+        const candles = await daily('PRVA');
+
+        expect(candles).toHaveLength(PRVA_1D.length + 1);
+        expect(candles.slice(0, -1)).toEqual(PRVA_1D);
+        expect(lastOf(candles)).toEqual(sessionCandle(PRVA_1M, SESSION));
+      });
+
+      it('la vela provisional tiene time = 00:00 UTC de la fecha de la sesión', async () => {
+        const candles = await daily('PRVA');
+
+        expect(iso(lastOf(candles).time)).toBe('2026-07-14T00:00:00.000Z');
+        expect(candles.every((candle) => candle.time % DAY === 0)).toBe(true);
+      });
+
+      it('acciones: la sesión es la fecha de Nueva York, no la UTC (las velas de después del cierre cuentan)', async () => {
+        // 20:00-20:10 ET del 14 son las 00:00-00:10 UTC del 15: su fecha UTC es el día siguiente.
+        const candles = await daily('PRVA');
+        const regular = PRVA_1M.slice(0, SESSION_MINUTES);
+        const afterHours = PRVA_1M.slice(SESSION_MINUTES);
+
+        expect(afterHours[0]?.time).toBe(NEXT_DAY);
+        expect(candles.map((candle) => candle.time)).not.toContain(NEXT_DAY);
+        const provisional = lastOf(candles);
+        expect(provisional.volume).toBe(PRVA_1M.reduce((sum, candle) => sum + candle.volume, 0));
+        expect(provisional.close).toBe(lastOf(afterHours).close);
+        expect(provisional.volume).toBeGreaterThan(regular.reduce((sum, c) => sum + c.volume, 0));
+      });
+
+      it('con limit=1 devuelve solo la provisional', async () => {
+        const candles = await candlesOf('/api/v1/instruments/PRVA/candles?interval=1d&limit=1');
+
+        expect(candles).toEqual([sessionCandle(PRVA_1M, SESSION)]);
+      });
+
+      it('por defecto (500 velas) incluye la provisional como la más reciente', async () => {
+        const candles = await candlesOf('/api/v1/instruments/PRVA/candles?interval=1d');
+
+        expect(lastOf(candles).time).toBe(SESSION);
+        expect(candles.map((candle) => candle.time)).toEqual(
+          [...candles.map((candle) => candle.time)].sort((a, b) => a - b),
+        );
+      });
+
+      it('respeta from y to: la provisional entra si su time está en el rango', async () => {
+        expect(await daily('PRVA', '&from=2026-07-14')).toEqual([sessionCandle(PRVA_1M, SESSION)]);
+        expect(await daily('PRVA', '&from=2026-07-14&to=2026-07-14')).toHaveLength(1);
+        // `to` anterior a la sesión: solo velas guardadas.
+        const before = await daily('PRVA', '&to=2026-07-13T23:59:59Z');
+        expect(lastOf(before)).toEqual(lastOf(PRVA_1D));
+        expect(before).toEqual(PRVA_1D);
+        // `from` posterior a la sesión: nada.
+        expect(await daily('PRVA', '&from=2026-07-15')).toEqual([]);
+      });
+
+      it('1w: la semana en curso incluye la provisional junto a las velas guardadas de esa semana', async () => {
+        const weekly = await candlesOf('/api/v1/instruments/PRVA/candles?interval=1w&limit=5000');
+
+        const reference = aggregate([...PRVA_1D, sessionCandle(PRVA_1M, SESSION)], weekStart);
+        expect(weekly).toEqual(reference);
+        const current = lastOf(weekly);
+        expect(iso(current.time)).toBe('2026-07-13T00:00:00.000Z'); // lunes
+        // El lunes (guardado) y el martes (provisional) están en la misma vela semanal.
+        const monday = lastOf(PRVA_1D);
+        const provisional = sessionCandle(PRVA_1M, SESSION);
+        expect(current.open).toBe(monday.open);
+        expect(current.close).toBe(provisional.close);
+        expect(current.volume).toBe(monday.volume + provisional.volume);
+      });
+
+      it('1M: el mes en curso incluye la provisional', async () => {
+        const monthly = await candlesOf('/api/v1/instruments/PRVA/candles?interval=1M&limit=5000');
+
+        const reference = aggregate([...PRVA_1D, sessionCandle(PRVA_1M, SESSION)], monthStart);
+        expect(monthly).toEqual(reference);
+        const current = lastOf(monthly);
+        expect(iso(current.time)).toBe('2026-07-01T00:00:00.000Z');
+        expect(current.close).toBe(sessionCandle(PRVA_1M, SESSION).close);
+      });
+
+      it('1w y 1M con limit=1 y con from/to también la incluyen', async () => {
+        const week = await candlesOf('/api/v1/instruments/PRVA/candles?interval=1w&limit=1');
+        const month = await candlesOf('/api/v1/instruments/PRVA/candles?interval=1M&limit=1');
+        const ranged = await candlesOf(
+          '/api/v1/instruments/PRVA/candles?interval=1w&from=2026-07-13&to=2026-07-14',
+        );
+
+        const provisional = sessionCandle(PRVA_1M, SESSION);
+        expect(week).toHaveLength(1);
+        expect(week[0]?.close).toBe(provisional.close);
+        expect(month[0]?.close).toBe(provisional.close);
+        expect(ranged).toEqual(week);
+      });
+
+      it('con la vela 1d real de esa sesión ya escrita NO se duplica ni se sobrescribe', async () => {
+        const candles = await daily('PRVB');
+
+        expect(candles).toEqual(PRVB_1D);
+        expect(candles.filter((candle) => candle.time === SESSION)).toEqual([lastOf(PRVB_1D)]);
+        // Los datos reales del worker, no el agregado de las velas de 1 minuto.
+        expect(lastOf(candles)).not.toEqual(sessionCandle(PRVA_1M, SESSION));
+      });
+
+      it('con la vela 1d real escrita, 1w y 1M tampoco cuentan la sesión dos veces', async () => {
+        const weekly = await candlesOf('/api/v1/instruments/PRVB/candles?interval=1w&limit=5000');
+        const monthly = await candlesOf('/api/v1/instruments/PRVB/candles?interval=1M&limit=5000');
+
+        expect(weekly).toEqual(aggregate(PRVB_1D, weekStart));
+        expect(monthly).toEqual(aggregate(PRVB_1D, monthStart));
+      });
+
+      it('divisas: la sesión es la fecha UTC, así que cruzar la medianoche da dos provisionales', async () => {
+        const candles = await daily('PRVF');
+
+        const before = PRVF_1M.filter((candle) => candle.time < NEXT_DAY);
+        const after = PRVF_1M.filter((candle) => candle.time >= NEXT_DAY);
+        expect(before).toHaveLength(180); // 21:00-23:59 UTC del 14
+        expect(after).toHaveLength(120); // 00:00-01:59 UTC del 15
+        expect(candles.slice(0, -2)).toEqual(PRVF_1D);
+        expect(candles.slice(-2)).toEqual([
+          sessionCandle(before, SESSION),
+          sessionCandle(after, NEXT_DAY),
+        ]);
+        expect(candles.slice(-2).map((candle) => iso(candle.time))).toEqual([
+          '2026-07-14T00:00:00.000Z',
+          '2026-07-15T00:00:00.000Z',
+        ]);
+        expect(PRVF_OPEN).toBeLessThan(NEXT_DAY);
+      });
+
+      it('divisas con limit=1: la provisional más reciente', async () => {
+        const candles = await candlesOf('/api/v1/instruments/PRVF/candles?interval=1d&limit=1');
+        const after = PRVF_1M.filter((candle) => candle.time >= NEXT_DAY);
+
+        expect(candles).toEqual([sessionCandle(after, NEXT_DAY)]);
+      });
+
+      it('sin velas diarias no se inventan provisionales (EUR/USD solo tiene velas de 1 minuto)', async () => {
+        expect(await daily('EUR/USD')).toEqual([]);
+        expect(
+          await candlesOf('/api/v1/instruments/EUR%2FUSD/candles?interval=1w&limit=5000'),
+        ).toEqual([]);
+      });
+
+      it('sin sesiones posteriores a la última vela diaria nada cambia (AAPL)', async () => {
+        // Las velas de 1 minuto de AAPL son del 6 y el 9 de marzo, anteriores a su última vela 1d.
+        expect(await daily('AAPL')).toEqual(AAPL_1D);
+        expect(await candlesOf('/api/v1/instruments/AAPL/candles?interval=1w&limit=5000')).toEqual(
+          aggregate(AAPL_1D, weekStart),
+        );
+      });
+
+      it('sin intradía (CSPX.L) nada cambia', async () => {
+        expect(await daily('CSPX.L')).toEqual(CSPX_1D);
+        expect(
+          await candlesOf('/api/v1/instruments/CSPX.L/candles?interval=1M&limit=5000'),
+        ).toEqual(aggregate(CSPX_1D, monthStart));
+      });
+
+      it('los intervalos intradía no se ven afectados', async () => {
+        const minutes = await candlesOf('/api/v1/instruments/PRVA/candles?interval=1m&limit=5000');
+        const hourly = await candlesOf('/api/v1/instruments/PRVA/candles?interval=1h&limit=5000');
+
+        expect(minutes).toEqual(PRVA_1M);
+        expect(hourly.length).toBeGreaterThan(0);
+        expect(hourly.every((candle) => candle.time % 1800 === 0)).toBe(true);
       });
     });
 
