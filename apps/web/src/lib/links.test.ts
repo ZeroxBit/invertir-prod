@@ -15,5 +15,7 @@ describe('instrumentHref', () => {
   it('apunta a una pestaña', () => {
     expect(instrumentHref('AAPL', 'grafico')).toBe('/instrumento/AAPL/grafico');
     expect(instrumentHref('EUR/USD', 'historicos')).toBe('/instrumento/EUR_USD/historicos');
+    expect(instrumentHref('AAPL', 'tecnico')).toBe('/instrumento/AAPL/tecnico');
+    expect(instrumentHref('EUR/USD', 'tecnico')).toBe('/instrumento/EUR_USD/tecnico');
   });
 });

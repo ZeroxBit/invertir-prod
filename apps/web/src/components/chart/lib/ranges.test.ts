@@ -90,7 +90,10 @@ describe('buildCandlesRequest', () => {
   });
 
   it('Máx no lleva from ni alternativa', () => {
-    expect(request('MAX')).toEqual({ query: { interval: '1M', limit: MAX_CANDLES } });
+    expect(request('MAX')).toEqual({
+      query: { interval: '1M', limit: MAX_CANDLES },
+      visible: {},
+    });
   });
 
   it('sin intradía, 1D y 5D retroceden más para que haya velas que dibujar', () => {
@@ -113,7 +116,74 @@ describe('buildCandlesRequest', () => {
   it('sin rango pide las últimas 500 velas del intervalo', () => {
     expect(buildCandlesRequest({ interval: '1m', range: null }, NOW)).toEqual({
       query: { interval: '1m', limit: LAST_CANDLES },
+      visible: { lastCount: LAST_CANDLES },
     });
+  });
+});
+
+describe('buildCandlesRequest con calentamiento de indicadores', () => {
+  const nowMs = NOW.getTime();
+
+  it('sin calentamiento (0) pide lo mismo que antes y todo es visible desde el from', () => {
+    const request = buildCandlesRequest(rangeSelection('1A', true), NOW);
+    expect(request.query).toEqual({
+      interval: '1d',
+      from: '2025-12-01T00:00:00.000Z',
+      limit: MAX_CANDLES,
+    });
+    expect(request.visible).toEqual({ fromSeconds: Date.parse('2025-12-01T00:00:00.000Z') / 1000 });
+    expect(buildCandlesRequest(rangeSelection('1A', true), NOW, 0)).toEqual(request);
+  });
+
+  it('con calentamiento retrocede el from y la parte visible sigue siendo el rango pedido', () => {
+    const plain = buildCandlesRequest(rangeSelection('1A', true), NOW);
+    const warm = buildCandlesRequest(rangeSelection('1A', true), NOW, 350);
+
+    expect(warm.visible).toEqual(plain.visible);
+    const visibleMs = (warm.visible.fromSeconds ?? 0) * 1000;
+    const fromMs = Date.parse(warm.query.from ?? '');
+    // 350 velas diarias, con el factor de fines de semana y festivos (1,6): 560 días.
+    expect(visibleMs - fromMs).toBeGreaterThanOrEqual(560 * 86_400_000);
+    expect(visibleMs - fromMs).toBeLessThan(562 * 86_400_000);
+    // Las velas diarias siguen pidiéndose desde las 00:00 UTC.
+    expect(warm.query.from).toMatch(/T00:00:00\.000Z$/);
+    expect(warm.query.limit).toBe(MAX_CANDLES);
+  });
+
+  it('en intradía retrocede velas por intervalo por 6 (la noche y los fines de semana)', () => {
+    const warm = buildCandlesRequest(rangeSelection('1D', true), NOW, 150);
+
+    // 1D → 5m; la parte visible empieza ahora - 1 día
+    expect(warm.visible).toEqual({ fromSeconds: (nowMs - 86_400_000) / 1000 });
+    expect(warm.query.from).toBe(new Date(nowMs - 86_400_000 - 150 * 300 * 6 * 1000).toISOString());
+  });
+
+  it('YTD y rangos con from también se extienden; Máx no (ya trae todo el histórico)', () => {
+    const ytd = buildCandlesRequest(rangeSelection('YTD', true), NOW, 60);
+    expect(ytd.visible.fromSeconds).toBe(Date.parse('2026-01-01T00:00:00Z') / 1000);
+    expect(Date.parse(ytd.query.from ?? '')).toBeLessThan(Date.parse('2026-01-01T00:00:00Z'));
+
+    expect(buildCandlesRequest(rangeSelection('MAX', true), NOW, 800)).toEqual({
+      query: { interval: '1M', limit: MAX_CANDLES },
+      visible: {},
+    });
+  });
+
+  it('sin rango amplía el límite: las últimas 500 visibles más el calentamiento (máx. 5000)', () => {
+    expect(buildCandlesRequest({ interval: '1h', range: null }, NOW, 350)).toEqual({
+      query: { interval: '1h', limit: 850 },
+      visible: { lastCount: 500 },
+    });
+    expect(buildCandlesRequest({ interval: '1h', range: null }, NOW, 5000).query.limit).toBe(
+      MAX_CANDLES,
+    );
+  });
+
+  it('la alternativa (rango vacío) también lleva calentamiento y su parte visible', () => {
+    const request = buildCandlesRequest(rangeSelection('1D', true), NOW, 150);
+
+    expect(request.fallback).toEqual({ interval: '5m', limit: 80 + 150 });
+    expect(request.fallbackVisible).toEqual({ lastCount: 80 });
   });
 });
 

@@ -17,6 +17,7 @@
     "postinstall": "pnpm run prisma:generate"
   },
   "dependencies": {
+    "@invertir/indicators": "workspace:*",
     "@invertir/market-data": "workspace:*",
     "@invertir/shared": "workspace:*",
     "@nestjs/common": "^11.2.12",

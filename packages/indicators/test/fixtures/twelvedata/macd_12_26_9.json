@@ -1,0 +1,3021 @@
+{
+  "meta": {
+    "symbol": "AAPL",
+    "interval": "1day",
+    "currency": "USD",
+    "exchange_timezone": "America/New_York",
+    "exchange": "NASDAQ",
+    "mic_code": "XNGS",
+    "type": "Common Stock",
+    "indicator": {
+      "name": "MACD - Moving Average Convergence Divergence",
+      "series_type": "close",
+      "fast_period": 12,
+      "slow_period": 26,
+      "signal_period": 9
+    }
+  },
+  "values": [
+    {
+      "datetime": "2026-11-27",
+      "macd": "3.36466",
+      "macd_signal": "3.15103",
+      "macd_hist": "0.21362514"
+    },
+    {
+      "datetime": "2026-11-25",
+      "macd": "2.95789",
+      "macd_signal": "3.097624",
+      "macd_hist": "-0.13973231"
+    },
+    {
+      "datetime": "2026-11-24",
+      "macd": "2.69707",
+      "macd_signal": "3.13256",
+      "macd_hist": "-0.43548363"
+    },
+    {
+      "datetime": "2026-11-23",
+      "macd": "2.47869",
+      "macd_signal": "3.24143",
+      "macd_hist": "-0.76274028"
+    },
+    {
+      "datetime": "2026-11-20",
+      "macd": "2.67197",
+      "macd_signal": "3.43211",
+      "macd_hist": "-0.76014377"
+    },
+    {
+      "datetime": "2026-11-19",
+      "macd": "3.54365",
+      "macd_signal": "3.62215",
+      "macd_hist": "-0.078493707"
+    },
+    {
+      "datetime": "2026-11-18",
+      "macd": "3.92761",
+      "macd_signal": "3.64177",
+      "macd_hist": "0.28583683"
+    },
+    {
+      "datetime": "2026-11-17",
+      "macd": "4.030652",
+      "macd_signal": "3.57031",
+      "macd_hist": "0.46033903"
+    },
+    {
+      "datetime": "2026-11-16",
+      "macd": "4.15853",
+      "macd_signal": "3.45523",
+      "macd_hist": "0.70329915"
+    },
+    {
+      "datetime": "2026-11-13",
+      "macd": "4.17267",
+      "macd_signal": "3.27940",
+      "macd_hist": "0.89327040"
+    },
+    {
+      "datetime": "2026-11-12",
+      "macd": "3.77469",
+      "macd_signal": "3.056086",
+      "macd_hist": "0.71860614"
+    },
+    {
+      "datetime": "2026-11-11",
+      "macd": "3.35334",
+      "macd_signal": "2.87643",
+      "macd_hist": "0.47690914"
+    },
+    {
+      "datetime": "2026-11-10",
+      "macd": "2.69041",
+      "macd_signal": "2.75721",
+      "macd_hist": "-0.066797061"
+    },
+    {
+      "datetime": "2026-11-09",
+      "macd": "2.53008",
+      "macd_signal": "2.77391",
+      "macd_hist": "-0.24382880"
+    },
+    {
+      "datetime": "2026-11-06",
+      "macd": "2.066671",
+      "macd_signal": "2.83486",
+      "macd_hist": "-0.76819255"
+    },
+    {
+      "datetime": "2026-11-05",
+      "macd": "2.29226",
+      "macd_signal": "3.026912",
+      "macd_hist": "-0.73464860"
+    },
+    {
+      "datetime": "2026-11-04",
+      "macd": "2.36358",
+      "macd_signal": "3.21057",
+      "macd_hist": "-0.84698982"
+    },
+    {
+      "datetime": "2026-11-03",
+      "macd": "1.87653",
+      "macd_signal": "3.42232",
+      "macd_hist": "-1.54579"
+    },
+    {
+      "datetime": "2026-11-02",
+      "macd": "3.020591",
+      "macd_signal": "3.80877",
+      "macd_hist": "-0.78817902"
+    },
+    {
+      "datetime": "2026-10-30",
+      "macd": "3.78322",
+      "macd_signal": "4.0058144",
+      "macd_hist": "-0.22259278"
+    },
+    {
+      "datetime": "2026-10-29",
+      "macd": "4.059115",
+      "macd_signal": "4.061463",
+      "macd_hist": "-0.0023476653"
+    },
+    {
+      "datetime": "2026-10-28",
+      "macd": "3.91643",
+      "macd_signal": "4.062050",
+      "macd_hist": "-0.14561776"
+    },
+    {
+      "datetime": "2026-10-27",
+      "macd": "4.19459",
+      "macd_signal": "4.098454",
+      "macd_hist": "0.096134009"
+    },
+    {
+      "datetime": "2026-10-26",
+      "macd": "4.15566",
+      "macd_signal": "4.074420",
+      "macd_hist": "0.081236347"
+    },
+    {
+      "datetime": "2026-10-23",
+      "macd": "4.37032",
+      "macd_signal": "4.054111",
+      "macd_hist": "0.31620944"
+    },
+    {
+      "datetime": "2026-10-22",
+      "macd": "4.19180",
+      "macd_signal": "3.97506",
+      "macd_hist": "0.21673663"
+    },
+    {
+      "datetime": "2026-10-21",
+      "macd": "3.85307",
+      "macd_signal": "3.92087",
+      "macd_hist": "-0.067803731"
+    },
+    {
+      "datetime": "2026-10-20",
+      "macd": "3.79538",
+      "macd_signal": "3.93783",
+      "macd_hist": "-0.14244297"
+    },
+    {
+      "datetime": "2026-10-19",
+      "macd": "4.12371",
+      "macd_signal": "3.97344",
+      "macd_hist": "0.15027211"
+    },
+    {
+      "datetime": "2026-10-16",
+      "macd": "4.13254",
+      "macd_signal": "3.93587",
+      "macd_hist": "0.19666726"
+    },
+    {
+      "datetime": "2026-10-15",
+      "macd": "4.030748",
+      "macd_signal": "3.88670",
+      "macd_hist": "0.14404675"
+    },
+    {
+      "datetime": "2026-10-14",
+      "macd": "3.99086",
+      "macd_signal": "3.85069",
+      "macd_hist": "0.14016540"
+    },
+    {
+      "datetime": "2026-10-13",
+      "macd": "3.78414",
+      "macd_signal": "3.81565",
+      "macd_hist": "-0.031504655"
+    },
+    {
+      "datetime": "2026-10-12",
+      "macd": "3.63734",
+      "macd_signal": "3.82352",
+      "macd_hist": "-0.18618886"
+    },
+    {
+      "datetime": "2026-10-09",
+      "macd": "3.42759",
+      "macd_signal": "3.87007",
+      "macd_hist": "-0.44247902"
+    },
+    {
+      "datetime": "2026-10-08",
+      "macd": "3.55090",
+      "macd_signal": "3.98069",
+      "macd_hist": "-0.42979157"
+    },
+    {
+      "datetime": "2026-10-07",
+      "macd": "3.27176",
+      "macd_signal": "4.088140",
+      "macd_hist": "-0.81637670"
+    },
+    {
+      "datetime": "2026-10-06",
+      "macd": "3.24971",
+      "macd_signal": "4.29223",
+      "macd_hist": "-1.042523"
+    },
+    {
+      "datetime": "2026-10-05",
+      "macd": "3.48382",
+      "macd_signal": "4.55286",
+      "macd_hist": "-1.069040"
+    },
+    {
+      "datetime": "2026-10-02",
+      "macd": "3.80731",
+      "macd_signal": "4.82012",
+      "macd_hist": "-1.012815"
+    },
+    {
+      "datetime": "2026-10-01",
+      "macd": "4.083361",
+      "macd_signal": "5.073328",
+      "macd_hist": "-0.98996668"
+    },
+    {
+      "datetime": "2026-09-30",
+      "macd": "4.71944",
+      "macd_signal": "5.32082",
+      "macd_hist": "-0.60138342"
+    },
+    {
+      "datetime": "2026-09-29",
+      "macd": "5.18775",
+      "macd_signal": "5.47117",
+      "macd_hist": "-0.28341996"
+    },
+    {
+      "datetime": "2026-09-28",
+      "macd": "6.078602",
+      "macd_signal": "5.54202",
+      "macd_hist": "0.53658125"
+    },
+    {
+      "datetime": "2026-09-25",
+      "macd": "6.21088",
+      "macd_signal": "5.40788",
+      "macd_hist": "0.80300335"
+    },
+    {
+      "datetime": "2026-09-24",
+      "macd": "6.017516",
+      "macd_signal": "5.20712",
+      "macd_hist": "0.81039150"
+    },
+    {
+      "datetime": "2026-09-23",
+      "macd": "6.20755",
+      "macd_signal": "5.0045266",
+      "macd_hist": "1.20302"
+    },
+    {
+      "datetime": "2026-09-22",
+      "macd": "6.24781",
+      "macd_signal": "4.70377",
+      "macd_hist": "1.54404"
+    },
+    {
+      "datetime": "2026-09-21",
+      "macd": "5.93036",
+      "macd_signal": "4.31776",
+      "macd_hist": "1.61260"
+    },
+    {
+      "datetime": "2026-09-18",
+      "macd": "5.51732",
+      "macd_signal": "3.91461",
+      "macd_hist": "1.60271"
+    },
+    {
+      "datetime": "2026-09-17",
+      "macd": "5.20006",
+      "macd_signal": "3.51393",
+      "macd_hist": "1.68613"
+    },
+    {
+      "datetime": "2026-09-16",
+      "macd": "4.63090",
+      "macd_signal": "3.092400",
+      "macd_hist": "1.53850"
+    },
+    {
+      "datetime": "2026-09-15",
+      "macd": "4.30442",
+      "macd_signal": "2.70778",
+      "macd_hist": "1.59665"
+    },
+    {
+      "datetime": "2026-09-14",
+      "macd": "3.93407",
+      "macd_signal": "2.30861",
+      "macd_hist": "1.62545"
+    },
+    {
+      "datetime": "2026-09-11",
+      "macd": "3.22697",
+      "macd_signal": "1.90225",
+      "macd_hist": "1.32472"
+    },
+    {
+      "datetime": "2026-09-10",
+      "macd": "2.35999",
+      "macd_signal": "1.57107",
+      "macd_hist": "0.78891603"
+    },
+    {
+      "datetime": "2026-09-09",
+      "macd": "1.79944",
+      "macd_signal": "1.37384",
+      "macd_hist": "0.42559848"
+    },
+    {
+      "datetime": "2026-09-08",
+      "macd": "2.20123",
+      "macd_signal": "1.26744",
+      "macd_hist": "0.93378247"
+    },
+    {
+      "datetime": "2026-09-04",
+      "macd": "2.59243",
+      "macd_signal": "1.033997",
+      "macd_hist": "1.55843"
+    },
+    {
+      "datetime": "2026-09-03",
+      "macd": "2.67222",
+      "macd_signal": "0.64438907",
+      "macd_hist": "2.027834"
+    },
+    {
+      "datetime": "2026-09-02",
+      "macd": "1.89622",
+      "macd_signal": "0.13743056",
+      "macd_hist": "1.75879"
+    },
+    {
+      "datetime": "2026-09-01",
+      "macd": "1.20908",
+      "macd_signal": "-0.30226646",
+      "macd_hist": "1.51135"
+    },
+    {
+      "datetime": "2026-08-31",
+      "macd": "0.29714971",
+      "macd_signal": "-0.68010368",
+      "macd_hist": "0.97725339"
+    },
+    {
+      "datetime": "2026-08-28",
+      "macd": "-0.028075836",
+      "macd_signal": "-0.92441703",
+      "macd_hist": "0.89634119"
+    },
+    {
+      "datetime": "2026-08-27",
+      "macd": "-0.73295596",
+      "macd_signal": "-1.14850",
+      "macd_hist": "0.41554637"
+    },
+    {
+      "datetime": "2026-08-26",
+      "macd": "-1.10067",
+      "macd_signal": "-1.25239",
+      "macd_hist": "0.15172249"
+    },
+    {
+      "datetime": "2026-08-25",
+      "macd": "-1.43894",
+      "macd_signal": "-1.29032",
+      "macd_hist": "-0.14861754"
+    },
+    {
+      "datetime": "2026-08-24",
+      "macd": "-1.48831",
+      "macd_signal": "-1.25317",
+      "macd_hist": "-0.23514188"
+    },
+    {
+      "datetime": "2026-08-21",
+      "macd": "-1.57447",
+      "macd_signal": "-1.19438",
+      "macd_hist": "-0.38009351"
+    },
+    {
+      "datetime": "2026-08-20",
+      "macd": "-1.56075",
+      "macd_signal": "-1.099356",
+      "macd_hist": "-0.46139581"
+    },
+    {
+      "datetime": "2026-08-19",
+      "macd": "-1.71908",
+      "macd_signal": "-0.98400736",
+      "macd_hist": "-0.73507342"
+    },
+    {
+      "datetime": "2026-08-18",
+      "macd": "-2.45922",
+      "macd_signal": "-0.80023900",
+      "macd_hist": "-1.65898"
+    },
+    {
+      "datetime": "2026-08-17",
+      "macd": "-2.67576",
+      "macd_signal": "-0.38549492",
+      "macd_hist": "-2.29027"
+    },
+    {
+      "datetime": "2026-08-14",
+      "macd": "-2.46116",
+      "macd_signal": "0.18707219",
+      "macd_hist": "-2.64824"
+    },
+    {
+      "datetime": "2026-08-13",
+      "macd": "-2.18608",
+      "macd_signal": "0.84913128",
+      "macd_hist": "-3.035208"
+    },
+    {
+      "datetime": "2026-08-12",
+      "macd": "-1.73495",
+      "macd_signal": "1.60793",
+      "macd_hist": "-3.34288"
+    },
+    {
+      "datetime": "2026-08-11",
+      "macd": "-0.82744145",
+      "macd_signal": "2.44365",
+      "macd_hist": "-3.27110"
+    },
+    {
+      "datetime": "2026-08-10",
+      "macd": "0.072069669",
+      "macd_signal": "3.26143",
+      "macd_hist": "-3.18936"
+    },
+    {
+      "datetime": "2026-08-07",
+      "macd": "0.87803314",
+      "macd_signal": "4.058768",
+      "macd_hist": "-3.18073"
+    },
+    {
+      "datetime": "2026-08-06",
+      "macd": "1.37775",
+      "macd_signal": "4.85395",
+      "macd_hist": "-3.47620"
+    },
+    {
+      "datetime": "2026-08-05",
+      "macd": "2.089198",
+      "macd_signal": "5.72300",
+      "macd_hist": "-3.63380"
+    },
+    {
+      "datetime": "2026-08-04",
+      "macd": "3.11044",
+      "macd_signal": "6.63145",
+      "macd_hist": "-3.52101"
+    },
+    {
+      "datetime": "2026-08-03",
+      "macd": "4.53362",
+      "macd_signal": "7.51171",
+      "macd_hist": "-2.97808"
+    },
+    {
+      "datetime": "2026-07-31",
+      "macd": "6.89101",
+      "macd_signal": "8.25623",
+      "macd_hist": "-1.36522"
+    },
+    {
+      "datetime": "2026-07-30",
+      "macd": "9.24068",
+      "macd_signal": "8.59753",
+      "macd_hist": "0.64314816"
+    },
+    {
+      "datetime": "2026-07-29",
+      "macd": "9.60872",
+      "macd_signal": "8.43675",
+      "macd_hist": "1.17198"
+    },
+    {
+      "datetime": "2026-07-28",
+      "macd": "9.45406",
+      "macd_signal": "8.14375",
+      "macd_hist": "1.31031"
+    },
+    {
+      "datetime": "2026-07-27",
+      "macd": "8.92671",
+      "macd_signal": "7.81617",
+      "macd_hist": "1.11054"
+    },
+    {
+      "datetime": "2026-07-24",
+      "macd": "8.44653",
+      "macd_signal": "7.53854",
+      "macd_hist": "0.90799567"
+    },
+    {
+      "datetime": "2026-07-23",
+      "macd": "8.10687",
+      "macd_signal": "7.31154",
+      "macd_hist": "0.79533202"
+    },
+    {
+      "datetime": "2026-07-22",
+      "macd": "8.71207",
+      "macd_signal": "7.11271",
+      "macd_hist": "1.59937"
+    },
+    {
+      "datetime": "2026-07-21",
+      "macd": "8.92712",
+      "macd_signal": "6.71287",
+      "macd_hist": "2.21425"
+    },
+    {
+      "datetime": "2026-07-20",
+      "macd": "8.88338",
+      "macd_signal": "6.15930",
+      "macd_hist": "2.72408"
+    },
+    {
+      "datetime": "2026-07-17",
+      "macd": "8.81544",
+      "macd_signal": "5.47828",
+      "macd_hist": "3.33716"
+    },
+    {
+      "datetime": "2026-07-16",
+      "macd": "7.87249",
+      "macd_signal": "4.64399",
+      "macd_hist": "3.22850"
+    },
+    {
+      "datetime": "2026-07-15",
+      "macd": "6.60331",
+      "macd_signal": "3.83687",
+      "macd_hist": "2.76645"
+    },
+    {
+      "datetime": "2026-07-14",
+      "macd": "5.47381",
+      "macd_signal": "3.14525",
+      "macd_hist": "2.32855"
+    },
+    {
+      "datetime": "2026-07-13",
+      "macd": "5.23950",
+      "macd_signal": "2.56312",
+      "macd_hist": "2.67639"
+    },
+    {
+      "datetime": "2026-07-10",
+      "macd": "4.61479",
+      "macd_signal": "1.89402",
+      "macd_hist": "2.72077"
+    },
+    {
+      "datetime": "2026-07-09",
+      "macd": "3.95291",
+      "macd_signal": "1.21383",
+      "macd_hist": "2.73908"
+    },
+    {
+      "datetime": "2026-07-08",
+      "macd": "2.95898",
+      "macd_signal": "0.52905670",
+      "macd_hist": "2.42993"
+    },
+    {
+      "datetime": "2026-07-07",
+      "macd": "1.93548",
+      "macd_signal": "-0.078425166",
+      "macd_hist": "2.013902"
+    },
+    {
+      "datetime": "2026-07-06",
+      "macd": "0.87892199",
+      "macd_signal": "-0.58190071",
+      "macd_hist": "1.46082"
+    },
+    {
+      "datetime": "2026-07-02",
+      "macd": "-0.68604708",
+      "macd_signal": "-0.94710638",
+      "macd_hist": "0.26105930"
+    },
+    {
+      "datetime": "2026-07-01",
+      "macd": "-2.26321",
+      "macd_signal": "-1.012371",
+      "macd_hist": "-1.25084"
+    },
+    {
+      "datetime": "2026-06-30",
+      "macd": "-2.79242",
+      "macd_signal": "-0.69966133",
+      "macd_hist": "-2.092755"
+    },
+    {
+      "datetime": "2026-06-29",
+      "macd": "-2.91613",
+      "macd_signal": "-0.17647256",
+      "macd_hist": "-2.73966"
+    },
+    {
+      "datetime": "2026-06-26",
+      "macd": "-2.25576",
+      "macd_signal": "0.50844159",
+      "macd_hist": "-2.76420"
+    },
+    {
+      "datetime": "2026-06-25",
+      "macd": "-1.58779",
+      "macd_signal": "1.19949",
+      "macd_hist": "-2.78728"
+    },
+    {
+      "datetime": "2026-06-24",
+      "macd": "0.16656996",
+      "macd_signal": "1.89631",
+      "macd_hist": "-1.72974"
+    },
+    {
+      "datetime": "2026-06-23",
+      "macd": "0.57774949",
+      "macd_signal": "2.32875",
+      "macd_hist": "-1.75100"
+    },
+    {
+      "datetime": "2026-06-22",
+      "macd": "0.96994215",
+      "macd_signal": "2.76650",
+      "macd_hist": "-1.79656"
+    },
+    {
+      "datetime": "2026-06-18",
+      "macd": "1.18048",
+      "macd_signal": "3.21564",
+      "macd_hist": "-2.035153"
+    },
+    {
+      "datetime": "2026-06-17",
+      "macd": "1.33023",
+      "macd_signal": "3.72443",
+      "macd_hist": "-2.39420"
+    },
+    {
+      "datetime": "2026-06-16",
+      "macd": "1.71174",
+      "macd_signal": "4.32298",
+      "macd_hist": "-2.61123"
+    },
+    {
+      "datetime": "2026-06-15",
+      "macd": "1.83882",
+      "macd_signal": "4.97578",
+      "macd_hist": "-3.13696"
+    },
+    {
+      "datetime": "2026-06-12",
+      "macd": "2.26140",
+      "macd_signal": "5.76002",
+      "macd_hist": "-3.49862"
+    },
+    {
+      "datetime": "2026-06-11",
+      "macd": "3.30649",
+      "macd_signal": "6.63468",
+      "macd_hist": "-3.32819"
+    },
+    {
+      "datetime": "2026-06-10",
+      "macd": "4.13413",
+      "macd_signal": "7.46673",
+      "macd_hist": "-3.33260"
+    },
+    {
+      "datetime": "2026-06-09",
+      "macd": "5.54273",
+      "macd_signal": "8.29987",
+      "macd_hist": "-2.75714"
+    },
+    {
+      "datetime": "2026-06-08",
+      "macd": "7.36487",
+      "macd_signal": "8.98916",
+      "macd_hist": "-1.62429"
+    },
+    {
+      "datetime": "2026-06-05",
+      "macd": "8.46447",
+      "macd_signal": "9.39523",
+      "macd_hist": "-0.93076688"
+    },
+    {
+      "datetime": "2026-06-04",
+      "macd": "9.15429",
+      "macd_signal": "9.62793",
+      "macd_hist": "-0.47363307"
+    },
+    {
+      "datetime": "2026-06-03",
+      "macd": "9.50553",
+      "macd_signal": "9.74633",
+      "macd_hist": "-0.24080067"
+    },
+    {
+      "datetime": "2026-06-02",
+      "macd": "9.91435",
+      "macd_signal": "9.80653",
+      "macd_hist": "0.10781144"
+    },
+    {
+      "datetime": "2026-06-01",
+      "macd": "9.78895",
+      "macd_signal": "9.77958",
+      "macd_hist": "0.0093667074"
+    },
+    {
+      "datetime": "2026-05-29",
+      "macd": "10.39168",
+      "macd_signal": "9.77724",
+      "macd_hist": "0.61443588"
+    },
+    {
+      "datetime": "2026-05-28",
+      "macd": "10.42437",
+      "macd_signal": "9.62363",
+      "macd_hist": "0.80073813"
+    },
+    {
+      "datetime": "2026-05-27",
+      "macd": "10.26865",
+      "macd_signal": "9.42345",
+      "macd_hist": "0.84520457"
+    },
+    {
+      "datetime": "2026-05-26",
+      "macd": "10.089554",
+      "macd_signal": "9.21214",
+      "macd_hist": "0.87740917"
+    },
+    {
+      "datetime": "2026-05-22",
+      "macd": "9.97079",
+      "macd_signal": "8.99279",
+      "macd_hist": "0.97799580"
+    },
+    {
+      "datetime": "2026-05-21",
+      "macd": "9.62428",
+      "macd_signal": "8.74829",
+      "macd_hist": "0.87598392"
+    },
+    {
+      "datetime": "2026-05-20",
+      "macd": "9.43198",
+      "macd_signal": "8.52930",
+      "macd_hist": "0.90268196"
+    },
+    {
+      "datetime": "2026-05-19",
+      "macd": "9.32833",
+      "macd_signal": "8.30363",
+      "macd_hist": "1.024699"
+    },
+    {
+      "datetime": "2026-05-18",
+      "macd": "9.39430",
+      "macd_signal": "8.047452",
+      "macd_hist": "1.34685"
+    },
+    {
+      "datetime": "2026-05-15",
+      "macd": "9.45693",
+      "macd_signal": "7.71074",
+      "macd_hist": "1.74619"
+    },
+    {
+      "datetime": "2026-05-14",
+      "macd": "9.15596",
+      "macd_signal": "7.27419",
+      "macd_hist": "1.88176"
+    },
+    {
+      "datetime": "2026-05-13",
+      "macd": "8.84430",
+      "macd_signal": "6.80375",
+      "macd_hist": "2.040554"
+    },
+    {
+      "datetime": "2026-05-12",
+      "macd": "8.25068",
+      "macd_signal": "6.29361",
+      "macd_hist": "1.95707"
+    },
+    {
+      "datetime": "2026-05-11",
+      "macd": "7.78739",
+      "macd_signal": "5.80435",
+      "macd_hist": "1.98304"
+    },
+    {
+      "datetime": "2026-05-08",
+      "macd": "7.29864",
+      "macd_signal": "5.30859",
+      "macd_hist": "1.99006"
+    },
+    {
+      "datetime": "2026-05-07",
+      "macd": "6.50350",
+      "macd_signal": "4.81107",
+      "macd_hist": "1.69242"
+    },
+    {
+      "datetime": "2026-05-06",
+      "macd": "5.99270",
+      "macd_signal": "4.38797",
+      "macd_hist": "1.60473"
+    },
+    {
+      "datetime": "2026-05-05",
+      "macd": "5.24644",
+      "macd_signal": "3.98678",
+      "macd_hist": "1.25966"
+    },
+    {
+      "datetime": "2026-05-04",
+      "macd": "4.55668",
+      "macd_signal": "3.67187",
+      "macd_hist": "0.88481528"
+    },
+    {
+      "datetime": "2026-05-01",
+      "macd": "4.35839",
+      "macd_signal": "3.45066",
+      "macd_hist": "0.90772729"
+    },
+    {
+      "datetime": "2026-04-30",
+      "macd": "3.70488",
+      "macd_signal": "3.22373",
+      "macd_hist": "0.48115084"
+    },
+    {
+      "datetime": "2026-04-29",
+      "macd": "3.71186",
+      "macd_signal": "3.10344",
+      "macd_hist": "0.60841783"
+    },
+    {
+      "datetime": "2026-04-28",
+      "macd": "3.78692",
+      "macd_signal": "2.95134",
+      "macd_hist": "0.83558436"
+    },
+    {
+      "datetime": "2026-04-27",
+      "macd": "3.77267",
+      "macd_signal": "2.74244",
+      "macd_hist": "1.030225"
+    },
+    {
+      "datetime": "2026-04-24",
+      "macd": "4.015236",
+      "macd_signal": "2.48489",
+      "macd_hist": "1.53035"
+    },
+    {
+      "datetime": "2026-04-23",
+      "macd": "3.91516",
+      "macd_signal": "2.10230",
+      "macd_hist": "1.81286"
+    },
+    {
+      "datetime": "2026-04-22",
+      "macd": "3.48917",
+      "macd_signal": "1.64909",
+      "macd_hist": "1.84009"
+    },
+    {
+      "datetime": "2026-04-21",
+      "macd": "2.92118",
+      "macd_signal": "1.18906",
+      "macd_hist": "1.73211"
+    },
+    {
+      "datetime": "2026-04-20",
+      "macd": "2.86644",
+      "macd_signal": "0.75603629",
+      "macd_hist": "2.11041"
+    },
+    {
+      "datetime": "2026-04-17",
+      "macd": "2.054386",
+      "macd_signal": "0.22843415",
+      "macd_hist": "1.82595"
+    },
+    {
+      "datetime": "2026-04-16",
+      "macd": "1.27515",
+      "macd_signal": "-0.22805388",
+      "macd_hist": "1.50320"
+    },
+    {
+      "datetime": "2026-04-15",
+      "macd": "0.95742697",
+      "macd_signal": "-0.60385413",
+      "macd_hist": "1.56128"
+    },
+    {
+      "datetime": "2026-04-14",
+      "macd": "0.22946533",
+      "macd_signal": "-0.99417441",
+      "macd_hist": "1.22364"
+    },
+    {
+      "datetime": "2026-04-13",
+      "macd": "0.070802687",
+      "macd_signal": "-1.30008",
+      "macd_hist": "1.37089"
+    },
+    {
+      "datetime": "2026-04-10",
+      "macd": "-0.17041373",
+      "macd_signal": "-1.64281",
+      "macd_hist": "1.47239"
+    },
+    {
+      "datetime": "2026-04-09",
+      "macd": "-0.60614201",
+      "macd_signal": "-2.010904",
+      "macd_hist": "1.40476"
+    },
+    {
+      "datetime": "2026-04-08",
+      "macd": "-1.15449",
+      "macd_signal": "-2.36209",
+      "macd_hist": "1.20761"
+    },
+    {
+      "datetime": "2026-04-07",
+      "macd": "-1.67570",
+      "macd_signal": "-2.66400",
+      "macd_hist": "0.98829965"
+    },
+    {
+      "datetime": "2026-04-06",
+      "macd": "-1.76676",
+      "macd_signal": "-2.91107",
+      "macd_hist": "1.14432"
+    },
+    {
+      "datetime": "2026-04-02",
+      "macd": "-2.40302",
+      "macd_signal": "-3.19715",
+      "macd_hist": "0.79412508"
+    },
+    {
+      "datetime": "2026-04-01",
+      "macd": "-2.88084",
+      "macd_signal": "-3.39568",
+      "macd_hist": "0.51484204"
+    },
+    {
+      "datetime": "2026-03-31",
+      "macd": "-3.41927",
+      "macd_signal": "-3.52439",
+      "macd_hist": "0.10511745"
+    },
+    {
+      "datetime": "2026-03-30",
+      "macd": "-3.86943",
+      "macd_signal": "-3.55067",
+      "macd_hist": "-0.31876065"
+    },
+    {
+      "datetime": "2026-03-27",
+      "macd": "-3.65870",
+      "macd_signal": "-3.47098",
+      "macd_hist": "-0.18771577"
+    },
+    {
+      "datetime": "2026-03-26",
+      "macd": "-3.55745",
+      "macd_signal": "-3.42405",
+      "macd_hist": "-0.13339803"
+    },
+    {
+      "datetime": "2026-03-25",
+      "macd": "-3.79291",
+      "macd_signal": "-3.39070",
+      "macd_hist": "-0.40221121"
+    },
+    {
+      "datetime": "2026-03-24",
+      "macd": "-4.010790",
+      "macd_signal": "-3.29015",
+      "macd_hist": "-0.72064029"
+    },
+    {
+      "datetime": "2026-03-23",
+      "macd": "-4.13076",
+      "macd_signal": "-3.10999",
+      "macd_hist": "-1.020770"
+    },
+    {
+      "datetime": "2026-03-20",
+      "macd": "-4.20853",
+      "macd_signal": "-2.85480",
+      "macd_hist": "-1.35373"
+    },
+    {
+      "datetime": "2026-03-19",
+      "macd": "-3.89021",
+      "macd_signal": "-2.51636",
+      "macd_hist": "-1.37385"
+    },
+    {
+      "datetime": "2026-03-18",
+      "macd": "-3.52610",
+      "macd_signal": "-2.17290",
+      "macd_hist": "-1.35320"
+    },
+    {
+      "datetime": "2026-03-17",
+      "macd": "-3.10986",
+      "macd_signal": "-1.83460",
+      "macd_hist": "-1.27525"
+    },
+    {
+      "datetime": "2026-03-16",
+      "macd": "-2.97014",
+      "macd_signal": "-1.51579",
+      "macd_hist": "-1.45435"
+    },
+    {
+      "datetime": "2026-03-13",
+      "macd": "-2.60505",
+      "macd_signal": "-1.15220",
+      "macd_hist": "-1.45285"
+    },
+    {
+      "datetime": "2026-03-12",
+      "macd": "-1.82626",
+      "macd_signal": "-0.78899271",
+      "macd_hist": "-1.037267"
+    },
+    {
+      "datetime": "2026-03-11",
+      "macd": "-1.37993",
+      "macd_signal": "-0.52967598",
+      "macd_hist": "-0.85025450"
+    },
+    {
+      "datetime": "2026-03-10",
+      "macd": "-1.30436",
+      "macd_signal": "-0.31711235",
+      "macd_hist": "-0.98725021"
+    },
+    {
+      "datetime": "2026-03-09",
+      "macd": "-1.19097",
+      "macd_signal": "-0.070299801",
+      "macd_hist": "-1.12067"
+    },
+    {
+      "datetime": "2026-03-06",
+      "macd": "-0.93219833",
+      "macd_signal": "0.20986853",
+      "macd_hist": "-1.14207"
+    },
+    {
+      "datetime": "2026-03-05",
+      "macd": "-0.34194696",
+      "macd_signal": "0.49538525",
+      "macd_hist": "-0.83733221"
+    },
+    {
+      "datetime": "2026-03-04",
+      "macd": "0.12825500",
+      "macd_signal": "0.70471830",
+      "macd_hist": "-0.57646330"
+    },
+    {
+      "datetime": "2026-03-03",
+      "macd": "0.49948559",
+      "macd_signal": "0.84883412",
+      "macd_hist": "-0.34934853"
+    },
+    {
+      "datetime": "2026-03-02",
+      "macd": "0.84080810",
+      "macd_signal": "0.93617125",
+      "macd_hist": "-0.095363153"
+    },
+    {
+      "datetime": "2026-02-27",
+      "macd": "1.16547",
+      "macd_signal": "0.96001204",
+      "macd_hist": "0.20545400"
+    },
+    {
+      "datetime": "2026-02-26",
+      "macd": "1.61788",
+      "macd_signal": "0.90864854",
+      "macd_hist": "0.70922954"
+    },
+    {
+      "datetime": "2026-02-25",
+      "macd": "1.27884",
+      "macd_signal": "0.73134116",
+      "macd_hist": "0.54749899"
+    },
+    {
+      "datetime": "2026-02-24",
+      "macd": "0.69717600",
+      "macd_signal": "0.59446641",
+      "macd_hist": "0.10270959"
+    },
+    {
+      "datetime": "2026-02-23",
+      "macd": "0.15741992",
+      "macd_signal": "0.56878901",
+      "macd_hist": "-0.41136909"
+    },
+    {
+      "datetime": "2026-02-20",
+      "macd": "0.073043735",
+      "macd_signal": "0.67163128",
+      "macd_hist": "-0.59858755"
+    },
+    {
+      "datetime": "2026-02-19",
+      "macd": "0.12719630",
+      "macd_signal": "0.82127817",
+      "macd_hist": "-0.69408187"
+    },
+    {
+      "datetime": "2026-02-18",
+      "macd": "0.60173727",
+      "macd_signal": "0.99479864",
+      "macd_hist": "-0.39306137"
+    },
+    {
+      "datetime": "2026-02-17",
+      "macd": "0.81481503",
+      "macd_signal": "1.093064",
+      "macd_hist": "-0.27824895"
+    },
+    {
+      "datetime": "2026-02-13",
+      "macd": "1.12278",
+      "macd_signal": "1.16263",
+      "macd_hist": "-0.039843671"
+    },
+    {
+      "datetime": "2026-02-12",
+      "macd": "2.32426",
+      "macd_signal": "1.17259",
+      "macd_hist": "1.15167"
+    },
+    {
+      "datetime": "2026-02-11",
+      "macd": "3.21815",
+      "macd_signal": "0.88466952",
+      "macd_hist": "2.33348"
+    },
+    {
+      "datetime": "2026-02-10",
+      "macd": "2.91024",
+      "macd_signal": "0.30129943",
+      "macd_hist": "2.60894"
+    },
+    {
+      "datetime": "2026-02-09",
+      "macd": "2.66021",
+      "macd_signal": "-0.35093489",
+      "macd_hist": "3.011142"
+    },
+    {
+      "datetime": "2026-02-06",
+      "macd": "2.20667",
+      "macd_signal": "-1.10372",
+      "macd_hist": "3.31039"
+    },
+    {
+      "datetime": "2026-02-05",
+      "macd": "1.23934",
+      "macd_signal": "-1.93132",
+      "macd_hist": "3.17066"
+    },
+    {
+      "datetime": "2026-02-04",
+      "macd": "0.21166306",
+      "macd_signal": "-2.72398",
+      "macd_hist": "2.93565"
+    },
+    {
+      "datetime": "2026-02-03",
+      "macd": "-1.16216",
+      "macd_signal": "-3.45790",
+      "macd_hist": "2.29574"
+    },
+    {
+      "datetime": "2026-02-02",
+      "macd": "-2.18501",
+      "macd_signal": "-4.031830",
+      "macd_hist": "1.84682"
+    },
+    {
+      "datetime": "2026-01-30",
+      "macd": "-3.51272",
+      "macd_signal": "-4.49353",
+      "macd_hist": "0.98081411"
+    },
+    {
+      "datetime": "2026-01-29",
+      "macd": "-4.084122",
+      "macd_signal": "-4.73874",
+      "macd_hist": "0.65461586"
+    },
+    {
+      "datetime": "2026-01-28",
+      "macd": "-4.63185",
+      "macd_signal": "-4.90239",
+      "macd_hist": "0.27054185"
+    },
+    {
+      "datetime": "2026-01-27",
+      "macd": "-5.076233",
+      "macd_signal": "-4.97003",
+      "macd_hist": "-0.10620532"
+    },
+    {
+      "datetime": "2026-01-26",
+      "macd": "-5.75592",
+      "macd_signal": "-4.94348",
+      "macd_hist": "-0.81244026"
+    },
+    {
+      "datetime": "2026-01-23",
+      "macd": "-6.24852",
+      "macd_signal": "-4.74037",
+      "macd_hist": "-1.50815"
+    },
+    {
+      "datetime": "2026-01-22",
+      "macd": "-6.035970",
+      "macd_signal": "-4.36333",
+      "macd_hist": "-1.67264"
+    },
+    {
+      "datetime": "2026-01-21",
+      "macd": "-5.70845",
+      "macd_signal": "-3.94517",
+      "macd_hist": "-1.76328"
+    },
+    {
+      "datetime": "2026-01-20",
+      "macd": "-5.13611",
+      "macd_signal": "-3.50435",
+      "macd_hist": "-1.63176"
+    },
+    {
+      "datetime": "2026-01-16",
+      "macd": "-4.23416",
+      "macd_signal": "-3.096406",
+      "macd_hist": "-1.13775"
+    },
+    {
+      "datetime": "2026-01-15",
+      "macd": "-3.92041",
+      "macd_signal": "-2.81197",
+      "macd_hist": "-1.10844"
+    },
+    {
+      "datetime": "2026-01-14",
+      "macd": "-3.73580",
+      "macd_signal": "-2.53486",
+      "macd_hist": "-1.20095"
+    },
+    {
+      "datetime": "2026-01-13",
+      "macd": "-3.62402",
+      "macd_signal": "-2.23462",
+      "macd_hist": "-1.38940"
+    },
+    {
+      "datetime": "2026-01-12",
+      "macd": "-3.53961",
+      "macd_signal": "-1.88727",
+      "macd_hist": "-1.65233"
+    },
+    {
+      "datetime": "2026-01-09",
+      "macd": "-3.29893",
+      "macd_signal": "-1.47419",
+      "macd_hist": "-1.82474"
+    },
+    {
+      "datetime": "2026-01-08",
+      "macd": "-2.85415",
+      "macd_signal": "-1.018003",
+      "macd_hist": "-1.83615"
+    },
+    {
+      "datetime": "2026-01-07",
+      "macd": "-2.21134",
+      "macd_signal": "-0.55896552",
+      "macd_hist": "-1.65238"
+    },
+    {
+      "datetime": "2026-01-06",
+      "macd": "-1.49006",
+      "macd_signal": "-0.14587126",
+      "macd_hist": "-1.34419"
+    },
+    {
+      "datetime": "2026-01-05",
+      "macd": "-0.75446194",
+      "macd_signal": "0.19017633",
+      "macd_hist": "-0.94463827"
+    },
+    {
+      "datetime": "2026-01-02",
+      "macd": "-0.30350686",
+      "macd_signal": "0.42633590",
+      "macd_hist": "-0.72984276"
+    },
+    {
+      "datetime": "2025-12-31",
+      "macd": "-0.10532773",
+      "macd_signal": "0.60879659",
+      "macd_hist": "-0.71412433"
+    },
+    {
+      "datetime": "2025-12-30",
+      "macd": "0.062609970",
+      "macd_signal": "0.78732767",
+      "macd_hist": "-0.72471770"
+    },
+    {
+      "datetime": "2025-12-29",
+      "macd": "0.15183055",
+      "macd_signal": "0.96850710",
+      "macd_hist": "-0.81667655"
+    },
+    {
+      "datetime": "2025-12-26",
+      "macd": "0.19426129",
+      "macd_signal": "1.17268",
+      "macd_hist": "-0.97841494"
+    },
+    {
+      "datetime": "2025-12-24",
+      "macd": "0.28224888",
+      "macd_signal": "1.41728",
+      "macd_hist": "-1.13503"
+    },
+    {
+      "datetime": "2025-12-23",
+      "macd": "0.34870178",
+      "macd_signal": "1.70104",
+      "macd_hist": "-1.35234"
+    },
+    {
+      "datetime": "2025-12-22",
+      "macd": "0.57608543",
+      "macd_signal": "2.039122",
+      "macd_hist": "-1.46304"
+    },
+    {
+      "datetime": "2025-12-19",
+      "macd": "0.99945587",
+      "macd_signal": "2.40488",
+      "macd_hist": "-1.40542"
+    },
+    {
+      "datetime": "2025-12-18",
+      "macd": "1.25038",
+      "macd_signal": "2.75624",
+      "macd_hist": "-1.50585"
+    },
+    {
+      "datetime": "2025-12-17",
+      "macd": "1.70316",
+      "macd_signal": "3.13270",
+      "macd_hist": "-1.42954"
+    },
+    {
+      "datetime": "2025-12-16",
+      "macd": "2.29193",
+      "macd_signal": "3.49009",
+      "macd_hist": "-1.19815"
+    },
+    {
+      "datetime": "2025-12-15",
+      "macd": "2.72805",
+      "macd_signal": "3.78962",
+      "macd_hist": "-1.061572"
+    },
+    {
+      "datetime": "2025-12-12",
+      "macd": "3.29592",
+      "macd_signal": "4.055016",
+      "macd_hist": "-0.75909251"
+    },
+    {
+      "datetime": "2025-12-11",
+      "macd": "3.54821",
+      "macd_signal": "4.24479",
+      "macd_hist": "-0.69657835"
+    },
+    {
+      "datetime": "2025-12-10",
+      "macd": "3.84407",
+      "macd_signal": "4.41893",
+      "macd_hist": "-0.57486841"
+    },
+    {
+      "datetime": "2025-12-09",
+      "macd": "4.089406",
+      "macd_signal": "4.56265",
+      "macd_hist": "-0.47324486"
+    },
+    {
+      "datetime": "2025-12-08",
+      "macd": "4.50598",
+      "macd_signal": "4.68096",
+      "macd_hist": "-0.17498475"
+    },
+    {
+      "datetime": "2025-12-05",
+      "macd": "4.89984",
+      "macd_signal": "4.72471",
+      "macd_hist": "0.17513091"
+    },
+    {
+      "datetime": "2025-12-04",
+      "macd": "5.24066",
+      "macd_signal": "4.68093",
+      "macd_hist": "0.55973764"
+    },
+    {
+      "datetime": "2025-12-03",
+      "macd": "5.40396",
+      "macd_signal": "4.54099",
+      "macd_hist": "0.86296729"
+    },
+    {
+      "datetime": "2025-12-02",
+      "macd": "5.18251",
+      "macd_signal": "4.32525",
+      "macd_hist": "0.85725934"
+    },
+    {
+      "datetime": "2025-12-01",
+      "macd": "4.61677",
+      "macd_signal": "4.11093",
+      "macd_hist": "0.50583182"
+    },
+    {
+      "datetime": "2025-11-28",
+      "macd": "4.14214",
+      "macd_signal": "3.98448",
+      "macd_hist": "0.15766165"
+    },
+    {
+      "datetime": "2025-11-26",
+      "macd": "3.90882",
+      "macd_signal": "3.94506",
+      "macd_hist": "-0.036243031"
+    },
+    {
+      "datetime": "2025-11-25",
+      "macd": "3.68653",
+      "macd_signal": "3.95412",
+      "macd_hist": "-0.26759510"
+    },
+    {
+      "datetime": "2025-11-24",
+      "macd": "3.40823",
+      "macd_signal": "4.021021",
+      "macd_hist": "-0.61278746"
+    },
+    {
+      "datetime": "2025-11-21",
+      "macd": "3.11036",
+      "macd_signal": "4.17422",
+      "macd_hist": "-1.063855"
+    },
+    {
+      "datetime": "2025-11-20",
+      "macd": "3.13599",
+      "macd_signal": "4.44018",
+      "macd_hist": "-1.30419"
+    },
+    {
+      "datetime": "2025-11-19",
+      "macd": "3.65661",
+      "macd_signal": "4.76623",
+      "macd_hist": "-1.10962"
+    },
+    {
+      "datetime": "2025-11-18",
+      "macd": "4.032717",
+      "macd_signal": "5.043636",
+      "macd_hist": "-1.010919"
+    },
+    {
+      "datetime": "2025-11-17",
+      "macd": "4.56815",
+      "macd_signal": "5.29637",
+      "macd_hist": "-0.72821565"
+    },
+    {
+      "datetime": "2025-11-14",
+      "macd": "5.18308",
+      "macd_signal": "5.47842",
+      "macd_hist": "-0.29534354"
+    },
+    {
+      "datetime": "2025-11-13",
+      "macd": "5.38855",
+      "macd_signal": "5.55226",
+      "macd_hist": "-0.16370165"
+    },
+    {
+      "datetime": "2025-11-12",
+      "macd": "5.51746",
+      "macd_signal": "5.59318",
+      "macd_hist": "-0.075724356"
+    },
+    {
+      "datetime": "2025-11-11",
+      "macd": "5.54878",
+      "macd_signal": "5.61211",
+      "macd_hist": "-0.063326956"
+    },
+    {
+      "datetime": "2025-11-10",
+      "macd": "5.32683",
+      "macd_signal": "5.62794",
+      "macd_hist": "-0.30111799"
+    },
+    {
+      "datetime": "2025-11-07",
+      "macd": "5.55863",
+      "macd_signal": "5.70322",
+      "macd_hist": "-0.14459679"
+    },
+    {
+      "datetime": "2025-11-06",
+      "macd": "5.87138",
+      "macd_signal": "5.73937",
+      "macd_hist": "0.13200784"
+    },
+    {
+      "datetime": "2025-11-05",
+      "macd": "6.052803",
+      "macd_signal": "5.70637",
+      "macd_hist": "0.34643312"
+    },
+    {
+      "datetime": "2025-11-04",
+      "macd": "6.15865",
+      "macd_signal": "5.61976",
+      "macd_hist": "0.53888741"
+    },
+    {
+      "datetime": "2025-11-03",
+      "macd": "6.21435",
+      "macd_signal": "5.48504",
+      "macd_hist": "0.72930936"
+    },
+    {
+      "datetime": "2025-10-31",
+      "macd": "6.29585",
+      "macd_signal": "5.30271",
+      "macd_hist": "0.99314185"
+    },
+    {
+      "datetime": "2025-10-30",
+      "macd": "6.17391",
+      "macd_signal": "5.054427",
+      "macd_hist": "1.11948"
+    },
+    {
+      "datetime": "2025-10-29",
+      "macd": "5.82358",
+      "macd_signal": "4.77456",
+      "macd_hist": "1.049028"
+    },
+    {
+      "datetime": "2025-10-28",
+      "macd": "5.46483",
+      "macd_signal": "4.51230",
+      "macd_hist": "0.95252741"
+    },
+    {
+      "datetime": "2025-10-27",
+      "macd": "4.99871",
+      "macd_signal": "4.27417",
+      "macd_hist": "0.72454003"
+    },
+    {
+      "datetime": "2025-10-24",
+      "macd": "4.35041",
+      "macd_signal": "4.093033",
+      "macd_hist": "0.25737462"
+    },
+    {
+      "datetime": "2025-10-23",
+      "macd": "4.069552",
+      "macd_signal": "4.028690",
+      "macd_hist": "0.040862459"
+    },
+    {
+      "datetime": "2025-10-22",
+      "macd": "3.98178",
+      "macd_signal": "4.018474",
+      "macd_hist": "-0.036696545"
+    },
+    {
+      "datetime": "2025-10-21",
+      "macd": "3.92688",
+      "macd_signal": "4.027648",
+      "macd_hist": "-0.10076784"
+    },
+    {
+      "datetime": "2025-10-20",
+      "macd": "3.35984",
+      "macd_signal": "4.052840",
+      "macd_hist": "-0.69299898"
+    },
+    {
+      "datetime": "2025-10-17",
+      "macd": "2.64119",
+      "macd_signal": "4.22609",
+      "macd_hist": "-1.58490"
+    },
+    {
+      "datetime": "2025-10-16",
+      "macd": "2.69859",
+      "macd_signal": "4.62232",
+      "macd_hist": "-1.92372"
+    },
+    {
+      "datetime": "2025-10-15",
+      "macd": "3.22542",
+      "macd_signal": "5.10325",
+      "macd_hist": "-1.87783"
+    },
+    {
+      "datetime": "2025-10-14",
+      "macd": "3.65848",
+      "macd_signal": "5.57270",
+      "macd_hist": "-1.91423"
+    },
+    {
+      "datetime": "2025-10-13",
+      "macd": "4.31787",
+      "macd_signal": "6.051260",
+      "macd_hist": "-1.73340"
+    },
+    {
+      "datetime": "2025-10-10",
+      "macd": "5.10788",
+      "macd_signal": "6.48461",
+      "macd_hist": "-1.37673"
+    },
+    {
+      "datetime": "2025-10-09",
+      "macd": "6.28527",
+      "macd_signal": "6.82879",
+      "macd_hist": "-0.54352475"
+    },
+    {
+      "datetime": "2025-10-08",
+      "macd": "6.80368",
+      "macd_signal": "6.96467",
+      "macd_hist": "-0.16099346"
+    },
+    {
+      "datetime": "2025-10-07",
+      "macd": "6.95709",
+      "macd_signal": "7.0049217",
+      "macd_hist": "-0.047831138"
+    },
+    {
+      "datetime": "2025-10-06",
+      "macd": "7.21258",
+      "macd_signal": "7.016879",
+      "macd_hist": "0.19569622"
+    },
+    {
+      "datetime": "2025-10-03",
+      "macd": "7.41238",
+      "macd_signal": "6.96796",
+      "macd_hist": "0.44442107"
+    },
+    {
+      "datetime": "2025-10-02",
+      "macd": "7.42416",
+      "macd_signal": "6.85685",
+      "macd_hist": "0.56731162"
+    },
+    {
+      "datetime": "2025-10-01",
+      "macd": "7.42183",
+      "macd_signal": "6.71502",
+      "macd_hist": "0.70681059"
+    },
+    {
+      "datetime": "2025-09-30",
+      "macd": "7.48196",
+      "macd_signal": "6.53832",
+      "macd_hist": "0.94364208"
+    },
+    {
+      "datetime": "2025-09-29",
+      "macd": "7.53337",
+      "macd_signal": "6.30241",
+      "macd_hist": "1.23096"
+    },
+    {
+      "datetime": "2025-09-26",
+      "macd": "7.50977",
+      "macd_signal": "5.99467",
+      "macd_hist": "1.51510"
+    },
+    {
+      "datetime": "2025-09-25",
+      "macd": "7.26555",
+      "macd_signal": "5.61589",
+      "macd_hist": "1.64966"
+    },
+    {
+      "datetime": "2025-09-24",
+      "macd": "6.70459",
+      "macd_signal": "5.20348",
+      "macd_hist": "1.50111"
+    },
+    {
+      "datetime": "2025-09-23",
+      "macd": "6.35536",
+      "macd_signal": "4.82820",
+      "macd_hist": "1.52716"
+    },
+    {
+      "datetime": "2025-09-22",
+      "macd": "5.60133",
+      "macd_signal": "4.44641",
+      "macd_hist": "1.15492"
+    },
+    {
+      "datetime": "2025-09-19",
+      "macd": "4.38944",
+      "macd_signal": "4.15768",
+      "macd_hist": "0.23175825"
+    },
+    {
+      "datetime": "2025-09-18",
+      "macd": "3.85602",
+      "macd_signal": "4.099743",
+      "macd_hist": "-0.24372752"
+    },
+    {
+      "datetime": "2025-09-17",
+      "macd": "3.89494",
+      "macd_signal": "4.16067",
+      "macd_hist": "-0.26573754"
+    },
+    {
+      "datetime": "2025-09-16",
+      "macd": "3.77494",
+      "macd_signal": "4.22711",
+      "macd_hist": "-0.45216536"
+    },
+    {
+      "datetime": "2025-09-15",
+      "macd": "3.65241",
+      "macd_signal": "4.34015",
+      "macd_hist": "-0.68774177"
+    },
+    {
+      "datetime": "2025-09-12",
+      "macd": "3.59052",
+      "macd_signal": "4.51209",
+      "macd_hist": "-0.92156640"
+    },
+    {
+      "datetime": "2025-09-11",
+      "macd": "3.72708",
+      "macd_signal": "4.74248",
+      "macd_hist": "-1.015396"
+    },
+    {
+      "datetime": "2025-09-10",
+      "macd": "4.25852",
+      "macd_signal": "4.99633",
+      "macd_hist": "-0.73780823"
+    },
+    {
+      "datetime": "2025-09-09",
+      "macd": "5.20477",
+      "macd_signal": "5.18078",
+      "macd_hist": "0.023995818"
+    },
+    {
+      "datetime": "2025-09-08",
+      "macd": "5.56709",
+      "macd_signal": "5.17478",
+      "macd_hist": "0.39230909"
+    },
+    {
+      "datetime": "2025-09-05",
+      "macd": "5.58914",
+      "macd_signal": "5.076702",
+      "macd_hist": "0.51243729"
+    },
+    {
+      "datetime": "2025-09-04",
+      "macd": "5.35170",
+      "macd_signal": "4.94859",
+      "macd_hist": "0.40310439"
+    },
+    {
+      "datetime": "2025-09-03",
+      "macd": "4.96163",
+      "macd_signal": "4.84782",
+      "macd_hist": "0.11381172"
+    },
+    {
+      "datetime": "2025-09-02",
+      "macd": "4.52497",
+      "macd_signal": "4.81936",
+      "macd_hist": "-0.29439250"
+    },
+    {
+      "datetime": "2025-08-29",
+      "macd": "4.79273",
+      "macd_signal": "4.89296",
+      "macd_hist": "-0.10023261"
+    },
+    {
+      "datetime": "2025-08-28",
+      "macd": "4.81837",
+      "macd_signal": "4.91802",
+      "macd_hist": "-0.099646411"
+    },
+    {
+      "datetime": "2025-08-27",
+      "macd": "4.73826",
+      "macd_signal": "4.94293",
+      "macd_hist": "-0.20467538"
+    },
+    {
+      "datetime": "2025-08-26",
+      "macd": "4.77784",
+      "macd_signal": "4.99410",
+      "macd_hist": "-0.21626039"
+    },
+    {
+      "datetime": "2025-08-25",
+      "macd": "4.87901",
+      "macd_signal": "5.048166",
+      "macd_hist": "-0.16915170"
+    },
+    {
+      "datetime": "2025-08-22",
+      "macd": "5.15609",
+      "macd_signal": "5.090454",
+      "macd_hist": "0.065635902"
+    },
+    {
+      "datetime": "2025-08-21",
+      "macd": "5.37365",
+      "macd_signal": "5.074045",
+      "macd_hist": "0.29960637"
+    },
+    {
+      "datetime": "2025-08-20",
+      "macd": "5.86438",
+      "macd_signal": "4.99914",
+      "macd_hist": "0.86523339"
+    },
+    {
+      "datetime": "2025-08-19",
+      "macd": "6.29240",
+      "macd_signal": "4.78283",
+      "macd_hist": "1.50957"
+    },
+    {
+      "datetime": "2025-08-18",
+      "macd": "6.28392",
+      "macd_signal": "4.40544",
+      "macd_hist": "1.87848"
+    },
+    {
+      "datetime": "2025-08-15",
+      "macd": "6.14809",
+      "macd_signal": "3.93582",
+      "macd_hist": "2.21227"
+    },
+    {
+      "datetime": "2025-08-14",
+      "macd": "5.81402",
+      "macd_signal": "3.38276",
+      "macd_hist": "2.43127"
+    },
+    {
+      "datetime": "2025-08-13",
+      "macd": "5.18190",
+      "macd_signal": "2.77494",
+      "macd_hist": "2.40696"
+    },
+    {
+      "datetime": "2025-08-12",
+      "macd": "4.24371",
+      "macd_signal": "2.17320",
+      "macd_hist": "2.070513"
+    },
+    {
+      "datetime": "2025-08-11",
+      "macd": "3.35920",
+      "macd_signal": "1.65557",
+      "macd_hist": "1.70363"
+    },
+    {
+      "datetime": "2025-08-08",
+      "macd": "2.43288",
+      "macd_signal": "1.22966",
+      "macd_hist": "1.20322"
+    },
+    {
+      "datetime": "2025-08-07",
+      "macd": "0.99422048",
+      "macd_signal": "0.92885822",
+      "macd_hist": "0.065362262"
+    },
+    {
+      "datetime": "2025-08-06",
+      "macd": "0.092452154",
+      "macd_signal": "0.91251765",
+      "macd_hist": "-0.82006550"
+    },
+    {
+      "datetime": "2025-08-05",
+      "macd": "-0.36954975",
+      "macd_signal": "1.11753",
+      "macd_hist": "-1.48708"
+    },
+    {
+      "datetime": "2025-08-04",
+      "macd": "0.097925088",
+      "macd_signal": "1.48930",
+      "macd_hist": "-1.39138"
+    },
+    {
+      "datetime": "2025-08-01",
+      "macd": "0.64938598",
+      "macd_signal": "1.83715",
+      "macd_hist": "-1.18776"
+    },
+    {
+      "datetime": "2025-07-31",
+      "macd": "1.44257",
+      "macd_signal": "2.13409",
+      "macd_hist": "-0.69152216"
+    },
+    {
+      "datetime": "2025-07-30",
+      "macd": "1.90554",
+      "macd_signal": "2.30697",
+      "macd_hist": "-0.40143247"
+    },
+    {
+      "datetime": "2025-07-29",
+      "macd": "2.31805",
+      "macd_signal": "2.40733",
+      "macd_hist": "-0.089279632"
+    },
+    {
+      "datetime": "2025-07-28",
+      "macd": "2.58481",
+      "macd_signal": "2.42965",
+      "macd_hist": "0.15516087"
+    },
+    {
+      "datetime": "2025-07-25",
+      "macd": "2.60464",
+      "macd_signal": "2.39086",
+      "macd_hist": "0.21378271"
+    },
+    {
+      "datetime": "2025-07-24",
+      "macd": "2.60938",
+      "macd_signal": "2.33741",
+      "macd_hist": "0.27196396"
+    },
+    {
+      "datetime": "2025-07-23",
+      "macd": "2.58969",
+      "macd_signal": "2.26942",
+      "macd_hist": "0.32026391"
+    },
+    {
+      "datetime": "2025-07-22",
+      "macd": "2.48718",
+      "macd_signal": "2.18936",
+      "macd_hist": "0.29781976"
+    },
+    {
+      "datetime": "2025-07-21",
+      "macd": "2.29470",
+      "macd_signal": "2.11490",
+      "macd_hist": "0.17980285"
+    },
+    {
+      "datetime": "2025-07-18",
+      "macd": "2.21115",
+      "macd_signal": "2.069951",
+      "macd_hist": "0.14120270"
+    },
+    {
+      "datetime": "2025-07-17",
+      "macd": "2.20471",
+      "macd_signal": "2.034650",
+      "macd_hist": "0.17006379"
+    },
+    {
+      "datetime": "2025-07-16",
+      "macd": "2.28253",
+      "macd_signal": "1.99213",
+      "macd_hist": "0.29039984"
+    },
+    {
+      "datetime": "2025-07-15",
+      "macd": "2.33441",
+      "macd_signal": "1.91953",
+      "macd_hist": "0.41487157"
+    },
+    {
+      "datetime": "2025-07-14",
+      "macd": "2.47357",
+      "macd_signal": "1.81582",
+      "macd_hist": "0.65775110"
+    },
+    {
+      "datetime": "2025-07-11",
+      "macd": "2.66510",
+      "macd_signal": "1.65138",
+      "macd_hist": "1.013722"
+    },
+    {
+      "datetime": "2025-07-10",
+      "macd": "2.61218",
+      "macd_signal": "1.39795",
+      "macd_hist": "1.21423"
+    },
+    {
+      "datetime": "2025-07-09",
+      "macd": "2.37937",
+      "macd_signal": "1.094390",
+      "macd_hist": "1.28498"
+    },
+    {
+      "datetime": "2025-07-08",
+      "macd": "2.17692",
+      "macd_signal": "0.77314415",
+      "macd_hist": "1.40378"
+    },
+    {
+      "datetime": "2025-07-07",
+      "macd": "2.0019103",
+      "macd_signal": "0.42220003",
+      "macd_hist": "1.57971"
+    },
+    {
+      "datetime": "2025-07-03",
+      "macd": "1.75552",
+      "macd_signal": "0.027272463",
+      "macd_hist": "1.72825"
+    },
+    {
+      "datetime": "2025-07-02",
+      "macd": "1.048964",
+      "macd_signal": "-0.40479033",
+      "macd_hist": "1.45375"
+    },
+    {
+      "datetime": "2025-07-01",
+      "macd": "0.24489690",
+      "macd_signal": "-0.76822884",
+      "macd_hist": "1.013126"
+    },
+    {
+      "datetime": "2025-06-30",
+      "macd": "-0.31454738",
+      "macd_signal": "-1.021510",
+      "macd_hist": "0.70696290"
+    },
+    {
+      "datetime": "2025-06-27",
+      "macd": "-0.75420737",
+      "macd_signal": "-1.19825",
+      "macd_hist": "0.44404364"
+    },
+    {
+      "datetime": "2025-06-26",
+      "macd": "-0.88796711",
+      "macd_signal": "-1.30926",
+      "macd_hist": "0.42129481"
+    },
+    {
+      "datetime": "2025-06-25",
+      "macd": "-1.037632",
+      "macd_signal": "-1.41459",
+      "macd_hist": "0.37695397"
+    },
+    {
+      "datetime": "2025-06-24",
+      "macd": "-1.27058",
+      "macd_signal": "-1.50882",
+      "macd_hist": "0.23824098"
+    },
+    {
+      "datetime": "2025-06-23",
+      "macd": "-1.42114",
+      "macd_signal": "-1.56838",
+      "macd_hist": "0.14724197"
+    },
+    {
+      "datetime": "2025-06-20",
+      "macd": "-1.71482",
+      "macd_signal": "-1.60519",
+      "macd_hist": "-0.10962623"
+    },
+    {
+      "datetime": "2025-06-18",
+      "macd": "-2.013810",
+      "macd_signal": "-1.57779",
+      "macd_hist": "-0.43602165"
+    },
+    {
+      "datetime": "2025-06-17",
+      "macd": "-1.91610",
+      "macd_signal": "-1.46878",
+      "macd_hist": "-0.44731762"
+    },
+    {
+      "datetime": "2025-06-16",
+      "macd": "-1.66781",
+      "macd_signal": "-1.35695",
+      "macd_hist": "-0.31085435"
+    },
+    {
+      "datetime": "2025-06-13",
+      "macd": "-1.60969",
+      "macd_signal": "-1.27924",
+      "macd_hist": "-0.33045159"
+    },
+    {
+      "datetime": "2025-06-12",
+      "macd": "-1.31152",
+      "macd_signal": "-1.19663",
+      "macd_hist": "-0.11489127"
+    },
+    {
+      "datetime": "2025-06-11",
+      "macd": "-1.19186",
+      "macd_signal": "-1.16790",
+      "macd_hist": "-0.023959997"
+    },
+    {
+      "datetime": "2025-06-10",
+      "macd": "-0.97904238",
+      "macd_signal": "-1.16191",
+      "macd_hist": "0.18287179"
+    },
+    {
+      "datetime": "2025-06-09",
+      "macd": "-1.089236",
+      "macd_signal": "-1.20763",
+      "macd_hist": "0.11839567"
+    },
+    {
+      "datetime": "2025-06-06",
+      "macd": "-1.089822",
+      "macd_signal": "-1.23723",
+      "macd_hist": "0.14740864"
+    },
+    {
+      "datetime": "2025-06-05",
+      "macd": "-1.32621",
+      "macd_signal": "-1.27408",
+      "macd_hist": "-0.052126156"
+    },
+    {
+      "datetime": "2025-06-04",
+      "macd": "-1.27365",
+      "macd_signal": "-1.26105",
+      "macd_hist": "-0.012601958"
+    },
+    {
+      "datetime": "2025-06-03",
+      "macd": "-1.41103",
+      "macd_signal": "-1.25790",
+      "macd_hist": "-0.15312841"
+    },
+    {
+      "datetime": "2025-06-02",
+      "macd": "-1.61167",
+      "macd_signal": "-1.21962",
+      "macd_hist": "-0.39204600"
+    },
+    {
+      "datetime": "2025-05-30",
+      "macd": "-1.68445",
+      "macd_signal": "-1.12161",
+      "macd_hist": "-0.56284365"
+    },
+    {
+      "datetime": "2025-05-29",
+      "macd": "-1.66631",
+      "macd_signal": "-0.98089665",
+      "macd_hist": "-0.68541053"
+    },
+    {
+      "datetime": "2025-05-28",
+      "macd": "-1.52727",
+      "macd_signal": "-0.80954402",
+      "macd_hist": "-0.71773028"
+    },
+    {
+      "datetime": "2025-05-27",
+      "macd": "-1.37546",
+      "macd_signal": "-0.63011145",
+      "macd_hist": "-0.74534612"
+    },
+    {
+      "datetime": "2025-05-23",
+      "macd": "-1.14030",
+      "macd_signal": "-0.44377492",
+      "macd_hist": "-0.69652167"
+    },
+    {
+      "datetime": "2025-05-22",
+      "macd": "-0.32057748",
+      "macd_signal": "-0.26964450",
+      "macd_hist": "-0.050932983"
+    },
+    {
+      "datetime": "2025-05-21",
+      "macd": "0.11027277",
+      "macd_signal": "-0.25691125",
+      "macd_hist": "0.36718402"
+    },
+    {
+      "datetime": "2025-05-20",
+      "macd": "0.58426356",
+      "macd_signal": "-0.34870726",
+      "macd_hist": "0.93297082"
+    },
+    {
+      "datetime": "2025-05-19",
+      "macd": "0.69507663",
+      "macd_signal": "-0.58194996",
+      "macd_hist": "1.27703"
+    },
+    {
+      "datetime": "2025-05-16",
+      "macd": "0.63091348",
+      "macd_signal": "-0.90120661",
+      "macd_hist": "1.53212"
+    },
+    {
+      "datetime": "2025-05-15",
+      "macd": "0.28733238",
+      "macd_signal": "-1.28424",
+      "macd_hist": "1.57157"
+    },
+    {
+      "datetime": "2025-05-14",
+      "macd": "-0.17472713",
+      "macd_signal": "-1.67713",
+      "macd_hist": "1.50240"
+    },
+    {
+      "datetime": "2025-05-13",
+      "macd": "-0.85154209",
+      "macd_signal": "-2.052729",
+      "macd_hist": "1.20119"
+    },
+    {
+      "datetime": "2025-05-12",
+      "macd": "-1.76411",
+      "macd_signal": "-2.35303",
+      "macd_hist": "0.58891814"
+    },
+    {
+      "datetime": "2025-05-09",
+      "macd": "-2.68532",
+      "macd_signal": "-2.50026",
+      "macd_hist": "-0.18506767"
+    },
+    {
+      "datetime": "2025-05-08",
+      "macd": "-2.57378",
+      "macd_signal": "-2.45399",
+      "macd_hist": "-0.11979076"
+    },
+    {
+      "datetime": "2025-05-07",
+      "macd": "-2.28808",
+      "macd_signal": "-2.42404",
+      "macd_hist": "0.13595905"
+    },
+    {
+      "datetime": "2025-05-06",
+      "macd": "-1.76389",
+      "macd_signal": "-2.45803",
+      "macd_hist": "0.69413901"
+    },
+    {
+      "datetime": "2025-05-05",
+      "macd": "-1.29929",
+      "macd_signal": "-2.63157",
+      "macd_hist": "1.33228"
+    },
+    {
+      "datetime": "2025-05-02",
+      "macd": "-0.72607371",
+      "macd_signal": "-2.96464",
+      "macd_hist": "2.23856"
+    },
+    {
+      "datetime": "2025-05-01",
+      "macd": "-0.64163089",
+      "macd_signal": "-3.52428",
+      "macd_hist": "2.88264"
+    },
+    {
+      "datetime": "2025-04-30",
+      "macd": "-1.33601",
+      "macd_signal": "-4.24494",
+      "macd_hist": "2.90893"
+    },
+    {
+      "datetime": "2025-04-29",
+      "macd": "-2.11936",
+      "macd_signal": "-4.97217",
+      "macd_hist": "2.85280"
+    },
+    {
+      "datetime": "2025-04-28",
+      "macd": "-2.95704",
+      "macd_signal": "-5.68537",
+      "macd_hist": "2.72833"
+    },
+    {
+      "datetime": "2025-04-25",
+      "macd": "-3.87426",
+      "macd_signal": "-6.36745",
+      "macd_hist": "2.49320"
+    },
+    {
+      "datetime": "2025-04-24",
+      "macd": "-4.90105",
+      "macd_signal": "-6.99075",
+      "macd_hist": "2.089707"
+    },
+    {
+      "datetime": "2025-04-23",
+      "macd": "-6.047657",
+      "macd_signal": "-7.51318",
+      "macd_hist": "1.46552"
+    },
+    {
+      "datetime": "2025-04-22",
+      "macd": "-7.039332",
+      "macd_signal": "-7.87956",
+      "macd_hist": "0.84022702"
+    },
+    {
+      "datetime": "2025-04-21",
+      "macd": "-7.70784",
+      "macd_signal": "-8.089616",
+      "macd_hist": "0.38177281"
+    },
+    {
+      "datetime": "2025-04-17",
+      "macd": "-7.77903",
+      "macd_signal": "-8.18506",
+      "macd_hist": "0.40603083"
+    },
+    {
+      "datetime": "2025-04-16",
+      "macd": "-8.14568",
+      "macd_signal": "-8.28657",
+      "macd_hist": "0.14088522"
+    },
+    {
+      "datetime": "2025-04-15",
+      "macd": "-8.21926",
+      "macd_signal": "-8.32179",
+      "macd_hist": "0.10253260"
+    },
+    {
+      "datetime": "2025-04-14",
+      "macd": "-8.99492",
+      "macd_signal": "-8.34742",
+      "macd_hist": "-0.64749711"
+    },
+    {
+      "datetime": "2025-04-11",
+      "macd": "-9.89280",
+      "macd_signal": "-8.18555",
+      "macd_hist": "-1.70726"
+    },
+    {
+      "datetime": "2025-04-10",
+      "macd": "-10.44999",
+      "macd_signal": "-7.75873",
+      "macd_hist": "-2.69125"
+    },
+    {
+      "datetime": "2025-04-09",
+      "macd": "-10.22210",
+      "macd_signal": "-7.085920",
+      "macd_hist": "-3.13618"
+    },
+    {
+      "datetime": "2025-04-08",
+      "macd": "-10.64088",
+      "macd_signal": "-6.30187",
+      "macd_hist": "-4.33901"
+    },
+    {
+      "datetime": "2025-04-07",
+      "macd": "-8.32957",
+      "macd_signal": "-5.21712",
+      "macd_hist": "-3.11245"
+    },
+    {
+      "datetime": "2025-04-04",
+      "macd": "-6.17877",
+      "macd_signal": "-4.43901",
+      "macd_hist": "-1.73976"
+    },
+    {
+      "datetime": "2025-04-03",
+      "macd": "-4.048277",
+      "macd_signal": "-4.0040685",
+      "macd_hist": "-0.044208529"
+    },
+    {
+      "datetime": "2025-04-02",
+      "macd": "-2.77804",
+      "macd_signal": "-3.99302",
+      "macd_hist": "1.21498"
+    },
+    {
+      "datetime": "2025-04-01",
+      "macd": "-3.22398",
+      "macd_signal": "-4.29676",
+      "macd_hist": "1.072786"
+    },
+    {
+      "datetime": "2025-03-31",
+      "macd": "-3.67499",
+      "macd_signal": "-4.56496",
+      "macd_hist": "0.88996929"
+    },
+    {
+      "datetime": "2025-03-28",
+      "macd": "-4.089265",
+      "macd_signal": "-4.78745",
+      "macd_hist": "0.69818558"
+    },
+    {
+      "datetime": "2025-03-27",
+      "macd": "-4.12786",
+      "macd_signal": "-4.96200",
+      "macd_hist": "0.83413736"
+    },
+    {
+      "datetime": "2025-03-26",
+      "macd": "-4.72290",
+      "macd_signal": "-5.17053",
+      "macd_hist": "0.44763310"
+    },
+    {
+      "datetime": "2025-03-25",
+      "macd": "-5.17747",
+      "macd_signal": "-5.28244",
+      "macd_hist": "0.10497137"
+    },
+    {
+      "datetime": "2025-03-24",
+      "macd": "-5.90839",
+      "macd_signal": "-5.30868",
+      "macd_hist": "-0.59971028"
+    },
+    {
+      "datetime": "2025-03-21",
+      "macd": "-6.44789",
+      "macd_signal": "-5.15875",
+      "macd_hist": "-1.28913"
+    },
+    {
+      "datetime": "2025-03-20",
+      "macd": "-6.79222",
+      "macd_signal": "-4.83647",
+      "macd_hist": "-1.95575"
+    },
+    {
+      "datetime": "2025-03-19",
+      "macd": "-6.70833",
+      "macd_signal": "-4.34754",
+      "macd_hist": "-2.36080"
+    },
+    {
+      "datetime": "2025-03-18",
+      "macd": "-6.61976",
+      "macd_signal": "-3.75734",
+      "macd_hist": "-2.86242"
+    },
+    {
+      "datetime": "2025-03-17",
+      "macd": "-6.15079",
+      "macd_signal": "-3.041730",
+      "macd_hist": "-3.10905"
+    },
+    {
+      "datetime": "2025-03-14",
+      "macd": "-5.59612",
+      "macd_signal": "-2.26447",
+      "macd_hist": "-3.33165"
+    },
+    {
+      "datetime": "2025-03-13",
+      "macd": "-4.75484",
+      "macd_signal": "-1.43155",
+      "macd_hist": "-3.32329"
+    },
+    {
+      "datetime": "2025-03-12",
+      "macd": "-3.22397",
+      "macd_signal": "-0.60073217",
+      "macd_hist": "-2.62324"
+    },
+    {
+      "datetime": "2025-03-11",
+      "macd": "-1.96640",
+      "macd_signal": "0.055077192",
+      "macd_hist": "-2.021480"
+    },
+    {
+      "datetime": "2025-03-10",
+      "macd": "-0.72570558",
+      "macd_signal": "0.56044711",
+      "macd_hist": "-1.28615"
+    },
+    {
+      "datetime": "2025-03-07",
+      "macd": "0.19235790",
+      "macd_signal": "0.88198529",
+      "macd_hist": "-0.68962739"
+    },
+    {
+      "datetime": "2025-03-06",
+      "macd": "0.18126890",
+      "macd_signal": "1.054392",
+      "macd_hist": "-0.87312324"
+    },
+    {
+      "datetime": "2025-03-05",
+      "macd": "0.54527922",
+      "macd_signal": "1.27267",
+      "macd_hist": "-0.72739372"
+    },
+    {
+      "datetime": "2025-03-04",
+      "macd": "0.96021160",
+      "macd_signal": "1.45452",
+      "macd_hist": "-0.49430978"
+    },
+    {
+      "datetime": "2025-03-03",
+      "macd": "1.45651",
+      "macd_signal": "1.57810",
+      "macd_hist": "-0.12159348"
+    },
+    {
+      "datetime": "2025-02-28",
+      "macd": "1.85495",
+      "macd_signal": "1.60850",
+      "macd_hist": "0.24645509"
+    },
+    {
+      "datetime": "2025-02-27",
+      "macd": "1.94861",
+      "macd_signal": "1.54688",
+      "macd_hist": "0.40172390"
+    },
+    {
+      "datetime": "2025-02-26",
+      "macd": "2.50206",
+      "macd_signal": "1.44645",
+      "macd_hist": "1.055603"
+    },
+    {
+      "datetime": "2025-02-25",
+      "macd": "2.86050",
+      "macd_signal": "1.18255",
+      "macd_hist": "1.67795"
+    },
+    {
+      "datetime": "2025-02-24",
+      "macd": "2.59625",
+      "macd_signal": "0.76306450",
+      "macd_hist": "1.83319"
+    },
+    {
+      "datetime": "2025-02-21",
+      "macd": "2.21510",
+      "macd_signal": "0.30476722",
+      "macd_hist": "1.91034"
+    },
+    {
+      "datetime": "2025-02-20",
+      "macd": "1.85422",
+      "macd_signal": "-0.17281720",
+      "macd_hist": "2.027036"
+    },
+    {
+      "datetime": "2025-02-19",
+      "macd": "1.33812",
+      "macd_signal": "-0.67957632",
+      "macd_hist": "2.017695"
+    },
+    {
+      "datetime": "2025-02-18",
+      "macd": "0.75766905",
+      "macd_signal": "-1.18400",
+      "macd_hist": "1.94167"
+    },
+    {
+      "datetime": "2025-02-14",
+      "macd": "0.046510360",
+      "macd_signal": "-1.66942",
+      "macd_hist": "1.71593"
+    },
+    {
+      "datetime": "2025-02-13",
+      "macd": "-0.87510011",
+      "macd_signal": "-2.098399",
+      "macd_hist": "1.22330"
+    },
+    {
+      "datetime": "2025-02-12",
+      "macd": "-1.72610",
+      "macd_signal": "-2.40422",
+      "macd_hist": "0.67812512"
+    },
+    {
+      "datetime": "2025-02-11",
+      "macd": "-2.31270",
+      "macd_signal": "-2.57376",
+      "macd_hist": "0.26105248"
+    },
+    {
+      "datetime": "2025-02-10",
+      "macd": "-2.59506",
+      "macd_signal": "-2.63902",
+      "macd_hist": "0.043962264"
+    },
+    {
+      "datetime": "2025-02-07",
+      "macd": "-2.41166",
+      "macd_signal": "-2.65001",
+      "macd_hist": "0.23835006"
+    },
+    {
+      "datetime": "2025-02-06",
+      "macd": "-2.14046",
+      "macd_signal": "-2.70960",
+      "macd_hist": "0.56913306"
+    },
+    {
+      "datetime": "2025-02-05",
+      "macd": "-2.33235",
+      "macd_signal": "-2.85188",
+      "macd_hist": "0.51953112"
+    },
+    {
+      "datetime": "2025-02-04",
+      "macd": "-2.46698",
+      "macd_signal": "-2.98176",
+      "macd_hist": "0.51478731"
+    },
+    {
+      "datetime": "2025-02-03",
+      "macd": "-2.63652",
+      "macd_signal": "-3.11046",
+      "macd_hist": "0.47393475"
+    },
+    {
+      "datetime": "2025-01-31",
+      "macd": "-2.32687",
+      "macd_signal": "-3.22894",
+      "macd_hist": "0.90207117"
+    },
+    {
+      "datetime": "2025-01-30",
+      "macd": "-2.71132",
+      "macd_signal": "-3.45446",
+      "macd_hist": "0.74313603"
+    },
+    {
+      "datetime": "2025-01-29",
+      "macd": "-3.32448",
+      "macd_signal": "-3.64024",
+      "macd_hist": "0.31576521"
+    },
+    {
+      "datetime": "2025-01-28",
+      "macd": "-4.23895",
+      "macd_signal": "-3.71919",
+      "macd_hist": "-0.51976456"
+    },
+    {
+      "datetime": "2025-01-27",
+      "macd": "-5.23249",
+      "macd_signal": "-3.58925",
+      "macd_hist": "-1.64325"
+    },
+    {
+      "datetime": "2025-01-24",
+      "macd": "-5.56923",
+      "macd_signal": "-3.17843",
+      "macd_hist": "-2.39079"
+    },
+    {
+      "datetime": "2025-01-23",
+      "macd": "-5.19715",
+      "macd_signal": "-2.58074",
+      "macd_hist": "-2.61641"
+    },
+    {
+      "datetime": "2025-01-22",
+      "macd": "-4.73624",
+      "macd_signal": "-1.92663",
+      "macd_hist": "-2.80961"
+    },
+    {
+      "datetime": "2025-01-21",
+      "macd": "-4.096375",
+      "macd_signal": "-1.22423",
+      "macd_hist": "-2.87214"
+    },
+    {
+      "datetime": "2025-01-17",
+      "macd": "-3.098927",
+      "macd_signal": "-0.50619507",
+      "macd_hist": "-2.59273"
+    },
+    {
+      "datetime": "2025-01-16",
+      "macd": "-2.52809",
+      "macd_signal": "0.14198800",
+      "macd_hist": "-2.67008"
+    },
+    {
+      "datetime": "2025-01-15",
+      "macd": "-1.58760",
+      "macd_signal": "0.80950776",
+      "macd_hist": "-2.39710"
+    },
+    {
+      "datetime": "2025-01-14",
+      "macd": "-1.34256",
+      "macd_signal": "1.40878",
+      "macd_hist": "-2.75135"
+    },
+    {
+      "datetime": "2025-01-13",
+      "macd": "-0.54294070",
+      "macd_signal": "2.096621",
+      "macd_hist": "-2.63956"
+    },
+    {
+      "datetime": "2025-01-10",
+      "macd": "0.37153129",
+      "macd_signal": "2.75651",
+      "macd_hist": "-2.38498"
+    },
+    {
+      "datetime": "2025-01-08",
+      "macd": "1.28387",
+      "macd_signal": "3.35276",
+      "macd_hist": "-2.068886"
+    },
+    {
+      "datetime": "2025-01-07",
+      "macd": "1.83404",
+      "macd_signal": "3.86998",
+      "macd_hist": "-2.035941"
+    },
+    {
+      "datetime": "2025-01-06",
+      "macd": "2.55946",
+      "macd_signal": "4.37896",
+      "macd_hist": "-1.81950"
+    },
+    {
+      "datetime": "2025-01-03",
+      "macd": "3.16407",
+      "macd_signal": "4.83384",
+      "macd_hist": "-1.66977"
+    },
+    {
+      "datetime": "2025-01-02",
+      "macd": "4.056724",
+      "macd_signal": "5.25128",
+      "macd_hist": "-1.19456"
+    },
+    {
+      "datetime": "2024-12-31",
+      "macd": "5.087179",
+      "macd_signal": "5.54992",
+      "macd_hist": "-0.46274174"
+    },
+    {
+      "datetime": "2024-12-30",
+      "macd": "5.65947",
+      "macd_signal": "5.66561",
+      "macd_hist": "-0.0061315890"
+    },
+    {
+      "datetime": "2024-12-27",
+      "macd": "6.12638",
+      "macd_signal": "5.66714",
+      "macd_hist": "0.45923692"
+    },
+    {
+      "datetime": "2024-12-26",
+      "macd": "6.28804",
+      "macd_signal": "5.55233",
+      "macd_hist": "0.73570764"
+    },
+    {
+      "datetime": "2024-12-24",
+      "macd": "6.053678",
+      "macd_signal": "5.36840",
+      "macd_hist": "0.68527541"
+    },
+    {
+      "datetime": "2024-12-23",
+      "macd": "5.74999",
+      "macd_signal": "5.19708",
+      "macd_hist": "0.55290182"
+    },
+    {
+      "datetime": "2024-12-20",
+      "macd": "5.57706",
+      "macd_signal": "5.058859",
+      "macd_hist": "0.51819721"
+    },
+    {
+      "datetime": "2024-12-19",
+      "macd": "5.35463",
+      "macd_signal": "4.92931",
+      "macd_hist": "0.42532212"
+    },
+    {
+      "datetime": "2024-12-18",
+      "macd": "5.47140",
+      "macd_signal": "4.82298",
+      "macd_hist": "0.64841940"
+    },
+    {
+      "datetime": "2024-12-17",
+      "macd": "5.71801",
+      "macd_signal": "4.66087",
+      "macd_hist": "1.057140"
+    },
+    {
+      "datetime": "2024-12-16",
+      "macd": "5.39674",
+      "macd_signal": "4.39659",
+      "macd_hist": "1.00015264"
+    },
+    {
+      "datetime": "2024-12-13",
+      "macd": "5.15662",
+      "macd_signal": "4.14655",
+      "macd_hist": "1.010069"
+    },
+    {
+      "datetime": "2024-12-12",
+      "macd": "5.071422",
+      "macd_signal": "3.89403",
+      "macd_hist": "1.17739"
+    },
+    {
+      "datetime": "2024-12-11",
+      "macd": "4.90622",
+      "macd_signal": "3.59969",
+      "macd_hist": "1.30654"
+    },
+    {
+      "datetime": "2024-12-10",
+      "macd": "4.77368",
+      "macd_signal": "3.27305",
+      "macd_hist": "1.50062"
+    },
+    {
+      "datetime": "2024-12-09",
+      "macd": "4.40474",
+      "macd_signal": "2.89790",
+      "macd_hist": "1.50684"
+    },
+    {
+      "datetime": "2024-12-06",
+      "macd": "3.97362",
+      "macd_signal": "2.52119",
+      "macd_hist": "1.45243"
+    },
+    {
+      "datetime": "2024-12-05",
+      "macd": "3.76367",
+      "macd_signal": "2.15808",
+      "macd_hist": "1.60559"
+    },
+    {
+      "datetime": "2024-12-04",
+      "macd": "3.42059",
+      "macd_signal": "1.75668",
+      "macd_hist": "1.66391"
+    },
+    {
+      "datetime": "2024-12-03",
+      "macd": "2.93600",
+      "macd_signal": "1.34070",
+      "macd_hist": "1.59530"
+    },
+    {
+      "datetime": "2024-12-02",
+      "macd": "2.31143",
+      "macd_signal": "0.94187908",
+      "macd_hist": "1.36955"
+    },
+    {
+      "datetime": "2024-11-29",
+      "macd": "1.79220",
+      "macd_signal": "0.59949084",
+      "macd_hist": "1.19271"
+    }
+  ],
+  "status": "ok"
+}

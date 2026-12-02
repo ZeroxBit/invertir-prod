@@ -7,6 +7,7 @@ import {
   recordingLogger,
   RecordingQuoteSink,
   SpyProvider,
+  type SpyProviderOptions,
 } from './fakes';
 
 /** Lunes 2026-11-30, 11:00 en Nueva York (EST): la sesión de EE.UU. está abierta. */
@@ -14,12 +15,17 @@ export const IN_SESSION = new Date('2026-11-30T16:00:00Z');
 
 /**
  * Escenario para los tests de los handlers: proveedor mock con reloj ajustable, almacenes en
- * memoria y los símbolos indicados ya cargados y marcados como seguidos.
+ * memoria y los símbolos indicados ya cargados y marcados como seguidos. `options` va al
+ * {@link SpyProvider} (por ejemplo, `maxCandles` para los tests de backfill).
  */
-export async function createWorld(tracked: string[], start: Date = IN_SESSION) {
+export async function createWorld(
+  tracked: string[],
+  start: Date = IN_SESSION,
+  options: SpyProviderOptions = {},
+) {
   let current = start;
   const now = () => current;
-  const provider = new SpyProvider(new MockMarketDataProvider({ now }));
+  const provider = new SpyProvider(new MockMarketDataProvider({ now }), options);
   const instruments = new FakeInstrumentStore();
   const candles = new FakeCandleStore(instruments);
   const quotes = new FakeQuoteStore();

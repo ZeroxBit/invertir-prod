@@ -106,3 +106,37 @@ describe('GraficoPage', () => {
     await expect(GraficoPage(params('AAPL'))).rejects.toBe(failure);
   });
 });
+
+describe('GraficoPage: comparar', () => {
+  const props = () => JSON.parse(screen.getByTestId('price-chart').dataset.props ?? '{}');
+
+  it('pasa ?comparar= al gráfico para hidratar con el mismo valor que el servidor', async () => {
+    render(
+      (await GraficoPage({
+        params: Promise.resolve({ slug: 'AAPL' }),
+        searchParams: Promise.resolve({ comparar: 'MSFT,SPY' }),
+      })) as ReactElement,
+    );
+
+    expect(props().initialCompare).toBe('MSFT,SPY');
+  });
+
+  it('con varios parámetros toma el primero y sin él no pasa nada', async () => {
+    const view = render(
+      (await GraficoPage({
+        params: Promise.resolve({ slug: 'AAPL' }),
+        searchParams: Promise.resolve({ comparar: ['EUR_USD', 'SPY'] }),
+      })) as ReactElement,
+    );
+    expect(props().initialCompare).toBe('EUR_USD');
+    view.unmount();
+
+    render(
+      (await GraficoPage({
+        params: Promise.resolve({ slug: 'AAPL' }),
+        searchParams: Promise.resolve({}),
+      })) as ReactElement,
+    );
+    expect(props().initialCompare).toBeUndefined();
+  });
+});

@@ -1,4 +1,10 @@
-import type { CandlesResponse, InstrumentDetail, MarketOverview } from '@invertir/shared';
+import type {
+  CandlesResponse,
+  InstrumentDetail,
+  MarketOverview,
+  TechnicalAnalysis,
+  TechnicalSummaryResponse,
+} from '@invertir/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
@@ -7,6 +13,8 @@ import {
   getInstrument,
   getMarketOverview,
   getQuote,
+  getTechnical,
+  getTechnicalSummary,
   isAbortError,
   isApiError,
   searchInstruments,
@@ -244,6 +252,49 @@ describe('funciones de la API', () => {
     expect(lastRequest().url).toBe(
       'http://api.test/api/v1/instruments/EUR%2FUSD/candles?interval=1M',
     );
+  });
+
+  it('getTechnical pide /technical con el interval y codifica el símbolo', async () => {
+    const analysis = { symbol: 'EUR/USD', interval: '1h', available: false } as TechnicalAnalysis;
+    fetchMock.mockResolvedValue(json(analysis));
+
+    await expect(getTechnical('EUR/USD', '1h', { cache: 'no-store' })).resolves.toEqual(analysis);
+
+    expect(lastRequest().url).toBe(
+      'http://api.test/api/v1/instruments/EUR%2FUSD/technical?interval=1h',
+    );
+    expect(lastRequest().init.cache).toBe('no-store');
+  });
+
+  it('getTechnical distingue 1m de 1M y sin interval no lo envía (la API usa 1d)', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(json({})));
+
+    await getTechnical('AAPL', '1M');
+    expect(lastRequest().url).toBe('http://api.test/api/v1/instruments/AAPL/technical?interval=1M');
+
+    await getTechnical('AAPL');
+    expect(lastRequest().url).toBe('http://api.test/api/v1/instruments/AAPL/technical');
+  });
+
+  it('getTechnical propaga el 400 (intradía sin datos intradía) como ApiError', async () => {
+    fetchMock.mockResolvedValue(
+      json({ statusCode: 400, message: 'Solo hay velas diarias para este instrumento' }, 400),
+    );
+
+    const error = await getTechnical('CSPX.L', '1h').catch((e: unknown) => e);
+
+    expect(isApiError(error, 400)).toBe(true);
+    expect((error as ApiError).message).toBe('Solo hay velas diarias para este instrumento');
+  });
+
+  it('getTechnicalSummary pide /technical/summary', async () => {
+    const summary = { symbol: 'BRK.B', items: [] } as TechnicalSummaryResponse;
+    fetchMock.mockResolvedValue(json(summary));
+
+    await expect(getTechnicalSummary('BRK.B', { cache: 'no-store' })).resolves.toEqual(summary);
+
+    expect(lastRequest().url).toBe('http://api.test/api/v1/instruments/BRK.B/technical/summary');
+    expect(lastRequest().init.cache).toBe('no-store');
   });
 
   it('getMarketOverview pide /markets/overview', async () => {

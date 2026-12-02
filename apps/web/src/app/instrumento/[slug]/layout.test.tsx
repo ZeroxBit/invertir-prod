@@ -147,7 +147,7 @@ describe('InstrumentLayout: seguimiento', () => {
 describe('InstrumentLayout: pestañas', () => {
   const tabs = () => within(screen.getByRole('navigation', { name: 'Secciones de AAPL' }));
 
-  it('Resumen, Gráfico e Históricos, con las rutas de la ficha', async () => {
+  it('Resumen, Gráfico, Análisis técnico e Históricos, con las rutas de la ficha', async () => {
     await renderLayout();
 
     expect(
@@ -157,6 +157,7 @@ describe('InstrumentLayout: pestañas', () => {
     ).toEqual([
       ['Resumen', '/instrumento/AAPL'],
       ['Gráfico', '/instrumento/AAPL/grafico'],
+      ['Análisis técnico', '/instrumento/AAPL/tecnico'],
       ['Históricos', '/instrumento/AAPL/historicos'],
     ]);
   });
@@ -164,6 +165,7 @@ describe('InstrumentLayout: pestañas', () => {
   it.each([
     ['/instrumento/AAPL', 'Resumen'],
     ['/instrumento/AAPL/grafico', 'Gráfico'],
+    ['/instrumento/AAPL/tecnico', 'Análisis técnico'],
     ['/instrumento/AAPL/historicos', 'Históricos'],
   ])('en %s la pestaña activa es %s (y solo esa)', async (path, label) => {
     pathname.current = path;
@@ -183,6 +185,7 @@ describe('InstrumentLayout: pestañas', () => {
     expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/instrumento/EUR_USD',
       '/instrumento/EUR_USD/grafico',
+      '/instrumento/EUR_USD/tecnico',
       '/instrumento/EUR_USD/historicos',
     ]);
   });

@@ -68,10 +68,12 @@ function ControlGroup({ label, children }: { label: string; children: ReactNode 
 export interface ChartTypeSelectorProps {
   value: ChartType;
   onChange: (type: ChartType) => void;
+  /** Bloqueado (al comparar símbolos el gráfico es de líneas): no se puede cambiar. */
+  locked?: boolean;
 }
 
 /** Selector del tipo de gráfico: velas, barras, línea, área y Heikin-Ashi. */
-export function ChartTypeSelector({ value, onChange }: ChartTypeSelectorProps) {
+export function ChartTypeSelector({ value, onChange, locked = false }: ChartTypeSelectorProps) {
   return (
     <ControlGroup label="Tipo de gráfico">
       {CHART_TYPES.map((type) => (
@@ -79,6 +81,8 @@ export function ChartTypeSelector({ value, onChange }: ChartTypeSelectorProps) {
           key={type}
           label={CHART_TYPE_LABELS[type]}
           pressed={value === type}
+          disabled={locked}
+          title={locked ? 'Al comparar símbolos el gráfico es de líneas' : undefined}
           onClick={() => onChange(type)}
         />
       ))}

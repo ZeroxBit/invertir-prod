@@ -292,6 +292,18 @@ export interface ProviderCalls {
   getCandles: Array<{ symbol: string; interval: Timeframe; opts: GetCandlesOptions | undefined }>;
 }
 
+/** Opciones de {@link SpyProvider}. */
+export interface SpyProviderOptions {
+  /**
+   * Recorta a este número los `limit` explícitos mayores (el 5000 del backfill) al delegar en el
+   * proveedor interno; `calls` sigue apuntando el `limit` que pidió el handler. Es para los tests
+   * que comprueban QUÉ se pide (símbolos, intervalos, `limit`) y que lo recibido se guarda, no
+   * cuánto tarda el mock en generar 5000 velas por símbolo: con la máquina cargada eso pasaba del
+   * timeout de 5 s. El volumen completo se comprueba en los tests de integración.
+   */
+  maxCandles?: number;
+}
+
 /** Proveedor que delega en otro y apunta las llamadas; permite inyectar fallos por símbolo. */
 export class SpyProvider implements MarketDataProvider {
   readonly name: string;
@@ -301,7 +313,10 @@ export class SpyProvider implements MarketDataProvider {
   /** Error que lanzará `getQuotes` (todos los símbolos). */
   quotesError: Error | undefined;
 
-  constructor(private readonly inner: MarketDataProvider | MockMarketDataProvider) {
+  constructor(
+    private readonly inner: MarketDataProvider | MockMarketDataProvider,
+    private readonly options: SpyProviderOptions = {},
+  ) {
     this.name = inner.name;
   }
 
@@ -327,7 +342,14 @@ export class SpyProvider implements MarketDataProvider {
     this.calls.getCandles.push({ symbol, interval, opts });
     const error = this.candleErrors.get(symbol);
     if (error) throw error;
-    return this.inner.getCandles(symbol, interval, opts);
+    return this.inner.getCandles(symbol, interval, this.capped(opts));
+  }
+
+  /** Las opciones que recibe el proveedor interno: el `limit` explícito, recortado a `maxCandles`. */
+  private capped(opts: GetCandlesOptions | undefined): GetCandlesOptions | undefined {
+    const max = this.options.maxCandles;
+    if (max === undefined || opts?.limit === undefined || opts.limit <= max) return opts;
+    return { ...opts, limit: max };
   }
 }
 

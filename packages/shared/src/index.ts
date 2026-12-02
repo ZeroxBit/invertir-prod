@@ -5,4 +5,5 @@ export * from './markets';
 export * from './realtime';
 export * from './slugs';
 export * from './symbols';
+export * from './technical';
 export * from './time';

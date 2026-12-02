@@ -239,13 +239,14 @@ describe('estados', () => {
     candlesMock.mockImplementation(() => pending.promise);
     await renderChart();
 
-    expect(screen.getByRole('status').textContent).toContain('Cargando el gráfico');
-    expect(screen.getByRole('status').getAttribute('aria-busy')).toBe('true');
+    // (Hay otras regiones `status` ocultas: los avisos del menú y de los chips de indicadores.)
+    const busy = document.querySelector('[role="status"][aria-busy="true"]');
+    expect(busy?.textContent).toContain('Cargando el gráfico');
 
     pending.resolve(respond());
     await flush();
 
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(document.querySelector('[role="status"][aria-busy="true"]')).toBeNull();
   });
 
   it('con una respuesta vacía dice que no hay datos', async () => {

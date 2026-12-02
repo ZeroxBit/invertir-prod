@@ -1,14 +1,23 @@
 import { UnrecoverableError } from 'bullmq';
 import { describe, expect, it } from 'vitest';
 
-import { createWorld, marketError } from '../../../test/helpers/world';
+import { createWorld, IN_SESSION, marketError } from '../../../test/helpers/world';
 import { BackfillHandler } from './backfill.handler';
 
-// Pocos símbolos a propósito: el mock tarda ~1 s en generar 5000 velas de 1 minuto.
 const TRACKED = ['AAPL', 'BTC/USD', 'CSPX.L'];
 
+/**
+ * Generar 5000 velas por símbolo e intervalo cuesta al mock de ~1 s (1 minuto) a varios
+ * segundos (diarias de cripto y divisas), y con la máquina cargada pasaba del timeout de 5 s.
+ * Estos tests comprueban QUÉ pide el handler (símbolos, intervalos y `limit`) y que lo que recibe
+ * se guarda, no cuánto cuesta generar el histórico: el proveedor apunta el `limit` real (5000)
+ * pero genera solo MAX_CANDLES velas. El volumen completo (5000 velas de 1m, miles diarias) se
+ * comprueba en `test/integration/handlers.integration.test.ts`, con BD real.
+ */
+const MAX_CANDLES = 50;
+
 async function setup(tracked: string[] = TRACKED) {
-  const world = await createWorld(tracked);
+  const world = await createWorld(tracked, IN_SESSION, { maxCandles: MAX_CANDLES });
   const handler = new BackfillHandler({
     ...world.context,
     provider: world.provider,
@@ -35,11 +44,12 @@ describe('BackfillHandler', () => {
     ]);
     expect(summary.symbols).toBe(3);
     expect(summary.failures).toBe(0);
+    // Todo lo que devolvió el proveedor quedó guardado, y de los ETF irlandeses nada de 1m.
     for (const symbol of ['AAPL', 'BTC/USD']) {
-      expect(world.candles.count('1d', symbol)).toBeGreaterThan(1000);
-      expect(world.candles.count('1m', symbol)).toBe(5000);
+      expect(world.candles.count('1d', symbol)).toBe(MAX_CANDLES);
+      expect(world.candles.count('1m', symbol)).toBe(MAX_CANDLES);
     }
-    expect(world.candles.count('1d', 'CSPX.L')).toBeGreaterThan(1000);
+    expect(world.candles.count('1d', 'CSPX.L')).toBe(MAX_CANDLES);
     expect(world.candles.count('1m', 'CSPX.L')).toBe(0);
   });
 

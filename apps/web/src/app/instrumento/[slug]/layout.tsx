@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Pick<LayoutProps, 'params'>):
 
 /**
  * Ficha de un instrumento: cabecera con el precio en vivo, aviso si no está en seguimiento y las
- * pestañas Resumen, Gráfico y Históricos (rutas hijas de `/instrumento/<slug>`).
+ * pestañas Resumen, Gráfico, Análisis técnico e Históricos (rutas hijas de `/instrumento/<slug>`).
  */
 export default async function InstrumentLayout({ children, params }: LayoutProps) {
   const { slug } = await params;
@@ -38,6 +38,7 @@ export default async function InstrumentLayout({ children, params }: LayoutProps
         items={[
           { href: instrumentHref(symbol), label: 'Resumen', exact: true },
           { href: instrumentHref(symbol, 'grafico'), label: 'Gráfico' },
+          { href: instrumentHref(symbol, 'tecnico'), label: 'Análisis técnico' },
           { href: instrumentHref(symbol, 'historicos'), label: 'Históricos' },
         ]}
       />

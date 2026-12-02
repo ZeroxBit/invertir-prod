@@ -172,6 +172,35 @@ export const PRVF_1D: Candle[] = dailyCandles(businessDays('2026-06-01', '2026-0
 });
 export const PRVF_1M: Candle[] = forexMinuteCandles(PRVF_OPEN, 300);
 
+/**
+ * Análisis técnico (no seguidos, solo para esas pruebas):
+ *
+ * - TECH: 322 velas diarias (más de las 300 que usa el análisis) y 4 sesiones completas de velas de
+ *   1 minuto (lunes 2 a jueves 5 de marzo de 2026, invierno), de las que salen 312 velas de 5 minutos,
+ *   28 de 1 hora (la última, de 30 minutos, a las 20:30 UTC) y 8 de 4 horas. Las sesiones de 1 minuto
+ *   son anteriores a la última vela diaria: no hay vela provisional.
+ * - FLAT: 123 velas diarias con todos los precios iguales (una serie plana).
+ */
+export const TECH_1D: Candle[] = dailyCandles(businessDays('2025-01-02', '2026-03-27'), 100);
+export const TECH_SESSION_OPENS = [
+  utc(2026, 3, 2, 14, 30),
+  utc(2026, 3, 3, 14, 30),
+  utc(2026, 3, 4, 14, 30),
+  utc(2026, 3, 5, 14, 30),
+];
+export const TECH_1M: Candle[] = TECH_SESSION_OPENS.flatMap((open, session) =>
+  stockMinuteCandles(open, SESSION_MINUTES, session + 1),
+);
+export const FLAT_PRICE = 100.1;
+export const FLAT_1D: Candle[] = businessDays('2025-10-01', '2026-03-20').map((date) => ({
+  time: Date.parse(date) / 1000,
+  open: FLAT_PRICE,
+  high: FLAT_PRICE,
+  low: FLAT_PRICE,
+  close: FLAT_PRICE,
+  volume: 1000,
+}));
+
 export const QUOTED_AT = new Date('2026-03-09T20:00:00.000Z');
 
 interface SeedInstrument {
@@ -463,6 +492,23 @@ export const INSTRUMENTS: readonly SeedInstrument[] = [
     type: 'forex',
     currency: 'USD',
   },
+  // Análisis técnico (ver TECH_1D): no seguidos, solo para esas pruebas.
+  {
+    symbol: 'TECH',
+    name: 'Serie Tecnica Larga',
+    exchange: 'NYSE',
+    micCode: 'XNYS',
+    type: 'stock',
+    currency: 'USD',
+  },
+  {
+    symbol: 'FLAT',
+    name: 'Serie Tecnica Plana',
+    exchange: 'NYSE',
+    micCode: 'XNYS',
+    type: 'stock',
+    currency: 'USD',
+  },
   // Sin velas ni cotización.
   {
     symbol: 'NODATA',
@@ -681,6 +727,7 @@ export async function seedDatabase(prisma: PrismaClient): Promise<void> {
       ...toRows(idOf('PRVA'), PRVA_1M),
       ...toRows(idOf('PRVB'), PRVA_1M),
       ...toRows(idOf('PRVF'), PRVF_1M),
+      ...toRows(idOf('TECH'), TECH_1M),
     ],
   });
   await prisma.candle1d.createMany({
@@ -695,6 +742,8 @@ export async function seedDatabase(prisma: PrismaClient): Promise<void> {
       ...toRows(idOf('PRVA'), PRVA_1D),
       ...toRows(idOf('PRVB'), PRVB_1D),
       ...toRows(idOf('PRVF'), PRVF_1D),
+      ...toRows(idOf('TECH'), TECH_1D),
+      ...toRows(idOf('FLAT'), FLAT_1D),
     ],
   });
   await prisma.quoteLatest.createMany({

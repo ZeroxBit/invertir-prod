@@ -1,13 +1,19 @@
 import { isTimeframe, type Timeframe } from '@invertir/shared';
+import { parseIndicators } from './indicators/config';
+import type { IndicatorInstance } from './indicators/types';
 import { isChartType, type ChartType } from './options';
 
 /** Clave de `localStorage` con las preferencias del gráfico. */
 export const PREFERENCES_KEY = 'invertir-pro:chart';
 
-/** Preferencias que se recuerdan entre visitas: el tipo de gráfico y el último intervalo. */
+/**
+ * Preferencias que se recuerdan entre visitas: el tipo de gráfico, el último intervalo y los
+ * indicadores activos con sus parámetros (los mismos para todos los símbolos).
+ */
 export interface ChartPreferences {
   chartType?: ChartType;
   interval?: Timeframe;
+  indicators?: IndicatorInstance[];
 }
 
 /** Almacén mínimo (el `localStorage` del navegador o uno de prueba). */
@@ -28,10 +34,12 @@ export function parsePreferences(raw: string | null | undefined): ChartPreferenc
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== 'object' || value === null) return {};
-    const { chartType, interval } = value as Record<string, unknown>;
+    const { chartType, interval, indicators } = value as Record<string, unknown>;
     return {
       ...(isChartType(chartType) ? { chartType } : {}),
       ...(isTimeframe(interval) ? { interval } : {}),
+      // Una lista de indicadores corrupta (o ausente) se descarta; `[]` es "ninguno" a propósito.
+      ...(Array.isArray(indicators) ? { indicators: parseIndicators(indicators) } : {}),
     };
   } catch {
     return {};

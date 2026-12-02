@@ -1,5 +1,6 @@
 import { isIntraday, type CandlesQuery, type Timeframe } from '@invertir/shared';
 import { INTERVAL_SECONDS } from './options';
+import { warmupSeconds, type VisibleSpec } from './indicators/warmup';
 
 /** Rangos rápidos, de menor a mayor. */
 export const RANGE_IDS = ['1D', '5D', '1M', '3M', '6M', 'YTD', '1A', '5A', 'MAX'] as const;
@@ -205,10 +206,23 @@ export interface CandlesRequest {
   query: CandlesQuery;
   /** Se usa si `query` devuelve 0 velas (un 1D en fin de semana): las últimas velas disponibles. */
   fallback?: CandlesQuery;
+  /**
+   * Qué parte de las velas de `query` es la visible. Con indicadores activos se piden velas de
+   * más ANTES del rango (calentamiento) y el gráfico solo enseña desde `visible`.
+   */
+  visible: VisibleSpec;
+  /** Lo visible si se usa `fallback`. */
+  fallbackVisible?: VisibleSpec;
 }
 
 /** Inicio del rango en ISO 8601, o `undefined` si el rango no tiene `from` (Máx, últimas 500). */
 export function rangeStart(selection: Selection, now: Date): string | undefined {
+  const start = rangeStartMs(selection, now);
+  return start === undefined ? undefined : new Date(start).toISOString();
+}
+
+/** Inicio del rango en milisegundos (ver {@link rangeStart}). */
+function rangeStartMs(selection: Selection, now: Date): number | undefined {
   const { range, interval } = selection;
   if (range === null || range === 'MAX') return undefined;
 
@@ -219,17 +233,39 @@ export function rangeStart(selection: Selection, now: Date): string | undefined 
     start = now.getTime() - rangeDays(range, interval) * DAY_SECONDS * 1000;
   }
   // Las velas diarias, semanales y mensuales empiezan a las 00:00 UTC: el `from` también.
-  if (!isIntraday(interval)) start = Math.floor(start / (DAY_SECONDS * 1000)) * DAY_SECONDS * 1000;
-  return new Date(start).toISOString();
+  return isIntraday(interval) ? start : floorToDay(start);
 }
 
-/** Construye la petición de velas de una selección. `now` se pasa para poder probarlo. */
-export function buildCandlesRequest(selection: Selection, now: Date): CandlesRequest {
-  const { interval, range } = selection;
-  if (range === null) return { query: { interval, limit: LAST_CANDLES } };
+const floorToDay = (ms: number): number =>
+  Math.floor(ms / (DAY_SECONDS * 1000)) * DAY_SECONDS * 1000;
 
-  const from = rangeStart(selection, now);
-  const query: CandlesQuery = { interval, ...(from ? { from } : {}), limit: MAX_CANDLES };
-  if (!from) return { query };
-  return { query, fallback: { interval, limit: RANGES[range].fallbackLimit } };
+/**
+ * Construye la petición de velas de una selección. `now` se pasa para poder probarlo. `warmup` son
+ * las velas de más que necesitan los indicadores antes de la primera visible (0 sin indicadores):
+ * se retrocede el `from` o se amplía el `limit`, con el máximo de la API (5000).
+ */
+export function buildCandlesRequest(selection: Selection, now: Date, warmup = 0): CandlesRequest {
+  const { interval, range } = selection;
+  if (range === null) {
+    return {
+      query: { interval, limit: Math.min(MAX_CANDLES, LAST_CANDLES + warmup) },
+      visible: { lastCount: LAST_CANDLES },
+    };
+  }
+
+  const visibleStart = rangeStartMs(selection, now);
+  if (visibleStart === undefined) {
+    // Máx: todo el histórico, que ya incluye cualquier calentamiento.
+    return { query: { interval, limit: MAX_CANDLES }, visible: {} };
+  }
+
+  let requestStart = visibleStart - warmupSeconds(interval, warmup) * 1000;
+  if (!isIntraday(interval)) requestStart = floorToDay(requestStart);
+  const fallbackLimit = RANGES[range].fallbackLimit;
+  return {
+    query: { interval, from: new Date(requestStart).toISOString(), limit: MAX_CANDLES },
+    visible: { fromSeconds: visibleStart / 1000 },
+    fallback: { interval, limit: Math.min(MAX_CANDLES, fallbackLimit + warmup) },
+    fallbackVisible: { lastCount: fallbackLimit },
+  };
 }

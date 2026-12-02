@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
-import { createWorld, marketError } from '../../../test/helpers/world';
+import { createWorld, IN_SESSION, marketError } from '../../../test/helpers/world';
 import { BackfillHandler } from './backfill.handler';
 import { IntradaySyncHandler } from './intraday-sync.handler';
 
 const TRACKED = ['AAPL', 'BTC/USD', 'CSPX.L'];
 const MINUTE = 60;
 
+/**
+ * El backfill de "un backfill previo evita que intraday-sync pida de más" pide 5000 velas de 1m y
+ * 5000 diarias; el proveedor apunta ese `limit` pero genera solo MAX_CANDLES (si no, con la máquina
+ * cargada pasa del timeout de 5 s). El test comprueba qué pide después intraday-sync, no el
+ * volumen del histórico.
+ */
+const MAX_CANDLES = 50;
+
 async function setup(tracked: string[] = TRACKED) {
-  const world = await createWorld(tracked);
+  const world = await createWorld(tracked, IN_SESSION, { maxCandles: MAX_CANDLES });
   const intraday = new IntradaySyncHandler({
     ...world.context,
     provider: world.provider,

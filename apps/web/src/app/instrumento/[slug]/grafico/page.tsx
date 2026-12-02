@@ -7,7 +7,11 @@ import { loadInstrument } from '../instrument';
 /** Alto del gráfico de la pestaña, en píxeles. */
 const CHART_HEIGHT = 520;
 
-type GraficoPageProps = { params: Promise<{ slug: string }> };
+type GraficoPageProps = {
+  params: Promise<{ slug: string }>;
+  /** `?comparar=MSFT,SPY`: los símbolos que se comparan con el de la ficha. */
+  searchParams?: Promise<{ comparar?: string | string[] }>;
+};
 
 export async function generateMetadata({ params }: GraficoPageProps): Promise<Metadata> {
   const { slug } = await params;
@@ -19,9 +23,12 @@ export async function generateMetadata({ params }: GraficoPageProps): Promise<Me
  * Pestaña "Gráfico" de la ficha: `/instrumento/<slug>/grafico`. La cabecera y las pestañas son del
  * layout de la ficha.
  */
-export default async function GraficoPage({ params }: GraficoPageProps) {
+export default async function GraficoPage({ params, searchParams }: GraficoPageProps) {
   const { slug } = await params;
   const instrument = await loadInstrument(slug);
+  const comparar = (await searchParams)?.comparar;
+  // El valor con el que se pinta en el servidor: el cliente hidrata con él y luego lee la URL.
+  const initialCompare = Array.isArray(comparar) ? comparar[0] : comparar;
 
   return (
     <Card padding="sm" className="sm:p-4">
@@ -32,6 +39,7 @@ export default async function GraficoPage({ params }: GraficoPageProps) {
         currency={instrument.currency}
         type={instrument.type}
         height={CHART_HEIGHT}
+        initialCompare={initialCompare}
       />
     </Card>
   );

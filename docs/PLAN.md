@@ -51,6 +51,7 @@ Cabecera en tiempo real con precio, cambio, cambio %, rango del día, rango de 5
 - **Herramientas**: mapa de calor del mercado (por sector o índice), conversor de divisas y comparador de acciones.
 
 ### 1.5 Funciones de usuario
+- **Favoritos** (pedido el 2026-12-01; ver Fase 3B): una estrella en las acciones y los ETF para marcarlos como favoritos, y una sección "Mis favoritos" al principio de la portada, con precios en vivo. Un favorito pasa a estar en seguimiento automáticamente, porque el plan gratuito solo da datos de los seguidos.
 - Registro e inicio de sesión.
 - **Watchlists**: varias listas, cotizaciones en vivo y columnas configurables.
 - **Portafolio**: registro manual de compras, ventas y dividendos; posiciones, costo promedio, ganancia o pérdida realizada y no realizada, gráfico del valor del portafolio y de su distribución.
@@ -282,9 +283,54 @@ Decisiones (2026-12-01):
 |---|---|---|---|
 | F3.1 | Paquete `indicators`: SMA, EMA, WMA, RSI, MACD, Bollinger, Estocástico, StochRSI, ATR, ADX, CCI, Williams %R, ROC, OBV, VWAP, Ultimate Oscillator, Bull/Bear Power y los 5 tipos de pivotes | `packages/indicators/**` | Tests contra valores de referencia conocidos en verde |
 | F3.2 | Indicadores en el gráfico (superpuestos y en panel), configurables | `apps/web/src/components/chart/**` | Se añaden y quitan indicadores; los parámetros son editables |
-| F3.3 ⇄ | Motor de resumen técnico + endpoint `/technical` + caché | `apps/api/src/technical/**`, `apps/worker/src/jobs/technical*` | Devuelve las señales por temporalidad; tests de las reglas |
-| F3.4 | Pestaña Análisis técnico (velocímetro, medias móviles, osciladores y pivotes) | `apps/web/src/app/acciones/[symbol]/tecnico/**` | Coincide con la respuesta del endpoint en todas las temporalidades |
+| F3.3 ⇄ | Motor de señales técnicas + endpoints `/technical` y `/technical/summary`, con caché (se calcula bajo demanda en la API, no en el worker) | `apps/api/src/technical/**`, contratos en `packages/shared` | Devuelve las señales por temporalidad; tests de las reglas |
+| F3.4 | Pestaña Análisis técnico (velocímetro, medias móviles, osciladores y pivotes) | `apps/web/src/app/instrumento/[slug]/tecnico/**` | Coincide con la respuesta del endpoint en todas las temporalidades |
 | F3.5 | Comparar símbolos en el gráfico (% de cambio) | `apps/web/src/components/chart/**` | Superpone 2 o más símbolos normalizados |
+
+**Referencia de los indicadores**: valores reales de Twelve Data para AAPL diario (500 sesiones hasta el 2026-11-27, 18 indicadores), capturados el 2026-12-01. Ante una diferencia de convención, se sigue la de Twelve Data.
+
+**Reglas de las señales técnicas** (decididas el 2026-12-01). "Sube" o "baja" compara el último valor con el anterior.
+- **Temporalidades**: 5m, 15m, 30m, 1h, 4h, 1D, 1S y 1M. Los ETF irlandeses solo tienen 1D, 1S y 1M.
+- **Datos**: se calcula con la última vela de cada temporalidad, incluida la provisional del día. Las medias que no tienen suficientes velas quedan "Sin datos" y no cuentan.
+- **Medias móviles**: SMA y EMA de 5, 10, 20, 50, 100 y 200 periodos. Compra si el precio está por encima de la media, Venta si está por debajo, Neutral si son iguales.
+- **Osciladores**:
+
+| Indicador | Compra | Venta | Resto |
+|---|---|---|---|
+| RSI(14) | < 30 y sube | > 70 y baja | Neutral; nota "Sobrecompra" > 70 y "Sobreventa" < 30 |
+| Estocástico(14,3,3) | %K < 20 y %K > %D | %K > 80 y %K < %D | Neutral |
+| StochRSI(14,14,3,3) | K < 20 y K > D | K > 80 y K < D | Neutral |
+| MACD(12,26,9) | MACD > señal | MACD < señal | Neutral |
+| ADX(14) | ADX > 20 y +DI > −DI | ADX > 20 y −DI > +DI | Neutral (sin tendencia) |
+| Williams %R(14) | < −80 y sube | > −20 y baja | Neutral |
+| CCI(14) | < −100 y sube | > 100 y baja | Neutral |
+| ROC(10) | > 0 y sube | < 0 y baja | Neutral |
+| Ultimate Oscillator(7,14,28) | > 70 | < 30 | Neutral |
+| Bull/Bear Power(13) | bull + bear > 0 y sube | bull + bear < 0 y baja | Neutral |
+| ATR(14) | — | — | Sin señal (no cuenta); nota "Volatilidad alta" si el ATR supera su media de 50 sesiones y "baja" si no |
+
+- **Resumen**: puntuación = (compras − ventas) / señales válidas. ≥ 0,5 Compra fuerte; ≥ 0,1 Compra; ≤ −0,5 Venta fuerte; ≤ −0,1 Venta; el resto, Neutral. Se calcula por separado para medias móviles y osciladores, y en conjunto.
+- **Pivotes** (clásico, Fibonacci, Camarilla, Woodie y DeMark): se calculan con la última vela CERRADA de la temporalidad (la penúltima, porque la última está en curso).
+
+### Fase 3B — Favoritos (pedido por el usuario el 2026-12-01)
+Marcar acciones y ETF como favoritos y verlos al principio de la portada.
+
+**Decisiones**:
+- **Sin cuentas de usuario**: el proyecto es local y de un solo usuario. Los favoritos se guardan en la BD sin usuario. Cuando llegue la autenticación (Fase 5), pasarán a ser la lista "Favoritos" de cada usuario.
+- **Qué se puede marcar**: acciones y ETF de EE.UU. del catálogo y los ETF irlandeses de la lista curada. Divisas y cripto no.
+- **Un favorito se sigue solo**: los símbolos seguidos son `TRACKED_SYMBOLS` ∪ ETF irlandeses ∪ favoritos. Al marcar uno nuevo, el worker carga su historial (unos 2 créditos) y empieza a consultar su cotización. Al quitarlo, deja de seguirse salvo que esté en `TRACKED_SYMBOLS`; sus velas se conservan.
+- **Presupuesto de créditos**: cada acción o ETF de EE.UU. seguido cuesta unos 35 créditos por día de mercado con los intervalos por defecto, y los 13 por defecto ya gastan 638 de 800. Por eso:
+  - el worker ajusta el intervalo del sondeo de cotizaciones y del intradía según el número de seguidos, para que la estimación diaria no pase de `TWELVE_DATA_CREDITS_PER_DAY`. Con más favoritos, los precios se actualizan con menos frecuencia, y la portada lo indica ("cada N min");
+  - hay un máximo de 30 favoritos;
+  - los ETF irlandeses no gastan créditos de Twelve Data: van por Alpha Vantage, con 1 petición al día cada uno.
+- **Actualización inmediata**: la API avisa al worker de cada cambio (Redis pub/sub `favorites`), así que un favorito nuevo tiene datos en segundos o minutos, sin reiniciar nada.
+
+| ID | Subtarea | Archivos | Terminado cuando |
+|---|---|---|---|
+| FB.1 | Tabla `favorites` (instrumento, posición, fecha) + migración; contratos en shared | `prisma/**`, `packages/shared/**` | Migración aplicada sin deriva |
+| FB.2 | API: `GET /favorites` (con cotización y sparkline), `PUT /favorites/:symbol`, `DELETE /favorites/:symbol` y reordenar; valida tipo y límite; publica el cambio | `apps/api/src/favorites/**` | Tests unitarios y de integración |
+| FB.3 ⇄ | Worker: seguidos = TRACKED_SYMBOLS ∪ irlandeses ∪ favoritos; reacciona al aviso (carga inicial del nuevo); intervalo adaptativo según el presupuesto | `apps/worker/**` | El favorito nuevo tiene velas y cotización sin reiniciar; la estimación respeta el tope |
+| FB.4 ⇄ | Web: botón estrella accesible en la cabecera de la ficha, en las filas de las tablas y en los resultados del buscador; sección "Mis favoritos" al principio de la portada (en vivo, con estado vacío que explica cómo añadirlos) y reordenación | `apps/web/src/components/favorites/**`, portada, ficha | Marcar y desmarcar se refleja al instante en la portada |
 
 ### Fase 4 — Fundamentales
 | ID | Subtarea | Archivos | Terminado cuando |

@@ -7,5 +7,7 @@ import { InstrumentsService } from './instruments.service';
 @Module({
   controllers: [InstrumentsController],
   providers: [InstrumentsService, InstrumentsRepository],
+  // Lo usa también el análisis técnico (`TechnicalModule`).
+  exports: [InstrumentsRepository],
 })
 export class InstrumentsModule {}

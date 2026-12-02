@@ -10,6 +10,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MOCK_CATALOG, MockMarketDataProvider, isIrishListed, supportsIntraday } from '../src';
+import { PriceModel } from '../src/mock/price-model';
 
 const SYMBOLS = MOCK_CATALOG.map((spec) => spec.symbol);
 /** Los instrumentos con velas intradía (todos menos los ETF irlandeses, que solo tienen diarias). */
@@ -68,6 +69,34 @@ function merge(parts: Candle[]) {
 
 /** Los campos OHLCV de una vela (sin `time`). */
 const pick = ({ open, high, low, close, volume }: Candle) => ({ open, high, low, close, volume });
+
+/**
+ * Invariantes de toda serie de velas del mock: tiempos enteros, ascendentes y no futuros; OHLC
+ * coherente con precios finitos y positivos; y volumen entero > 0 en acciones y ETF, 0 en el resto.
+ */
+function expectValidCandles(
+  candles: Candle[],
+  spec: (typeof MOCK_CATALOG)[number],
+  nowSec: number,
+): void {
+  candles.forEach((c, i) => {
+    if (i > 0) expect(c.time).toBeGreaterThan(candles[i - 1]!.time);
+    expect(Number.isInteger(c.time)).toBe(true);
+    expect(c.time).toBeLessThanOrEqual(nowSec);
+    for (const price of [c.open, c.high, c.low, c.close]) {
+      expect(Number.isFinite(price)).toBe(true);
+      expect(price).toBeGreaterThan(0);
+    }
+    expect(c.low).toBeLessThanOrEqual(Math.min(c.open, c.close));
+    expect(Math.max(c.open, c.close)).toBeLessThanOrEqual(c.high);
+    if (spec.type === 'stock' || spec.type === 'etf') {
+      expect(c.volume).toBeGreaterThan(0);
+      expect(Number.isInteger(c.volume)).toBe(true);
+    } else {
+      expect(c.volume).toBe(0);
+    }
+  });
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -234,8 +263,12 @@ describe('MockMarketDataProvider: determinismo', () => {
     const b = providerAt(MONDAY_OPEN);
     for (const symbol of ['AAPL', 'EUR/USD', 'BTC/USD']) {
       for (const tf of TIMEFRAMES) {
-        expect(await a.getCandles(symbol, tf, { limit: 24 })).toEqual(
-          await b.getCandles(symbol, tf, { limit: 24 }),
+        // Cada instancia empieza con la caché fría y cada vela semanal o mensual agrega cientos
+        // de barras de 1m: una muestra corta basta (la 1d anterior deja parte de los días en
+        // caché y parte sin calcular, que es el caso mixto que interesa comparar).
+        const limit = tf === '1w' ? 8 : tf === '1M' ? 3 : 24;
+        expect(await a.getCandles(symbol, tf, { limit })).toEqual(
+          await b.getCandles(symbol, tf, { limit }),
         );
       }
     }
@@ -268,12 +301,14 @@ describe('MockMarketDataProvider: determinismo', () => {
   });
 
   it('el precio no depende del orden de las consultas ni de la caché', async () => {
+    // La instancia caliente guarda en caché un año de sesiones y calcula el resto de las 60
+    // semanas pedidas (caché parcial); la fría lo calcula todo desde cero.
     const warm = providerAt(MONDAY_OPEN);
-    await warm.getCandles('AAPL', '1d', { limit: 1500 });
-    await warm.getCandles('AAPL', '1M', { limit: 100 });
+    await warm.getCandles('AAPL', '1d', { limit: 150 });
+    await warm.getCandles('AAPL', '1M', { limit: 12 });
     const cold = providerAt(MONDAY_OPEN);
-    expect(await warm.getCandles('AAPL', '1w', { limit: 200 })).toEqual(
-      await cold.getCandles('AAPL', '1w', { limit: 200 }),
+    expect(await warm.getCandles('AAPL', '1w', { limit: 60 })).toEqual(
+      await cold.getCandles('AAPL', '1w', { limit: 60 }),
     );
   });
 
@@ -311,8 +346,11 @@ describe('MockMarketDataProvider: invariantes de las velas', () => {
     it.each(TIMEFRAMES)(
       'en %s: ascendentes, OHLC coherente, precios y volumen válidos',
       async (tf) => {
-        // Las velas semanales y mensuales agregan miles de barras: se piden menos.
-        const limit = tf === '1w' || tf === '1M' ? 48 : 200;
+        // Las velas semanales y mensuales agregan miles de barras de 1m. Se piden 48 semanas y 12
+        // meses: un año, con todas las longitudes de mes y los dos cambios de horario de verano
+        // de 2026. Comparten la caché de días del proveedor; la serie completa de 2010 a hoy se
+        // comprueba en "genera el máximo histórico de cada intervalo sin recalcular ningún día".
+        const limit = tf === '1w' ? 48 : tf === '1M' ? 12 : 200;
         // De los ETF irlandeses solo hay velas diarias, semanales y mensuales.
         if (isIntraday(tf) && !supportsIntraday(symbol)) {
           await expect(provider.getCandles(symbol, tf, { limit })).rejects.toMatchObject({
@@ -323,32 +361,19 @@ describe('MockMarketDataProvider: invariantes de las velas', () => {
         }
         const candles = await provider.getCandles(symbol, tf, { limit });
         expect(candles.length).toBeGreaterThan(0);
-        const now = Date.parse(MONDAY_OPEN) / 1000;
-
-        candles.forEach((c, i) => {
-          if (i > 0) expect(c.time).toBeGreaterThan(candles[i - 1]!.time);
-          expect(Number.isInteger(c.time)).toBe(true);
-          expect(c.time).toBeLessThanOrEqual(now);
-          for (const price of [c.open, c.high, c.low, c.close]) {
-            expect(Number.isFinite(price)).toBe(true);
-            expect(price).toBeGreaterThan(0);
-          }
-          expect(c.low).toBeLessThanOrEqual(Math.min(c.open, c.close));
-          expect(Math.max(c.open, c.close)).toBeLessThanOrEqual(c.high);
-          if (spec.type === 'stock' || spec.type === 'etf') {
-            expect(c.volume).toBeGreaterThan(0);
-            expect(Number.isInteger(c.volume)).toBe(true);
-          } else {
-            expect(c.volume).toBe(0);
-          }
-        });
+        expectValidCandles(candles, spec, Date.parse(MONDAY_OPEN) / 1000);
       },
     );
   });
 
   it('los precios se mueven alrededor del precio base (entre el 40 % y el 250 %)', async () => {
     for (const spec of MOCK_CATALOG) {
-      const daily = await provider.getCandles(spec.symbol, '1d', { limit: 500 });
+      // El último año completo (de 1 dic. 2025 a "ahora"): los días que ya generaron los tests
+      // anteriores y que están en la caché de `provider`, en vez de 500 sesiones más atrás.
+      const daily = await provider.getCandles(spec.symbol, '1d', {
+        from: new Date('2025-12-01T00:00:00Z'),
+      });
+      expect(daily.length).toBeGreaterThan(200);
       for (const c of daily) {
         expect(c.low).toBeGreaterThan(spec.basePrice * 0.4);
         expect(c.high).toBeLessThan(spec.basePrice * 2.5);
@@ -367,6 +392,12 @@ describe('MockMarketDataProvider: invariantes de las velas', () => {
 });
 
 describe('MockMarketDataProvider: sesiones', () => {
+  // Los tests de velas diarias, semanales y mensuales comparten esta instancia (lunes tras el
+  // cierre): así los días ya agregados salen de su caché en vez de recalcularse en cada test. El
+  // resultado es el mismo con la caché fría o caliente, como comprueba "el precio no depende del
+  // orden de las consultas ni de la caché".
+  const afterClose = providerAt('2026-11-30T22:00:00Z');
+
   describe('acciones y ETF: 9:30 a 16:00 de Nueva York, de lunes a viernes', () => {
     // Cada rango cruza un cambio de horario de verano (8 mar. y 1 nov. de 2026).
     it.each([
@@ -512,9 +543,10 @@ describe('MockMarketDataProvider: sesiones', () => {
 
   describe('velas diarias', () => {
     it('acciones y forex no tienen sábados ni domingos; la cripto sí', async () => {
-      const provider = providerAt('2026-11-30T22:00:00Z');
+      const provider = afterClose;
+      // 120 velas son unas 24 semanas, con 24 fines de semana que comprobar.
       for (const symbol of ['AAPL', 'SPY', 'EUR/USD']) {
-        const candles = await provider.getCandles(symbol, '1d', { limit: 300 });
+        const candles = await provider.getCandles(symbol, '1d', { limit: 120 });
         expect(candles.every((c) => ![0, 6].includes(utcWeekday(c.time)))).toBe(true);
         // Días consecutivos de lunes a viernes: del viernes se salta al lunes (3 días).
         for (let i = 1; i < candles.length; i++) {
@@ -522,26 +554,29 @@ describe('MockMarketDataProvider: sesiones', () => {
           expect(gapDays).toBe(utcWeekday(candles[i]!.time) === 1 ? 3 : 1);
         }
       }
-      const crypto = await provider.getCandles('BTC/USD', '1d', { limit: 300 });
+      const crypto = await provider.getCandles('BTC/USD', '1d', { limit: 120 });
       for (let i = 1; i < crypto.length; i++) {
         expect(crypto[i]!.time - crypto[i - 1]!.time).toBe(86400);
       }
     });
 
     it('llevan las 00:00 UTC de la fecha de la sesión (convención de @invertir/shared)', async () => {
-      const provider = providerAt('2026-11-30T22:00:00Z');
+      const provider = afterClose;
       const [monday] = await provider.getCandles('AAPL', '1d', { limit: 1 });
       expect(monday!.time).toBe(sessionDateToUnix('2026-11-30'));
+      // Las mensuales agregan cientos de barras: 6 meses (de junio a noviembre) bastan para ver
+      // los meses que empiezan en fin de semana (agosto en sábado, noviembre en domingo).
+      const limits = { '1d': 24, '1w': 12, '1M': 6 } as const;
       for (const tf of ['1d', '1w', '1M'] as const) {
         for (const symbol of ['AAPL', 'EUR/USD', 'BTC/USD']) {
-          const candles = await provider.getCandles(symbol, tf, { limit: 24 });
+          const candles = await provider.getCandles(symbol, tf, { limit: limits[tf] });
           expect(candles.every((c) => c.time % 86400 === 0)).toBe(true);
         }
       }
     });
 
     it('la fecha de la sesión de las acciones es la de Nueva York', async () => {
-      const provider = providerAt('2026-11-30T22:00:00Z');
+      const provider = afterClose;
       const minutes = await provider.getCandles('AAPL', '1m', { limit: 5000 });
       const daily = await provider.getCandles('AAPL', '1d', { limit: 30 });
       const sessionDates = new Set(minutes.map((c) => ny(c.time).date));
@@ -559,11 +594,11 @@ describe('MockMarketDataProvider: sesiones', () => {
 
   describe('velas semanales y mensuales', () => {
     it('las semanales empiezan en lunes y las mensuales el día 1', async () => {
-      const provider = providerAt('2026-11-30T22:00:00Z');
+      const provider = afterClose;
       for (const symbol of ['AAPL', 'EUR/USD', 'BTC/USD']) {
-        const weekly = await provider.getCandles(symbol, '1w', { limit: 30 });
+        const weekly = await provider.getCandles(symbol, '1w', { limit: 12 });
         expect(weekly.every((c) => utcWeekday(c.time) === 1)).toBe(true);
-        const monthly = await provider.getCandles(symbol, '1M', { limit: 12 });
+        const monthly = await provider.getCandles(symbol, '1M', { limit: 6 });
         expect(monthly.every((c) => utcDate(c.time).endsWith('-01'))).toBe(true);
       }
     });
@@ -609,8 +644,14 @@ describe('MockMarketDataProvider: coherencia entre intervalos', () => {
   ];
 
   describe.each(['AAPL', 'EUR/USD', 'BTC/USD'])('%s', (symbol) => {
+    // Una instancia por símbolo para todos sus tests: las velas diarias que generan "1w" y "1M"
+    // salen de la misma caché de días en vez de recalcular el mismo año de barras de 1m. "1d" va
+    // antes y es el primero que pide velas diarias, así que se calcula sin caché y se compara con
+    // las barras de 1m, que no pasan por ella.
+    const provider = providerAt(NOW);
+
     it.each(intradaySpans)('%s agrega las barras de 1m', async (tf, span) => {
-      await expectAggregation(providerAt(NOW), symbol, tf, '1m', () => span, {
+      await expectAggregation(provider, symbol, tf, '1m', () => span, {
         partsLimit: 5000,
         barsLimit: 25,
         minChecked: 6,
@@ -618,7 +659,7 @@ describe('MockMarketDataProvider: coherencia entre intervalos', () => {
     });
 
     it('1d agrega las barras de 1m de su sesión', async () => {
-      await expectAggregation(providerAt(NOW), symbol, '1d', '1m', () => 86400, {
+      await expectAggregation(provider, symbol, '1d', '1m', () => 86400, {
         partsLimit: 5000,
         barsLimit: 25,
         minChecked: 2,
@@ -626,17 +667,19 @@ describe('MockMarketDataProvider: coherencia entre intervalos', () => {
     });
 
     it('1w agrega las velas diarias de su semana', async () => {
-      await expectAggregation(providerAt(NOW), symbol, '1w', '1d', () => 7 * 86400, {
-        partsLimit: 400,
+      // 200 velas diarias cubren de sobra las 25 semanas (175 días) que se comprueban.
+      await expectAggregation(provider, symbol, '1w', '1d', () => 7 * 86400, {
+        partsLimit: 200,
         barsLimit: 25,
         minChecked: 20,
       });
     });
 
     it('1M agrega las velas diarias de su mes', async () => {
-      const provider = providerAt(NOW);
-      const daily = await provider.getCandles(symbol, '1d', { limit: 700 });
-      const monthly = await provider.getCandles(symbol, '1M', { limit: 20 });
+      // 12 meses (de diciembre de 2025 a noviembre de 2026, con febrero) y 400 velas diarias, que
+      // cubren ese año entero también en cripto (365 días).
+      const daily = await provider.getCandles(symbol, '1d', { limit: 400 });
+      const monthly = await provider.getCandles(symbol, '1M', { limit: 12 });
       let checked = 0;
       for (const bar of monthly) {
         if (bar.time < daily[0]!.time) continue;
@@ -646,7 +689,7 @@ describe('MockMarketDataProvider: coherencia entre intervalos', () => {
         expect(pick(bar)).toEqual(merge(members));
         checked++;
       }
-      expect(checked).toBeGreaterThanOrEqual(15);
+      expect(checked).toBeGreaterThanOrEqual(10);
     });
   });
 
@@ -902,14 +945,43 @@ describe('MockMarketDataProvider.getCandles: parámetros', () => {
     ).rejects.toMatchObject({ code: 'bad_request' });
   });
 
-  it('el máximo histórico de cada intervalo se genera en tiempo razonable', async () => {
-    const started = Date.now();
-    for (const tf of ['1d', '1w', '1M'] as const) {
-      const candles = await providerAt(MONDAY_OPEN).getCandles('AAPL', tf, { limit: 5000 });
-      expect(candles.length).toBeGreaterThan(100);
-    }
-    expect(Date.now() - started).toBeLessThan(5000);
-  });
+  it(
+    'genera el máximo histórico de cada intervalo sin recalcular ningún día',
+    // Es el test más pesado del paquete: la primera petición agrega 17 años de barras de 1m (unas
+    // 1,7 millones) y con la máquina saturada puede pasar de los 5 s por defecto.
+    { timeout: 30_000 },
+    async () => {
+      // Se mide el trabajo y no el tiempo: una aserción sobre el reloj falla en cuanto la máquina
+      // va cargada, aunque el generador no haya cambiado. Cada día completo debe agregarse una
+      // sola vez por instancia (la caché lo guarda) y pedir el mismo histórico en otro intervalo
+      // no debe repetir ninguno.
+      const aggregate = vi.spyOn(PriceModel.prototype, 'aggregate');
+      const provider = providerAt(MONDAY_OPEN);
+      const spec = MOCK_CATALOG.find((s) => s.symbol === 'AAPL')!;
+      const now = Date.parse(MONDAY_OPEN) / 1000;
+
+      // La mensual va primero: es la que parte de cero y agrega más barras por vela.
+      const monthly = await provider.getCandles('AAPL', '1M', { limit: 5000 });
+      const weekly = await provider.getCandles('AAPL', '1w', { limit: 5000 });
+      const daily = await provider.getCandles('AAPL', '1d', { limit: 5000 });
+
+      // Es el histórico entero (desde el 1 ene. 2010) y no una serie recortada por el límite.
+      expect(daily.length).toBeLessThan(5000);
+      expect(daily[0]!.time).toBe(sessionDateToUnix('2010-01-01'));
+      expect(monthly[0]!.time).toBe(sessionDateToUnix('2010-01-01'));
+      expect(weekly.length).toBeGreaterThan(100);
+      // Y cumple los invariantes de siempre en toda su extensión.
+      for (const candles of [daily, weekly, monthly]) expectValidCandles(candles, spec, now);
+
+      // Las sesiones completas de acciones duran 390 minutos. Ninguna se agrega dos veces y están
+      // todas menos la de hoy, que está en curso, no se guarda y se recalcula en cada petición.
+      const calls = aggregate.mock.calls;
+      const fullDays = calls.filter(([from, to]) => to - from === 390).map(([from]) => from);
+      expect(new Set(fullDays).size).toBe(fullDays.length);
+      expect(fullDays).toHaveLength(daily.length - 1);
+      expect(calls.length - fullDays.length).toBe(3);
+    },
+  );
 });
 
 describe('MockMarketDataProvider: ETF irlandeses (solo velas diarias)', () => {
@@ -1061,10 +1133,13 @@ describe('MockMarketDataProvider: ETF irlandeses (solo velas diarias)', () => {
 
   it('OHLC coherente, precios > 0 y volumen entero > 0', async () => {
     const provider = providerAt('2026-11-30T22:00:00Z');
+    // 60 diarias son 12 semanas (las 12 semanales salen de la caché de días) y 6 meses bastan: el
+    // bloque de invariantes ya revisa estos ocho símbolos con una serie más larga.
+    const limits = { '1d': 60, '1w': 12, '1M': 6 } as const;
     for (const symbol of IRISH_SYMBOLS) {
       for (const tf of ['1d', '1w', '1M'] as const) {
-        const candles = await provider.getCandles(symbol, tf, { limit: 60 });
-        expect(candles.length).toBeGreaterThan(10);
+        const candles = await provider.getCandles(symbol, tf, { limit: limits[tf] });
+        expect(candles).toHaveLength(limits[tf]);
         for (const c of candles) {
           expect(c.low).toBeGreaterThan(0);
           expect(c.low).toBeLessThanOrEqual(Math.min(c.open, c.close));

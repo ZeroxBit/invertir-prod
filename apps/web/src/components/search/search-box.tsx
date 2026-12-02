@@ -32,8 +32,13 @@ export interface SearchBoxProps {
   shortcuts?: boolean;
   /** Se llama si un atajo no pudo enfocar el campo porque está oculto (por ejemplo, en móvil). */
   onShortcutBlocked?: () => void;
-  /** Se llama tras elegir un resultado y navegar a su ficha. */
+  /** Se llama tras elegir un resultado (y navegar a su ficha, o entregarlo a `onSelect`). */
   onNavigate?: () => void;
+  /**
+   * Si se da, elegir un resultado lo entrega aquí EN LUGAR de navegar a su ficha (por ejemplo, para
+   * añadir un símbolo a la comparación del gráfico). La cabecera no la usa y sigue navegando.
+   */
+  onSelect?: (item: InstrumentSummary) => void;
 }
 
 const ROOT_CLASS = {
@@ -82,6 +87,7 @@ export function SearchBox({
   shortcuts = variant === 'header',
   onShortcutBlocked,
   onNavigate,
+  onSelect,
 }: SearchBoxProps) {
   const router = useRouter();
   const baseId = useId();
@@ -162,7 +168,8 @@ export function SearchBox({
   }
 
   function go(item: InstrumentSummary) {
-    router.push(instrumentHref(item.symbol));
+    if (onSelect) onSelect(item);
+    else router.push(instrumentHref(item.symbol));
     clear();
     setOpen(false);
     onNavigate?.();

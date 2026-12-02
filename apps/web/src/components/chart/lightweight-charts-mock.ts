@@ -14,6 +14,11 @@ export interface FakeRow {
   [field: string]: unknown;
 }
 
+export interface FakePriceLine {
+  price: number;
+  [option: string]: unknown;
+}
+
 export interface FakeSeries {
   /** `'Candlestick'`, `'Bar'`, `'Line'`, `'Area'` o `'Histogram'`. */
   kind: string;
@@ -22,6 +27,12 @@ export interface FakeSeries {
   paneIndex: number;
   removed: boolean;
   data: FakeRow[];
+  priceLines: FakePriceLine[];
+  /** Opciones aplicadas a la escala de precio de la serie con `priceScale().applyOptions`. */
+  priceScaleOptions: Record<string, unknown>;
+  priceScale: () => { applyOptions: (options: Record<string, unknown>) => void };
+  createPriceLine: Mock<(options: FakePriceLine) => FakePriceLine>;
+  removePriceLine: Mock<(line: FakePriceLine) => void>;
   setData: Mock<(rows: FakeRow[]) => void>;
   update: Mock<(row: FakeRow, historical?: boolean) => void>;
   applyOptions: Mock<(options: Record<string, unknown>) => void>;
@@ -34,6 +45,10 @@ export interface FakeChart {
   stretchFactors: Map<number, number>;
   removed: boolean;
   timeScaleOptions: Record<string, unknown>;
+  /** Último rango lógico visible pedido con `setVisibleLogicalRange`. */
+  visibleLogicalRange: { from: number; to: number } | null;
+  /** Rango de tiempo visible: el que se pide con `setVisibleRange` (o el que pone un test). */
+  visibleRange: { from: number; to: number } | null;
   fitContent: Mock<() => void>;
   applyOptions: Mock<(options: Record<string, unknown>) => void>;
   remove: Mock<() => void>;
@@ -65,6 +80,20 @@ function makeSeries(kind: string, options: Record<string, unknown>, paneIndex: n
     paneIndex,
     removed: false,
     data: [],
+    priceLines: [],
+    priceScaleOptions: {},
+    priceScale: () => ({
+      applyOptions: (options: Record<string, unknown>) => {
+        series.priceScaleOptions = { ...series.priceScaleOptions, ...options };
+      },
+    }),
+    createPriceLine: vi.fn((options: FakePriceLine) => {
+      series.priceLines.push(options);
+      return options;
+    }),
+    removePriceLine: vi.fn((line: FakePriceLine) => {
+      series.priceLines = series.priceLines.filter((item) => item !== line);
+    }),
     setData: vi.fn((rows: FakeRow[]) => {
       rows.forEach((row, index) => {
         const previous = rows[index - 1];
@@ -105,6 +134,8 @@ function makeChart(container: HTMLElement, options: Record<string, unknown>): Fa
     stretchFactors: new Map(),
     removed: false,
     timeScaleOptions: {},
+    visibleLogicalRange: null,
+    visibleRange: null,
     fitContent: vi.fn(),
     applyOptions: vi.fn(),
     remove: vi.fn(() => {
@@ -152,6 +183,13 @@ function createChart(container: HTMLElement, options: Record<string, unknown> = 
     }),
     timeScale: () => ({
       fitContent: chart.fitContent,
+      setVisibleLogicalRange: (range: { from: number; to: number }) => {
+        chart.visibleLogicalRange = range;
+      },
+      getVisibleRange: () => chart.visibleRange,
+      setVisibleRange: (range: { from: number; to: number }) => {
+        chart.visibleRange = range;
+      },
       applyOptions: (patch: Record<string, unknown>) => {
         chart.timeScaleOptions = { ...chart.timeScaleOptions, ...patch };
       },
@@ -179,4 +217,5 @@ export const mock = {
   HistogramSeries: { kind: 'Histogram' },
   ColorType: { Solid: 'solid', VerticalGradient: 'gradient' },
   CrosshairMode: { Normal: 0, Magnet: 1 },
+  LineStyle: { Solid: 0, Dotted: 1, Dashed: 2, LargeDashed: 3, SparseDotted: 4 },
 };

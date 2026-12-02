@@ -8,6 +8,7 @@ import { MarketsModule } from './markets/markets.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { RedisModule } from './redis/redis.module';
+import { TechnicalModule } from './technical/technical.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { RedisModule } from './redis/redis.module';
     InstrumentsModule,
     MarketsModule,
     RealtimeModule,
+    TechnicalModule,
   ],
 })
 export class AppModule {}

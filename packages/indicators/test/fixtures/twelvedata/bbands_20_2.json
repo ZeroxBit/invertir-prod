@@ -1,0 +1,3021 @@
+{
+  "meta": {
+    "symbol": "AAPL",
+    "interval": "1day",
+    "currency": "USD",
+    "exchange_timezone": "America/New_York",
+    "exchange": "NASDAQ",
+    "mic_code": "XNGS",
+    "type": "Common Stock",
+    "indicator": {
+      "name": "BBANDS - Bollinger Bands®",
+      "series_type": "close",
+      "time_period": 20,
+      "sd": 2,
+      "ma_type": "SMA"
+    }
+  },
+  "values": [
+    {
+      "datetime": "2026-11-27",
+      "upper_band": "362.29320",
+      "middle_band": "349.15300",
+      "lower_band": "336.012807"
+    },
+    {
+      "datetime": "2026-11-25",
+      "upper_band": "361.086249",
+      "middle_band": "348.67150",
+      "lower_band": "336.25675"
+    },
+    {
+      "datetime": "2026-11-24",
+      "upper_band": "360.24492",
+      "middle_band": "348.084001",
+      "lower_band": "335.92308"
+    },
+    {
+      "datetime": "2026-11-23",
+      "upper_band": "359.58579",
+      "middle_band": "347.73550",
+      "lower_band": "335.88521"
+    },
+    {
+      "datetime": "2026-11-20",
+      "upper_band": "359.42386",
+      "middle_band": "347.47700",
+      "lower_band": "335.53014"
+    },
+    {
+      "datetime": "2026-11-19",
+      "upper_band": "359.46741",
+      "middle_band": "347.73550",
+      "lower_band": "336.0036001"
+    },
+    {
+      "datetime": "2026-11-18",
+      "upper_band": "359.40094",
+      "middle_band": "347.68600",
+      "lower_band": "335.97106"
+    },
+    {
+      "datetime": "2026-11-17",
+      "upper_band": "358.86977",
+      "middle_band": "347.26300",
+      "lower_band": "335.65623"
+    },
+    {
+      "datetime": "2026-11-16",
+      "upper_band": "358.51309",
+      "middle_band": "346.64250",
+      "lower_band": "334.77191"
+    },
+    {
+      "datetime": "2026-11-13",
+      "upper_band": "357.77593",
+      "middle_band": "346.15050",
+      "lower_band": "334.52507"
+    },
+    {
+      "datetime": "2026-11-12",
+      "upper_band": "356.20938",
+      "middle_band": "345.51000",
+      "lower_band": "334.81063"
+    },
+    {
+      "datetime": "2026-11-11",
+      "upper_band": "354.75146",
+      "middle_band": "344.86600",
+      "lower_band": "334.98054"
+    },
+    {
+      "datetime": "2026-11-10",
+      "upper_band": "352.81567",
+      "middle_band": "344.23250",
+      "lower_band": "335.64933"
+    },
+    {
+      "datetime": "2026-11-09",
+      "upper_band": "352.31103",
+      "middle_band": "343.87050",
+      "lower_band": "335.42997"
+    },
+    {
+      "datetime": "2026-11-06",
+      "upper_band": "351.30152",
+      "middle_band": "343.38450",
+      "lower_band": "335.46748"
+    },
+    {
+      "datetime": "2026-11-05",
+      "upper_band": "351.53854",
+      "middle_band": "343.098001",
+      "lower_band": "334.65747"
+    },
+    {
+      "datetime": "2026-11-04",
+      "upper_band": "351.41382",
+      "middle_band": "342.91050",
+      "lower_band": "334.40718"
+    },
+    {
+      "datetime": "2026-11-03",
+      "upper_band": "350.61930",
+      "middle_band": "342.26850",
+      "lower_band": "333.91770"
+    },
+    {
+      "datetime": "2026-11-02",
+      "upper_band": "350.30041",
+      "middle_band": "342.35500",
+      "lower_band": "334.40960"
+    },
+    {
+      "datetime": "2026-10-30",
+      "upper_band": "350.88666",
+      "middle_band": "342.083502",
+      "lower_band": "333.28034"
+    },
+    {
+      "datetime": "2026-10-29",
+      "upper_band": "350.97536",
+      "middle_band": "341.53650",
+      "lower_band": "332.097647"
+    },
+    {
+      "datetime": "2026-10-28",
+      "upper_band": "350.60322",
+      "middle_band": "340.60700",
+      "lower_band": "330.61079"
+    },
+    {
+      "datetime": "2026-10-27",
+      "upper_band": "350.46798",
+      "middle_band": "340.066502",
+      "lower_band": "329.66502"
+    },
+    {
+      "datetime": "2026-10-26",
+      "upper_band": "350.040542",
+      "middle_band": "339.18150",
+      "lower_band": "328.32246"
+    },
+    {
+      "datetime": "2026-10-23",
+      "upper_band": "349.54863",
+      "middle_band": "338.90600",
+      "lower_band": "328.26337"
+    },
+    {
+      "datetime": "2026-10-22",
+      "upper_band": "348.48188",
+      "middle_band": "338.57300",
+      "lower_band": "328.66412"
+    },
+    {
+      "datetime": "2026-10-21",
+      "upper_band": "346.87247",
+      "middle_band": "337.95800",
+      "lower_band": "329.043530"
+    },
+    {
+      "datetime": "2026-10-20",
+      "upper_band": "346.087768",
+      "middle_band": "337.60950",
+      "lower_band": "329.13124"
+    },
+    {
+      "datetime": "2026-10-19",
+      "upper_band": "346.11211",
+      "middle_band": "337.62200",
+      "lower_band": "329.13189"
+    },
+    {
+      "datetime": "2026-10-16",
+      "upper_band": "345.58719",
+      "middle_band": "337.42400",
+      "lower_band": "329.26081"
+    },
+    {
+      "datetime": "2026-10-15",
+      "upper_band": "344.74832",
+      "middle_band": "337.057503",
+      "lower_band": "329.36668"
+    },
+    {
+      "datetime": "2026-10-14",
+      "upper_band": "344.15690",
+      "middle_band": "336.80750",
+      "lower_band": "329.45810"
+    },
+    {
+      "datetime": "2026-10-13",
+      "upper_band": "343.29411",
+      "middle_band": "336.28000",
+      "lower_band": "329.26590"
+    },
+    {
+      "datetime": "2026-10-12",
+      "upper_band": "342.71981",
+      "middle_band": "335.78350",
+      "lower_band": "328.84720"
+    },
+    {
+      "datetime": "2026-10-09",
+      "upper_band": "341.98989",
+      "middle_band": "335.38900",
+      "lower_band": "328.78812"
+    },
+    {
+      "datetime": "2026-10-08",
+      "upper_band": "341.87970",
+      "middle_band": "335.17050",
+      "lower_band": "328.46130"
+    },
+    {
+      "datetime": "2026-10-07",
+      "upper_band": "341.71522",
+      "middle_band": "334.47800",
+      "lower_band": "327.24078"
+    },
+    {
+      "datetime": "2026-10-06",
+      "upper_band": "344.37140",
+      "middle_band": "333.41150",
+      "lower_band": "322.45161"
+    },
+    {
+      "datetime": "2026-10-05",
+      "upper_band": "345.81459",
+      "middle_band": "332.54100",
+      "lower_band": "319.26741"
+    },
+    {
+      "datetime": "2026-10-02",
+      "upper_band": "346.25120",
+      "middle_band": "331.89500",
+      "lower_band": "317.53880"
+    },
+    {
+      "datetime": "2026-10-01",
+      "upper_band": "346.038756",
+      "middle_band": "331.62100",
+      "lower_band": "317.20324"
+    },
+    {
+      "datetime": "2026-09-30",
+      "upper_band": "346.054009",
+      "middle_band": "331.35300",
+      "lower_band": "316.65199"
+    },
+    {
+      "datetime": "2026-09-29",
+      "upper_band": "345.88118",
+      "middle_band": "330.95850",
+      "lower_band": "316.035813"
+    },
+    {
+      "datetime": "2026-09-28",
+      "upper_band": "346.46902",
+      "middle_band": "330.33100",
+      "lower_band": "314.19298"
+    },
+    {
+      "datetime": "2026-09-25",
+      "upper_band": "345.72146",
+      "middle_band": "329.39600",
+      "lower_band": "313.070542"
+    },
+    {
+      "datetime": "2026-09-24",
+      "upper_band": "344.68925",
+      "middle_band": "328.071500",
+      "lower_band": "311.45375"
+    },
+    {
+      "datetime": "2026-09-23",
+      "upper_band": "344.31286",
+      "middle_band": "326.94800",
+      "lower_band": "309.58314"
+    },
+    {
+      "datetime": "2026-09-22",
+      "upper_band": "343.81346",
+      "middle_band": "325.59200",
+      "lower_band": "307.37054"
+    },
+    {
+      "datetime": "2026-09-21",
+      "upper_band": "342.28209",
+      "middle_band": "324.12150",
+      "lower_band": "305.96091"
+    },
+    {
+      "datetime": "2026-09-18",
+      "upper_band": "340.54284",
+      "middle_band": "322.64000",
+      "lower_band": "304.73715"
+    },
+    {
+      "datetime": "2026-09-17",
+      "upper_band": "338.82462",
+      "middle_band": "321.39850",
+      "lower_band": "303.97238"
+    },
+    {
+      "datetime": "2026-09-16",
+      "upper_band": "336.36167",
+      "middle_band": "320.39000",
+      "lower_band": "304.41833"
+    },
+    {
+      "datetime": "2026-09-15",
+      "upper_band": "334.84840",
+      "middle_band": "319.27100",
+      "lower_band": "303.69360"
+    },
+    {
+      "datetime": "2026-09-14",
+      "upper_band": "333.61445",
+      "middle_band": "317.98350",
+      "lower_band": "302.35255"
+    },
+    {
+      "datetime": "2026-09-11",
+      "upper_band": "331.47295",
+      "middle_band": "316.62600",
+      "lower_band": "301.77904"
+    },
+    {
+      "datetime": "2026-09-10",
+      "upper_band": "329.060523",
+      "middle_band": "315.27550",
+      "lower_band": "301.49048"
+    },
+    {
+      "datetime": "2026-09-09",
+      "upper_band": "327.93508",
+      "middle_band": "314.059499",
+      "lower_band": "300.18392"
+    },
+    {
+      "datetime": "2026-09-08",
+      "upper_band": "327.95530",
+      "middle_band": "313.53800",
+      "lower_band": "299.12069"
+    },
+    {
+      "datetime": "2026-09-04",
+      "upper_band": "327.67815",
+      "middle_band": "313.14000",
+      "lower_band": "298.60185"
+    },
+    {
+      "datetime": "2026-09-03",
+      "upper_band": "327.0063926",
+      "middle_band": "312.80800",
+      "lower_band": "298.60960"
+    },
+    {
+      "datetime": "2026-09-02",
+      "upper_band": "324.33406",
+      "middle_band": "312.017999",
+      "lower_band": "299.70194"
+    },
+    {
+      "datetime": "2026-09-01",
+      "upper_band": "322.11096",
+      "middle_band": "311.32000",
+      "lower_band": "300.52904"
+    },
+    {
+      "datetime": "2026-08-31",
+      "upper_band": "319.28314",
+      "middle_band": "310.53250",
+      "lower_band": "301.78186"
+    },
+    {
+      "datetime": "2026-08-28",
+      "upper_band": "318.63057",
+      "middle_band": "309.86100",
+      "lower_band": "301.091432"
+    },
+    {
+      "datetime": "2026-08-27",
+      "upper_band": "316.84219",
+      "middle_band": "309.32150",
+      "lower_band": "301.80081"
+    },
+    {
+      "datetime": "2026-08-26",
+      "upper_band": "323.059353",
+      "middle_band": "310.26400",
+      "lower_band": "297.46865"
+    },
+    {
+      "datetime": "2026-08-25",
+      "upper_band": "329.15157",
+      "middle_band": "311.50100",
+      "lower_band": "293.85043"
+    },
+    {
+      "datetime": "2026-08-24",
+      "upper_band": "334.58019",
+      "middle_band": "313.0099991",
+      "lower_band": "291.43980"
+    },
+    {
+      "datetime": "2026-08-21",
+      "upper_band": "338.23473",
+      "middle_band": "314.33850",
+      "lower_band": "290.44227"
+    },
+    {
+      "datetime": "2026-08-20",
+      "upper_band": "340.62678",
+      "middle_band": "315.52200",
+      "lower_band": "290.41722"
+    },
+    {
+      "datetime": "2026-08-19",
+      "upper_band": "341.20240",
+      "middle_band": "316.039999",
+      "lower_band": "290.87760"
+    },
+    {
+      "datetime": "2026-08-18",
+      "upper_band": "342.019563",
+      "middle_band": "316.49300",
+      "lower_band": "290.96644"
+    },
+    {
+      "datetime": "2026-08-17",
+      "upper_band": "343.17412",
+      "middle_band": "317.37850",
+      "lower_band": "291.58288"
+    },
+    {
+      "datetime": "2026-08-14",
+      "upper_band": "343.92714",
+      "middle_band": "318.42850",
+      "lower_band": "292.92987"
+    },
+    {
+      "datetime": "2026-08-13",
+      "upper_band": "345.47231",
+      "middle_band": "319.81900",
+      "lower_band": "294.16569"
+    },
+    {
+      "datetime": "2026-08-12",
+      "upper_band": "346.59599",
+      "middle_band": "321.21900",
+      "lower_band": "295.84201"
+    },
+    {
+      "datetime": "2026-08-11",
+      "upper_band": "346.43023",
+      "middle_band": "322.48150",
+      "lower_band": "298.53277"
+    },
+    {
+      "datetime": "2026-08-10",
+      "upper_band": "345.83545",
+      "middle_band": "322.97900",
+      "lower_band": "300.12255"
+    },
+    {
+      "datetime": "2026-08-07",
+      "upper_band": "345.44732",
+      "middle_band": "323.43150",
+      "lower_band": "301.41568"
+    },
+    {
+      "datetime": "2026-08-06",
+      "upper_band": "345.38066",
+      "middle_band": "323.53100",
+      "lower_band": "301.68134"
+    },
+    {
+      "datetime": "2026-08-05",
+      "upper_band": "345.24399",
+      "middle_band": "323.72150",
+      "lower_band": "302.19901"
+    },
+    {
+      "datetime": "2026-08-04",
+      "upper_band": "345.10461",
+      "middle_band": "323.84100",
+      "lower_band": "302.57739"
+    },
+    {
+      "datetime": "2026-08-03",
+      "upper_band": "345.0011664",
+      "middle_band": "323.90500",
+      "lower_band": "302.80883"
+    },
+    {
+      "datetime": "2026-07-31",
+      "upper_band": "344.0026180",
+      "middle_band": "324.36700",
+      "lower_band": "304.73138"
+    },
+    {
+      "datetime": "2026-07-30",
+      "upper_band": "344.033030",
+      "middle_band": "324.35300",
+      "lower_band": "304.67297"
+    },
+    {
+      "datetime": "2026-07-29",
+      "upper_band": "345.53602",
+      "middle_band": "322.40050",
+      "lower_band": "299.26498"
+    },
+    {
+      "datetime": "2026-07-28",
+      "upper_band": "346.033547",
+      "middle_band": "319.95900",
+      "lower_band": "293.88445"
+    },
+    {
+      "datetime": "2026-07-27",
+      "upper_band": "346.31680",
+      "middle_band": "317.042000",
+      "lower_band": "287.76720"
+    },
+    {
+      "datetime": "2026-07-24",
+      "upper_band": "345.54815",
+      "middle_band": "314.38550",
+      "lower_band": "283.22285"
+    },
+    {
+      "datetime": "2026-07-23",
+      "upper_band": "345.78570",
+      "middle_band": "311.49200",
+      "lower_band": "277.19830"
+    },
+    {
+      "datetime": "2026-07-22",
+      "upper_band": "344.92002",
+      "middle_band": "310.062999",
+      "lower_band": "275.20597"
+    },
+    {
+      "datetime": "2026-07-21",
+      "upper_band": "343.19126",
+      "middle_band": "308.48350",
+      "lower_band": "273.77574"
+    },
+    {
+      "datetime": "2026-07-20",
+      "upper_band": "340.81957",
+      "middle_band": "306.94700",
+      "lower_band": "273.074430"
+    },
+    {
+      "datetime": "2026-07-17",
+      "upper_band": "338.35072",
+      "middle_band": "305.51800",
+      "lower_band": "272.68528"
+    },
+    {
+      "datetime": "2026-07-16",
+      "upper_band": "334.0047994",
+      "middle_band": "303.62850",
+      "lower_band": "273.25220"
+    },
+    {
+      "datetime": "2026-07-15",
+      "upper_band": "329.11927",
+      "middle_band": "301.92750",
+      "lower_band": "274.73573"
+    },
+    {
+      "datetime": "2026-07-14",
+      "upper_band": "324.97043",
+      "middle_band": "300.37350",
+      "lower_band": "275.77657"
+    },
+    {
+      "datetime": "2026-07-13",
+      "upper_band": "323.15561",
+      "middle_band": "299.18700",
+      "lower_band": "275.21839"
+    },
+    {
+      "datetime": "2026-07-10",
+      "upper_band": "320.61158",
+      "middle_band": "298.10300",
+      "lower_band": "275.59442"
+    },
+    {
+      "datetime": "2026-07-09",
+      "upper_band": "318.13451",
+      "middle_band": "296.91600",
+      "lower_band": "275.69749"
+    },
+    {
+      "datetime": "2026-07-08",
+      "upper_band": "315.054442",
+      "middle_band": "295.63250",
+      "lower_band": "276.21056"
+    },
+    {
+      "datetime": "2026-07-07",
+      "upper_band": "312.92076",
+      "middle_band": "295.039999",
+      "lower_band": "277.15924"
+    },
+    {
+      "datetime": "2026-07-06",
+      "upper_band": "312.22544",
+      "middle_band": "294.87400",
+      "lower_band": "277.52256"
+    },
+    {
+      "datetime": "2026-07-02",
+      "upper_band": "311.86964",
+      "middle_band": "294.80250",
+      "lower_band": "277.73536"
+    },
+    {
+      "datetime": "2026-07-01",
+      "upper_band": "312.22781",
+      "middle_band": "294.88400",
+      "lower_band": "277.54019"
+    },
+    {
+      "datetime": "2026-06-30",
+      "upper_band": "315.39216",
+      "middle_band": "295.92500",
+      "lower_band": "276.45784"
+    },
+    {
+      "datetime": "2026-06-29",
+      "upper_band": "316.49677",
+      "middle_band": "296.77250",
+      "lower_band": "277.048227"
+    },
+    {
+      "datetime": "2026-06-26",
+      "upper_band": "317.81797",
+      "middle_band": "298.28850",
+      "lower_band": "278.75903"
+    },
+    {
+      "datetime": "2026-06-25",
+      "upper_band": "318.99926",
+      "middle_band": "299.72500",
+      "lower_band": "280.45074"
+    },
+    {
+      "datetime": "2026-06-24",
+      "upper_band": "317.71861",
+      "middle_band": "301.51000",
+      "lower_band": "285.30139"
+    },
+    {
+      "datetime": "2026-06-23",
+      "upper_band": "318.25633",
+      "middle_band": "302.27250",
+      "lower_band": "286.28867"
+    },
+    {
+      "datetime": "2026-06-22",
+      "upper_band": "318.78572",
+      "middle_band": "302.99850",
+      "lower_band": "287.21128"
+    },
+    {
+      "datetime": "2026-06-18",
+      "upper_band": "318.96093",
+      "middle_band": "303.39750",
+      "lower_band": "287.83408"
+    },
+    {
+      "datetime": "2026-06-17",
+      "upper_band": "318.98802",
+      "middle_band": "303.60950",
+      "lower_band": "288.23098"
+    },
+    {
+      "datetime": "2026-06-16",
+      "upper_band": "318.89255",
+      "middle_band": "303.76050",
+      "lower_band": "288.62845"
+    },
+    {
+      "datetime": "2026-06-15",
+      "upper_band": "318.91820",
+      "middle_band": "303.69050",
+      "lower_band": "288.46280"
+    },
+    {
+      "datetime": "2026-06-12",
+      "upper_band": "318.83295",
+      "middle_band": "303.88100",
+      "lower_band": "288.92905"
+    },
+    {
+      "datetime": "2026-06-11",
+      "upper_band": "318.26974",
+      "middle_band": "304.23500",
+      "lower_band": "290.20026"
+    },
+    {
+      "datetime": "2026-06-10",
+      "upper_band": "318.10162",
+      "middle_band": "304.39700",
+      "lower_band": "290.69238"
+    },
+    {
+      "datetime": "2026-06-09",
+      "upper_band": "317.72152",
+      "middle_band": "304.55800",
+      "lower_band": "291.39448"
+    },
+    {
+      "datetime": "2026-06-08",
+      "upper_band": "317.40049",
+      "middle_band": "304.66450",
+      "lower_band": "291.92852"
+    },
+    {
+      "datetime": "2026-06-05",
+      "upper_band": "317.86661",
+      "middle_band": "304.25350",
+      "lower_band": "290.64039"
+    },
+    {
+      "datetime": "2026-06-04",
+      "upper_band": "318.62047",
+      "middle_band": "303.25850",
+      "lower_band": "287.89653"
+    },
+    {
+      "datetime": "2026-06-03",
+      "upper_band": "318.42052",
+      "middle_band": "302.072501",
+      "lower_band": "285.72448"
+    },
+    {
+      "datetime": "2026-06-02",
+      "upper_band": "318.40588",
+      "middle_band": "300.76850",
+      "lower_band": "283.13112"
+    },
+    {
+      "datetime": "2026-06-01",
+      "upper_band": "318.067476",
+      "middle_band": "298.85000",
+      "lower_band": "279.63252"
+    },
+    {
+      "datetime": "2026-05-29",
+      "upper_band": "318.068193",
+      "middle_band": "297.54150",
+      "lower_band": "277.014806"
+    },
+    {
+      "datetime": "2026-05-28",
+      "upper_band": "317.86251",
+      "middle_band": "295.50600",
+      "lower_band": "273.14949"
+    },
+    {
+      "datetime": "2026-05-27",
+      "upper_band": "316.89309",
+      "middle_band": "293.38900",
+      "lower_band": "269.88491"
+    },
+    {
+      "datetime": "2026-05-26",
+      "upper_band": "315.42820",
+      "middle_band": "291.38200",
+      "lower_band": "267.33579"
+    },
+    {
+      "datetime": "2026-05-22",
+      "upper_band": "314.18978",
+      "middle_band": "289.34600",
+      "lower_band": "264.50221"
+    },
+    {
+      "datetime": "2026-05-21",
+      "upper_band": "311.82978",
+      "middle_band": "287.45800",
+      "lower_band": "263.086219"
+    },
+    {
+      "datetime": "2026-05-20",
+      "upper_band": "309.58456",
+      "middle_band": "285.88000",
+      "lower_band": "262.17544"
+    },
+    {
+      "datetime": "2026-05-19",
+      "upper_band": "307.49466",
+      "middle_band": "284.42600",
+      "lower_band": "261.35734"
+    },
+    {
+      "datetime": "2026-05-18",
+      "upper_band": "306.14741",
+      "middle_band": "282.78600",
+      "lower_band": "259.42459"
+    },
+    {
+      "datetime": "2026-05-15",
+      "upper_band": "304.20137",
+      "middle_band": "281.54650",
+      "lower_band": "258.89163"
+    },
+    {
+      "datetime": "2026-05-14",
+      "upper_band": "301.49507",
+      "middle_band": "280.046500",
+      "lower_band": "258.59793"
+    },
+    {
+      "datetime": "2026-05-13",
+      "upper_band": "299.21921",
+      "middle_band": "278.30600",
+      "lower_band": "257.39279"
+    },
+    {
+      "datetime": "2026-05-12",
+      "upper_band": "295.93163",
+      "middle_band": "276.68400",
+      "lower_band": "257.43637"
+    },
+    {
+      "datetime": "2026-05-11",
+      "upper_band": "293.74414",
+      "middle_band": "274.88550",
+      "lower_band": "256.026862"
+    },
+    {
+      "datetime": "2026-05-08",
+      "upper_band": "291.38613",
+      "middle_band": "273.21150",
+      "lower_band": "255.036869"
+    },
+    {
+      "datetime": "2026-05-07",
+      "upper_band": "288.034018",
+      "middle_band": "271.56950",
+      "lower_band": "255.10498"
+    },
+    {
+      "datetime": "2026-05-06",
+      "upper_band": "285.64905",
+      "middle_band": "270.22200",
+      "lower_band": "254.79495"
+    },
+    {
+      "datetime": "2026-05-05",
+      "upper_band": "282.77975",
+      "middle_band": "268.79150",
+      "lower_band": "254.80325"
+    },
+    {
+      "datetime": "2026-05-04",
+      "upper_band": "280.88333",
+      "middle_band": "267.25750",
+      "lower_band": "253.63167"
+    },
+    {
+      "datetime": "2026-05-01",
+      "upper_band": "279.70858",
+      "middle_band": "266.35900",
+      "lower_band": "253.0094231"
+    },
+    {
+      "datetime": "2026-04-30",
+      "upper_band": "277.64425",
+      "middle_band": "265.14800",
+      "lower_band": "252.65174"
+    },
+    {
+      "datetime": "2026-04-29",
+      "upper_band": "277.17257",
+      "middle_band": "264.36200",
+      "lower_band": "251.55143"
+    },
+    {
+      "datetime": "2026-04-28",
+      "upper_band": "276.84843",
+      "middle_band": "263.54300",
+      "lower_band": "250.23757"
+    },
+    {
+      "datetime": "2026-04-27",
+      "upper_band": "277.10967",
+      "middle_band": "262.33900",
+      "lower_band": "247.56833"
+    },
+    {
+      "datetime": "2026-04-24",
+      "upper_band": "277.074557",
+      "middle_band": "261.39850",
+      "lower_band": "245.72244"
+    },
+    {
+      "datetime": "2026-04-23",
+      "upper_band": "275.92526",
+      "middle_band": "260.49000",
+      "lower_band": "245.054738"
+    },
+    {
+      "datetime": "2026-04-22",
+      "upper_band": "274.037695",
+      "middle_band": "259.44950",
+      "lower_band": "244.86130"
+    },
+    {
+      "datetime": "2026-04-21",
+      "upper_band": "271.89066",
+      "middle_band": "258.37300",
+      "lower_band": "244.85534"
+    },
+    {
+      "datetime": "2026-04-20",
+      "upper_band": "270.97649",
+      "middle_band": "257.63900",
+      "lower_band": "244.30151"
+    },
+    {
+      "datetime": "2026-04-17",
+      "upper_band": "268.33294",
+      "middle_band": "256.38600",
+      "lower_band": "244.43906"
+    },
+    {
+      "datetime": "2026-04-16",
+      "upper_band": "265.85355",
+      "middle_band": "255.32250",
+      "lower_band": "244.79145"
+    },
+    {
+      "datetime": "2026-04-15",
+      "upper_band": "264.74090",
+      "middle_band": "254.64950",
+      "lower_band": "244.55810"
+    },
+    {
+      "datetime": "2026-04-14",
+      "upper_band": "262.56166",
+      "middle_band": "254.039500",
+      "lower_band": "245.51734"
+    },
+    {
+      "datetime": "2026-04-13",
+      "upper_band": "261.98362",
+      "middle_band": "253.73900",
+      "lower_band": "245.49438"
+    },
+    {
+      "datetime": "2026-04-10",
+      "upper_band": "261.27275",
+      "middle_band": "253.28500",
+      "lower_band": "245.29725"
+    },
+    {
+      "datetime": "2026-04-09",
+      "upper_band": "260.42822",
+      "middle_band": "253.048999",
+      "lower_band": "245.66978"
+    },
+    {
+      "datetime": "2026-04-08",
+      "upper_band": "260.50978",
+      "middle_band": "253.064999",
+      "lower_band": "245.62022"
+    },
+    {
+      "datetime": "2026-04-07",
+      "upper_band": "260.94848",
+      "middle_band": "253.16150",
+      "lower_band": "245.37452"
+    },
+    {
+      "datetime": "2026-04-06",
+      "upper_band": "261.80124",
+      "middle_band": "253.48050",
+      "lower_band": "245.15976"
+    },
+    {
+      "datetime": "2026-04-02",
+      "upper_band": "261.57106",
+      "middle_band": "253.41050",
+      "lower_band": "245.24994"
+    },
+    {
+      "datetime": "2026-04-01",
+      "upper_band": "262.26669",
+      "middle_band": "253.62900",
+      "lower_band": "244.99131"
+    },
+    {
+      "datetime": "2026-03-31",
+      "upper_band": "263.41512",
+      "middle_band": "253.97350",
+      "lower_band": "244.53188"
+    },
+    {
+      "datetime": "2026-03-30",
+      "upper_band": "264.82821",
+      "middle_band": "254.47150",
+      "lower_band": "244.11479"
+    },
+    {
+      "datetime": "2026-03-27",
+      "upper_band": "265.99190",
+      "middle_band": "255.37600",
+      "lower_band": "244.76009"
+    },
+    {
+      "datetime": "2026-03-26",
+      "upper_band": "266.97022",
+      "middle_band": "256.14500",
+      "lower_band": "245.31978"
+    },
+    {
+      "datetime": "2026-03-25",
+      "upper_band": "270.091105",
+      "middle_band": "257.14800",
+      "lower_band": "244.20489"
+    },
+    {
+      "datetime": "2026-03-24",
+      "upper_band": "272.96324",
+      "middle_band": "258.22850",
+      "lower_band": "243.49376"
+    },
+    {
+      "datetime": "2026-03-23",
+      "upper_band": "274.83985",
+      "middle_band": "259.25350",
+      "lower_band": "243.66715"
+    },
+    {
+      "datetime": "2026-03-20",
+      "upper_band": "275.42553",
+      "middle_band": "259.98800",
+      "lower_band": "244.55047"
+    },
+    {
+      "datetime": "2026-03-19",
+      "upper_band": "275.34306",
+      "middle_band": "260.81750",
+      "lower_band": "246.29194"
+    },
+    {
+      "datetime": "2026-03-18",
+      "upper_band": "274.87191",
+      "middle_band": "261.39850",
+      "lower_band": "247.92508"
+    },
+    {
+      "datetime": "2026-03-17",
+      "upper_band": "274.56646",
+      "middle_band": "262.11900",
+      "lower_band": "249.67154"
+    },
+    {
+      "datetime": "2026-03-16",
+      "upper_band": "274.52547",
+      "middle_band": "262.60150",
+      "lower_band": "250.67753"
+    },
+    {
+      "datetime": "2026-03-13",
+      "upper_band": "274.25013",
+      "middle_band": "262.74950",
+      "lower_band": "251.24887"
+    },
+    {
+      "datetime": "2026-03-12",
+      "upper_band": "273.29110",
+      "middle_band": "263.33000",
+      "lower_band": "253.36890"
+    },
+    {
+      "datetime": "2026-03-11",
+      "upper_band": "274.97006",
+      "middle_band": "264.31700",
+      "lower_band": "253.66394"
+    },
+    {
+      "datetime": "2026-03-10",
+      "upper_band": "276.22569",
+      "middle_band": "264.96050",
+      "lower_band": "253.69531"
+    },
+    {
+      "datetime": "2026-03-09",
+      "upper_band": "277.49280",
+      "middle_band": "265.65000",
+      "lower_band": "253.80720"
+    },
+    {
+      "datetime": "2026-03-06",
+      "upper_band": "279.26501",
+      "middle_band": "266.56200",
+      "lower_band": "253.85899"
+    },
+    {
+      "datetime": "2026-03-05",
+      "upper_band": "280.088873",
+      "middle_band": "267.48450",
+      "lower_band": "254.88013"
+    },
+    {
+      "datetime": "2026-03-04",
+      "upper_band": "281.026877",
+      "middle_band": "268.29450",
+      "lower_band": "255.56212"
+    },
+    {
+      "datetime": "2026-03-03",
+      "upper_band": "281.10208",
+      "middle_band": "268.64250",
+      "lower_band": "256.18292"
+    },
+    {
+      "datetime": "2026-03-02",
+      "upper_band": "281.22073",
+      "middle_band": "268.95550",
+      "lower_band": "256.69027"
+    },
+    {
+      "datetime": "2026-02-27",
+      "upper_band": "281.52044",
+      "middle_band": "268.69350",
+      "lower_band": "255.86656"
+    },
+    {
+      "datetime": "2026-02-26",
+      "upper_band": "281.88168",
+      "middle_band": "268.39850",
+      "lower_band": "254.91532"
+    },
+    {
+      "datetime": "2026-02-25",
+      "upper_band": "281.83934",
+      "middle_band": "267.57300",
+      "lower_band": "253.30667"
+    },
+    {
+      "datetime": "2026-02-24",
+      "upper_band": "281.24660",
+      "middle_band": "266.77500",
+      "lower_band": "252.30340"
+    },
+    {
+      "datetime": "2026-02-23",
+      "upper_band": "280.99520",
+      "middle_band": "265.93850",
+      "lower_band": "250.88180"
+    },
+    {
+      "datetime": "2026-02-20",
+      "upper_band": "281.98653",
+      "middle_band": "265.031499",
+      "lower_band": "248.076465"
+    },
+    {
+      "datetime": "2026-02-19",
+      "upper_band": "282.67136",
+      "middle_band": "264.22000",
+      "lower_band": "245.76864"
+    },
+    {
+      "datetime": "2026-02-18",
+      "upper_band": "283.34833",
+      "middle_band": "263.57350",
+      "lower_band": "243.79867"
+    },
+    {
+      "datetime": "2026-02-17",
+      "upper_band": "283.78013",
+      "middle_band": "262.69100",
+      "lower_band": "241.60188"
+    },
+    {
+      "datetime": "2026-02-13",
+      "upper_band": "283.58141",
+      "middle_band": "262.27350",
+      "lower_band": "240.96559"
+    },
+    {
+      "datetime": "2026-02-12",
+      "upper_band": "283.58078",
+      "middle_band": "262.39500",
+      "lower_band": "241.20922"
+    },
+    {
+      "datetime": "2026-02-11",
+      "upper_band": "283.51743",
+      "middle_band": "262.30650",
+      "lower_band": "241.095569"
+    },
+    {
+      "datetime": "2026-02-10",
+      "upper_band": "281.91421",
+      "middle_band": "261.58400",
+      "lower_band": "241.25378"
+    },
+    {
+      "datetime": "2026-02-09",
+      "upper_band": "280.47285",
+      "middle_band": "260.91250",
+      "lower_band": "241.35215"
+    },
+    {
+      "datetime": "2026-02-06",
+      "upper_band": "278.67507",
+      "middle_band": "260.15000",
+      "lower_band": "241.62492"
+    },
+    {
+      "datetime": "2026-02-05",
+      "upper_band": "275.78516",
+      "middle_band": "259.19600",
+      "lower_band": "242.60684"
+    },
+    {
+      "datetime": "2026-02-04",
+      "upper_band": "273.15329",
+      "middle_band": "258.41700",
+      "lower_band": "243.68070"
+    },
+    {
+      "datetime": "2026-02-03",
+      "upper_band": "270.077578",
+      "middle_band": "257.71050",
+      "lower_band": "245.34342"
+    },
+    {
+      "datetime": "2026-02-02",
+      "upper_band": "269.57571",
+      "middle_band": "257.59950",
+      "lower_band": "245.62328"
+    },
+    {
+      "datetime": "2026-01-30",
+      "upper_band": "269.83900",
+      "middle_band": "257.64950",
+      "lower_band": "245.46000"
+    },
+    {
+      "datetime": "2026-01-29",
+      "upper_band": "271.93483",
+      "middle_band": "258.26850",
+      "lower_band": "244.60216"
+    },
+    {
+      "datetime": "2026-01-28",
+      "upper_band": "274.12320",
+      "middle_band": "259.0084961",
+      "lower_band": "243.89379"
+    },
+    {
+      "datetime": "2026-01-27",
+      "upper_band": "276.23471",
+      "middle_band": "259.87450",
+      "lower_band": "243.51429"
+    },
+    {
+      "datetime": "2026-01-26",
+      "upper_band": "277.99303",
+      "middle_band": "260.63100",
+      "lower_band": "243.26896"
+    },
+    {
+      "datetime": "2026-01-23",
+      "upper_band": "279.64354",
+      "middle_band": "261.55100",
+      "lower_band": "243.45845"
+    },
+    {
+      "datetime": "2026-01-22",
+      "upper_band": "280.32498",
+      "middle_band": "262.76700",
+      "lower_band": "245.20901"
+    },
+    {
+      "datetime": "2026-01-21",
+      "upper_band": "280.48275",
+      "middle_band": "263.89800",
+      "lower_band": "247.31324"
+    },
+    {
+      "datetime": "2026-01-20",
+      "upper_band": "280.51509",
+      "middle_band": "265.19900",
+      "lower_band": "249.88290"
+    },
+    {
+      "datetime": "2026-01-16",
+      "upper_band": "279.48955",
+      "middle_band": "266.47350",
+      "lower_band": "253.45745"
+    },
+    {
+      "datetime": "2026-01-15",
+      "upper_band": "279.47773",
+      "middle_band": "267.28900",
+      "lower_band": "255.10026"
+    },
+    {
+      "datetime": "2026-01-14",
+      "upper_band": "279.94578",
+      "middle_band": "268.10900",
+      "lower_band": "256.27222"
+    },
+    {
+      "datetime": "2026-01-13",
+      "upper_band": "280.30685",
+      "middle_band": "268.81650",
+      "lower_band": "257.32614"
+    },
+    {
+      "datetime": "2026-01-12",
+      "upper_band": "281.29296",
+      "middle_band": "269.67800",
+      "lower_band": "258.063033"
+    },
+    {
+      "datetime": "2026-01-09",
+      "upper_band": "281.87716",
+      "middle_band": "270.56700",
+      "lower_band": "259.25683"
+    },
+    {
+      "datetime": "2026-01-08",
+      "upper_band": "282.14733",
+      "middle_band": "271.53750",
+      "lower_band": "260.92767"
+    },
+    {
+      "datetime": "2026-01-07",
+      "upper_band": "281.63188",
+      "middle_band": "272.44450",
+      "lower_band": "263.25711"
+    },
+    {
+      "datetime": "2026-01-06",
+      "upper_band": "280.93189",
+      "middle_band": "273.32250",
+      "lower_band": "265.71310"
+    },
+    {
+      "datetime": "2026-01-05",
+      "upper_band": "280.23680",
+      "middle_band": "274.14350",
+      "lower_band": "268.050200"
+    },
+    {
+      "datetime": "2026-01-02",
+      "upper_band": "280.68432",
+      "middle_band": "274.81550",
+      "lower_band": "268.94668"
+    },
+    {
+      "datetime": "2025-12-31",
+      "upper_band": "282.34612",
+      "middle_band": "275.47250",
+      "lower_band": "268.59888"
+    },
+    {
+      "datetime": "2025-12-30",
+      "upper_band": "284.28567",
+      "middle_band": "276.18900",
+      "lower_band": "268.092326"
+    },
+    {
+      "datetime": "2025-12-29",
+      "upper_band": "285.18537",
+      "middle_band": "276.69000",
+      "lower_band": "268.19463"
+    },
+    {
+      "datetime": "2025-12-26",
+      "upper_band": "285.37826",
+      "middle_band": "276.94450",
+      "lower_band": "268.51073"
+    },
+    {
+      "datetime": "2025-12-24",
+      "upper_band": "285.42949",
+      "middle_band": "277.15200",
+      "lower_band": "268.87451"
+    },
+    {
+      "datetime": "2025-12-23",
+      "upper_band": "285.44571",
+      "middle_band": "277.31000",
+      "lower_band": "269.17429"
+    },
+    {
+      "datetime": "2025-12-22",
+      "upper_band": "285.33331",
+      "middle_band": "277.48800",
+      "lower_band": "269.64269"
+    },
+    {
+      "datetime": "2025-12-19",
+      "upper_band": "285.27574",
+      "middle_band": "277.51400",
+      "lower_band": "269.75226"
+    },
+    {
+      "datetime": "2025-12-18",
+      "upper_band": "286.20469",
+      "middle_band": "277.14300",
+      "lower_band": "268.081306"
+    },
+    {
+      "datetime": "2025-12-17",
+      "upper_band": "286.54323",
+      "middle_band": "276.96150",
+      "lower_band": "267.37976"
+    },
+    {
+      "datetime": "2025-12-16",
+      "upper_band": "286.96412",
+      "middle_band": "276.74150",
+      "lower_band": "266.51888"
+    },
+    {
+      "datetime": "2025-12-15",
+      "upper_band": "287.35265",
+      "middle_band": "276.38400",
+      "lower_band": "265.41535"
+    },
+    {
+      "datetime": "2025-12-12",
+      "upper_band": "287.36276",
+      "middle_band": "276.29900",
+      "lower_band": "265.23525"
+    },
+    {
+      "datetime": "2025-12-11",
+      "upper_band": "287.14919",
+      "middle_band": "276.032501",
+      "lower_band": "264.91581"
+    },
+    {
+      "datetime": "2025-12-10",
+      "upper_band": "286.93501",
+      "middle_band": "275.80450",
+      "lower_band": "264.67399"
+    },
+    {
+      "datetime": "2025-12-09",
+      "upper_band": "286.67582",
+      "middle_band": "275.62800",
+      "lower_band": "264.58018"
+    },
+    {
+      "datetime": "2025-12-08",
+      "upper_band": "286.58312",
+      "middle_band": "275.24050",
+      "lower_band": "263.89788"
+    },
+    {
+      "datetime": "2025-12-05",
+      "upper_band": "286.41131",
+      "middle_band": "274.76950",
+      "lower_band": "263.12769"
+    },
+    {
+      "datetime": "2025-12-04",
+      "upper_band": "286.0024097",
+      "middle_band": "274.31900",
+      "lower_band": "262.63559"
+    },
+    {
+      "datetime": "2025-12-03",
+      "upper_band": "285.22500",
+      "middle_band": "273.79100",
+      "lower_band": "262.35701"
+    },
+    {
+      "datetime": "2025-12-02",
+      "upper_band": "283.57824",
+      "middle_band": "273.085501",
+      "lower_band": "262.59276"
+    },
+    {
+      "datetime": "2025-12-01",
+      "upper_band": "280.95038",
+      "middle_band": "272.22850",
+      "lower_band": "263.50662"
+    },
+    {
+      "datetime": "2025-11-28",
+      "upper_band": "278.76860",
+      "middle_band": "271.59200",
+      "lower_band": "264.41540"
+    },
+    {
+      "datetime": "2025-11-26",
+      "upper_band": "277.57719",
+      "middle_band": "271.21950",
+      "lower_band": "264.86181"
+    },
+    {
+      "datetime": "2025-11-25",
+      "upper_band": "276.50597",
+      "middle_band": "270.82700",
+      "lower_band": "265.14803"
+    },
+    {
+      "datetime": "2025-11-24",
+      "upper_band": "275.40201",
+      "middle_band": "270.42850",
+      "lower_band": "265.45499"
+    },
+    {
+      "datetime": "2025-11-21",
+      "upper_band": "274.39999",
+      "middle_band": "270.073000",
+      "lower_band": "265.74601"
+    },
+    {
+      "datetime": "2025-11-20",
+      "upper_band": "274.93957",
+      "middle_band": "269.63950",
+      "lower_band": "264.33943"
+    },
+    {
+      "datetime": "2025-11-19",
+      "upper_band": "276.057808",
+      "middle_band": "269.30600",
+      "lower_band": "262.55419"
+    },
+    {
+      "datetime": "2025-11-18",
+      "upper_band": "277.048166",
+      "middle_band": "268.80050",
+      "lower_band": "260.55283"
+    },
+    {
+      "datetime": "2025-11-17",
+      "upper_band": "277.21044",
+      "middle_band": "268.56700",
+      "lower_band": "259.92356"
+    },
+    {
+      "datetime": "2025-11-14",
+      "upper_band": "277.37230",
+      "middle_band": "268.30600",
+      "lower_band": "259.23970"
+    },
+    {
+      "datetime": "2025-11-13",
+      "upper_band": "278.52869",
+      "middle_band": "267.30000",
+      "lower_band": "256.071307"
+    },
+    {
+      "datetime": "2025-11-12",
+      "upper_band": "279.88144",
+      "middle_band": "266.024998",
+      "lower_band": "252.16856"
+    },
+    {
+      "datetime": "2025-11-11",
+      "upper_band": "280.0096367",
+      "middle_band": "264.81850",
+      "lower_band": "249.62736"
+    },
+    {
+      "datetime": "2025-11-10",
+      "upper_band": "279.55618",
+      "middle_band": "263.44450",
+      "lower_band": "247.33282"
+    },
+    {
+      "datetime": "2025-11-07",
+      "upper_band": "279.60453",
+      "middle_band": "262.35600",
+      "lower_band": "245.10747"
+    },
+    {
+      "datetime": "2025-11-06",
+      "upper_band": "279.71732",
+      "middle_band": "261.19600",
+      "lower_band": "242.67468"
+    },
+    {
+      "datetime": "2025-11-05",
+      "upper_band": "278.74264",
+      "middle_band": "260.40950",
+      "lower_band": "242.076360"
+    },
+    {
+      "datetime": "2025-11-04",
+      "upper_band": "277.60472",
+      "middle_band": "259.80550",
+      "lower_band": "242.0062798"
+    },
+    {
+      "datetime": "2025-11-03",
+      "upper_band": "276.33901",
+      "middle_band": "259.12750",
+      "lower_band": "241.91599"
+    },
+    {
+      "datetime": "2025-10-31",
+      "upper_band": "275.12893",
+      "middle_band": "258.50950",
+      "lower_band": "241.89006"
+    },
+    {
+      "datetime": "2025-10-30",
+      "upper_band": "273.59531",
+      "middle_band": "257.89200",
+      "lower_band": "242.18869"
+    },
+    {
+      "datetime": "2025-10-29",
+      "upper_band": "271.60697",
+      "middle_band": "257.17850",
+      "lower_band": "242.75003"
+    },
+    {
+      "datetime": "2025-10-28",
+      "upper_band": "269.70948",
+      "middle_band": "256.46600",
+      "lower_band": "243.22251"
+    },
+    {
+      "datetime": "2025-10-27",
+      "upper_band": "267.68814",
+      "middle_band": "255.74750",
+      "lower_band": "243.80686"
+    },
+    {
+      "datetime": "2025-10-24",
+      "upper_band": "265.35964",
+      "middle_band": "255.028499",
+      "lower_band": "244.69736"
+    },
+    {
+      "datetime": "2025-10-23",
+      "upper_band": "264.36032",
+      "middle_band": "254.66050",
+      "lower_band": "244.96068"
+    },
+    {
+      "datetime": "2025-10-22",
+      "upper_band": "264.019688",
+      "middle_band": "254.52500",
+      "lower_band": "245.030311"
+    },
+    {
+      "datetime": "2025-10-21",
+      "upper_band": "263.58134",
+      "middle_band": "254.21800",
+      "lower_band": "244.85465"
+    },
+    {
+      "datetime": "2025-10-20",
+      "upper_band": "262.30737",
+      "middle_band": "253.80100",
+      "lower_band": "245.29463"
+    },
+    {
+      "datetime": "2025-10-17",
+      "upper_band": "261.15944",
+      "middle_band": "253.49300",
+      "lower_band": "245.82656"
+    },
+    {
+      "datetime": "2025-10-16",
+      "upper_band": "261.56786",
+      "middle_band": "253.15350",
+      "lower_band": "244.73914"
+    },
+    {
+      "datetime": "2025-10-15",
+      "upper_band": "263.16478",
+      "middle_band": "252.67500",
+      "lower_band": "242.18522"
+    },
+    {
+      "datetime": "2025-10-14",
+      "upper_band": "264.16565",
+      "middle_band": "252.15750",
+      "lower_band": "240.14935"
+    },
+    {
+      "datetime": "2025-10-13",
+      "upper_band": "265.042959",
+      "middle_band": "251.67650",
+      "lower_band": "238.31004"
+    },
+    {
+      "datetime": "2025-10-10",
+      "upper_band": "265.93031",
+      "middle_band": "251.12850",
+      "lower_band": "236.32668"
+    },
+    {
+      "datetime": "2025-10-09",
+      "upper_band": "266.97500",
+      "middle_band": "250.56850",
+      "lower_band": "234.16200"
+    },
+    {
+      "datetime": "2025-10-08",
+      "upper_band": "267.95198",
+      "middle_band": "249.36800",
+      "lower_band": "230.78402"
+    },
+    {
+      "datetime": "2025-10-07",
+      "upper_band": "268.35758",
+      "middle_band": "247.80450",
+      "lower_band": "227.25142"
+    },
+    {
+      "datetime": "2025-10-06",
+      "upper_band": "267.64278",
+      "middle_band": "246.69800",
+      "lower_band": "225.75322"
+    },
+    {
+      "datetime": "2025-10-03",
+      "upper_band": "266.51151",
+      "middle_band": "245.75750",
+      "lower_band": "225.0034901"
+    },
+    {
+      "datetime": "2025-10-02",
+      "upper_band": "264.95712",
+      "middle_band": "244.84100",
+      "lower_band": "224.72488"
+    },
+    {
+      "datetime": "2025-10-01",
+      "upper_band": "263.37883",
+      "middle_band": "243.97350",
+      "lower_band": "224.56817"
+    },
+    {
+      "datetime": "2025-09-30",
+      "upper_band": "261.92342",
+      "middle_band": "243.12450",
+      "lower_band": "224.32558"
+    },
+    {
+      "datetime": "2025-09-29",
+      "upper_band": "260.76431",
+      "middle_band": "241.87900",
+      "lower_band": "222.99369"
+    },
+    {
+      "datetime": "2025-09-26",
+      "upper_band": "259.18054",
+      "middle_band": "240.76450",
+      "lower_band": "222.34846"
+    },
+    {
+      "datetime": "2025-09-25",
+      "upper_band": "257.060191",
+      "middle_band": "239.61950",
+      "lower_band": "222.17881"
+    },
+    {
+      "datetime": "2025-09-24",
+      "upper_band": "254.24955",
+      "middle_band": "238.30050",
+      "lower_band": "222.35145"
+    },
+    {
+      "datetime": "2025-09-23",
+      "upper_band": "252.18363",
+      "middle_band": "237.15050",
+      "lower_band": "222.11737"
+    },
+    {
+      "datetime": "2025-09-22",
+      "upper_band": "249.15877",
+      "middle_band": "235.78700",
+      "lower_band": "222.41523"
+    },
+    {
+      "datetime": "2025-09-19",
+      "upper_band": "244.43626",
+      "middle_band": "234.37100",
+      "lower_band": "224.30574"
+    },
+    {
+      "datetime": "2025-09-18",
+      "upper_band": "242.84021",
+      "middle_band": "233.34100",
+      "lower_band": "223.84179"
+    },
+    {
+      "datetime": "2025-09-17",
+      "upper_band": "242.51757",
+      "middle_band": "232.74750",
+      "lower_band": "222.97743"
+    },
+    {
+      "datetime": "2025-09-16",
+      "upper_band": "241.70186",
+      "middle_band": "232.32600",
+      "lower_band": "222.95014"
+    },
+    {
+      "datetime": "2025-09-15",
+      "upper_band": "240.96347",
+      "middle_band": "231.96300",
+      "lower_band": "222.96253"
+    },
+    {
+      "datetime": "2025-09-12",
+      "upper_band": "240.44176",
+      "middle_band": "231.70750",
+      "lower_band": "222.97324"
+    },
+    {
+      "datetime": "2025-09-11",
+      "upper_band": "240.32542",
+      "middle_band": "231.64300",
+      "lower_band": "222.96058"
+    },
+    {
+      "datetime": "2025-09-10",
+      "upper_band": "240.48696",
+      "middle_band": "231.80800",
+      "lower_band": "223.12904"
+    },
+    {
+      "datetime": "2025-09-09",
+      "upper_band": "240.38533",
+      "middle_band": "231.95100",
+      "lower_band": "223.51667"
+    },
+    {
+      "datetime": "2025-09-08",
+      "upper_band": "240.19629",
+      "middle_band": "231.59250",
+      "lower_band": "222.98871"
+    },
+    {
+      "datetime": "2025-09-05",
+      "upper_band": "239.31442",
+      "middle_band": "231.16600",
+      "lower_band": "223.017574"
+    },
+    {
+      "datetime": "2025-09-04",
+      "upper_band": "238.71541",
+      "middle_band": "230.18300",
+      "lower_band": "221.65059"
+    },
+    {
+      "datetime": "2025-09-03",
+      "upper_band": "239.088235",
+      "middle_band": "228.85650",
+      "lower_band": "218.62476"
+    },
+    {
+      "datetime": "2025-09-02",
+      "upper_band": "241.50491",
+      "middle_band": "227.078999",
+      "lower_band": "212.65309"
+    },
+    {
+      "datetime": "2025-08-29",
+      "upper_band": "243.43453",
+      "middle_band": "225.76050",
+      "lower_band": "208.086473"
+    },
+    {
+      "datetime": "2025-08-28",
+      "upper_band": "244.38977",
+      "middle_band": "224.27250",
+      "lower_band": "204.15523"
+    },
+    {
+      "datetime": "2025-08-27",
+      "upper_band": "244.011512",
+      "middle_band": "223.023000",
+      "lower_band": "202.034487"
+    },
+    {
+      "datetime": "2025-08-26",
+      "upper_band": "243.48745",
+      "middle_band": "221.95100",
+      "lower_band": "200.41455"
+    },
+    {
+      "datetime": "2025-08-25",
+      "upper_band": "242.78721",
+      "middle_band": "221.049000",
+      "lower_band": "199.31079"
+    },
+    {
+      "datetime": "2025-08-22",
+      "upper_band": "242.14573",
+      "middle_band": "220.39350",
+      "lower_band": "198.64127"
+    },
+    {
+      "datetime": "2025-08-21",
+      "upper_band": "241.35279",
+      "middle_band": "219.69950",
+      "lower_band": "198.046208"
+    },
+    {
+      "datetime": "2025-08-20",
+      "upper_band": "240.80515",
+      "middle_band": "219.14250",
+      "lower_band": "197.47985"
+    },
+    {
+      "datetime": "2025-08-19",
+      "upper_band": "240.076612",
+      "middle_band": "218.54950",
+      "lower_band": "197.022389"
+    },
+    {
+      "datetime": "2025-08-18",
+      "upper_band": "238.60770",
+      "middle_band": "217.74150",
+      "lower_band": "196.87530"
+    },
+    {
+      "datetime": "2025-08-15",
+      "upper_band": "236.89509",
+      "middle_band": "216.82100",
+      "lower_band": "196.74691"
+    },
+    {
+      "datetime": "2025-08-14",
+      "upper_band": "234.81478",
+      "middle_band": "215.80050",
+      "lower_band": "196.78622"
+    },
+    {
+      "datetime": "2025-08-13",
+      "upper_band": "232.13777",
+      "middle_band": "214.66250",
+      "lower_band": "197.18723"
+    },
+    {
+      "datetime": "2025-08-12",
+      "upper_band": "228.81334",
+      "middle_band": "213.50400",
+      "lower_band": "198.19466"
+    },
+    {
+      "datetime": "2025-08-11",
+      "upper_band": "225.96328",
+      "middle_band": "212.47700",
+      "lower_band": "198.99072"
+    },
+    {
+      "datetime": "2025-08-08",
+      "upper_band": "223.30378",
+      "middle_band": "211.54900",
+      "lower_band": "199.79423"
+    },
+    {
+      "datetime": "2025-08-07",
+      "upper_band": "219.096514",
+      "middle_band": "210.63950",
+      "lower_band": "202.18249"
+    },
+    {
+      "datetime": "2025-08-06",
+      "upper_band": "217.60228",
+      "middle_band": "210.25850",
+      "lower_band": "202.91472"
+    },
+    {
+      "datetime": "2025-08-05",
+      "upper_band": "217.38157",
+      "middle_band": "210.15300",
+      "lower_band": "202.92444"
+    },
+    {
+      "datetime": "2025-08-04",
+      "upper_band": "216.93325",
+      "middle_band": "210.50750",
+      "lower_band": "204.081748"
+    },
+    {
+      "datetime": "2025-08-01",
+      "upper_band": "216.37563",
+      "middle_band": "210.83750",
+      "lower_band": "205.29937"
+    },
+    {
+      "datetime": "2025-07-31",
+      "upper_band": "215.46895",
+      "middle_band": "211.39600",
+      "lower_band": "207.32305"
+    },
+    {
+      "datetime": "2025-07-30",
+      "upper_band": "215.33302",
+      "middle_band": "211.63950",
+      "lower_band": "207.94598"
+    },
+    {
+      "datetime": "2025-07-29",
+      "upper_band": "215.47718",
+      "middle_band": "211.57800",
+      "lower_band": "207.67882"
+    },
+    {
+      "datetime": "2025-07-28",
+      "upper_band": "216.071436",
+      "middle_band": "211.27300",
+      "lower_band": "206.47456"
+    },
+    {
+      "datetime": "2025-07-25",
+      "upper_band": "216.99473",
+      "middle_band": "210.62450",
+      "lower_band": "204.25427"
+    },
+    {
+      "datetime": "2025-07-24",
+      "upper_band": "217.41874",
+      "middle_band": "209.98050",
+      "lower_band": "202.54226"
+    },
+    {
+      "datetime": "2025-07-23",
+      "upper_band": "217.44287",
+      "middle_band": "209.37050",
+      "lower_band": "201.29813"
+    },
+    {
+      "datetime": "2025-07-22",
+      "upper_band": "217.34581",
+      "middle_band": "208.67800",
+      "lower_band": "200.010188"
+    },
+    {
+      "datetime": "2025-07-21",
+      "upper_band": "216.82068",
+      "middle_band": "208.033000",
+      "lower_band": "199.24532"
+    },
+    {
+      "datetime": "2025-07-18",
+      "upper_band": "216.50571",
+      "middle_band": "207.45900",
+      "lower_band": "198.41229"
+    },
+    {
+      "datetime": "2025-07-17",
+      "upper_band": "216.75959",
+      "middle_band": "206.72900",
+      "lower_band": "196.69841"
+    },
+    {
+      "datetime": "2025-07-16",
+      "upper_band": "217.0087230",
+      "middle_band": "206.010001",
+      "lower_band": "195.011278"
+    },
+    {
+      "datetime": "2025-07-15",
+      "upper_band": "216.72215",
+      "middle_band": "205.42300",
+      "lower_band": "194.12385"
+    },
+    {
+      "datetime": "2025-07-14",
+      "upper_band": "216.59899",
+      "middle_band": "204.79000",
+      "lower_band": "192.98101"
+    },
+    {
+      "datetime": "2025-07-11",
+      "upper_band": "216.23037",
+      "middle_band": "204.31900",
+      "lower_band": "192.40763"
+    },
+    {
+      "datetime": "2025-07-10",
+      "upper_band": "215.41001",
+      "middle_band": "203.70000",
+      "lower_band": "191.98999"
+    },
+    {
+      "datetime": "2025-07-09",
+      "upper_band": "214.22276",
+      "middle_band": "203.21300",
+      "lower_band": "192.20324"
+    },
+    {
+      "datetime": "2025-07-08",
+      "upper_band": "213.13667",
+      "middle_band": "202.72850",
+      "lower_band": "192.32032"
+    },
+    {
+      "datetime": "2025-07-07",
+      "upper_band": "212.30525",
+      "middle_band": "202.42400",
+      "lower_band": "192.54275"
+    },
+    {
+      "datetime": "2025-07-03",
+      "upper_band": "211.23626",
+      "middle_band": "201.95800",
+      "lower_band": "192.67974"
+    },
+    {
+      "datetime": "2025-07-02",
+      "upper_band": "209.050946",
+      "middle_band": "201.42150",
+      "lower_band": "193.79205"
+    },
+    {
+      "datetime": "2025-07-01",
+      "upper_band": "206.77415",
+      "middle_band": "200.96300",
+      "lower_band": "195.15185"
+    },
+    {
+      "datetime": "2025-06-30",
+      "upper_band": "205.56616",
+      "middle_band": "200.65700",
+      "lower_band": "195.74784"
+    },
+    {
+      "datetime": "2025-06-27",
+      "upper_band": "204.89603",
+      "middle_band": "200.44100",
+      "lower_band": "195.98598"
+    },
+    {
+      "datetime": "2025-06-26",
+      "upper_band": "204.83434",
+      "middle_band": "200.38450",
+      "lower_band": "195.93467"
+    },
+    {
+      "datetime": "2025-06-25",
+      "upper_band": "204.79646",
+      "middle_band": "200.35550",
+      "lower_band": "195.91454"
+    },
+    {
+      "datetime": "2025-06-24",
+      "upper_band": "204.69459",
+      "middle_band": "200.28800",
+      "lower_band": "195.88141"
+    },
+    {
+      "datetime": "2025-06-23",
+      "upper_band": "204.95595",
+      "middle_band": "200.036501",
+      "lower_band": "195.11705"
+    },
+    {
+      "datetime": "2025-06-20",
+      "upper_band": "204.94100",
+      "middle_band": "200.029501",
+      "lower_band": "195.11801"
+    },
+    {
+      "datetime": "2025-06-18",
+      "upper_band": "205.061114",
+      "middle_band": "200.084000",
+      "lower_band": "195.10689"
+    },
+    {
+      "datetime": "2025-06-17",
+      "upper_band": "206.11544",
+      "middle_band": "200.59800",
+      "lower_band": "195.080563"
+    },
+    {
+      "datetime": "2025-06-16",
+      "upper_band": "207.35321",
+      "middle_band": "201.25500",
+      "lower_band": "195.15679"
+    },
+    {
+      "datetime": "2025-06-13",
+      "upper_band": "209.24221",
+      "middle_band": "201.89700",
+      "lower_band": "194.55179"
+    },
+    {
+      "datetime": "2025-06-12",
+      "upper_band": "210.64825",
+      "middle_band": "202.64700",
+      "lower_band": "194.64575"
+    },
+    {
+      "datetime": "2025-06-11",
+      "upper_band": "212.17321",
+      "middle_band": "203.30350",
+      "lower_band": "194.43379"
+    },
+    {
+      "datetime": "2025-06-10",
+      "upper_band": "213.55621",
+      "middle_band": "204.011000",
+      "lower_band": "194.46579"
+    },
+    {
+      "datetime": "2025-06-09",
+      "upper_band": "214.38108",
+      "middle_band": "204.41700",
+      "lower_band": "194.45291"
+    },
+    {
+      "datetime": "2025-06-06",
+      "upper_band": "214.48709",
+      "middle_band": "204.27100",
+      "lower_band": "194.054911"
+    },
+    {
+      "datetime": "2025-06-05",
+      "upper_band": "214.58561",
+      "middle_band": "203.94950",
+      "lower_band": "193.31339"
+    },
+    {
+      "datetime": "2025-06-04",
+      "upper_band": "214.80243",
+      "middle_band": "203.73050",
+      "lower_band": "192.65857"
+    },
+    {
+      "datetime": "2025-06-03",
+      "upper_band": "214.81485",
+      "middle_band": "203.51500",
+      "lower_band": "192.21514"
+    },
+    {
+      "datetime": "2025-06-02",
+      "upper_band": "214.77472",
+      "middle_band": "203.29600",
+      "lower_band": "191.81728"
+    },
+    {
+      "datetime": "2025-05-30",
+      "upper_band": "214.96598",
+      "middle_band": "203.47850",
+      "lower_band": "191.99102"
+    },
+    {
+      "datetime": "2025-05-29",
+      "upper_band": "216.28380",
+      "middle_band": "204.10200",
+      "lower_band": "191.92019"
+    },
+    {
+      "datetime": "2025-05-28",
+      "upper_band": "217.27856",
+      "middle_band": "204.72950",
+      "lower_band": "192.18044"
+    },
+    {
+      "datetime": "2025-05-27",
+      "upper_band": "217.95756",
+      "middle_band": "205.26900",
+      "lower_band": "192.58044"
+    },
+    {
+      "datetime": "2025-05-23",
+      "upper_band": "218.40038",
+      "middle_band": "205.76550",
+      "lower_band": "193.13062"
+    },
+    {
+      "datetime": "2025-05-22",
+      "upper_band": "218.21830",
+      "middle_band": "206.46600",
+      "lower_band": "194.71370"
+    },
+    {
+      "datetime": "2025-05-21",
+      "upper_band": "218.35496",
+      "middle_band": "206.81650",
+      "lower_band": "195.27804"
+    },
+    {
+      "datetime": "2025-05-20",
+      "upper_band": "218.32566",
+      "middle_band": "206.94200",
+      "lower_band": "195.55834"
+    },
+    {
+      "datetime": "2025-05-19",
+      "upper_band": "218.39503",
+      "middle_band": "206.58600",
+      "lower_band": "194.77697"
+    },
+    {
+      "datetime": "2025-05-16",
+      "upper_band": "218.92377",
+      "middle_band": "205.80500",
+      "lower_band": "192.68623"
+    },
+    {
+      "datetime": "2025-05-15",
+      "upper_band": "218.49576",
+      "middle_band": "205.091000",
+      "lower_band": "191.68624"
+    },
+    {
+      "datetime": "2025-05-14",
+      "upper_band": "218.090842",
+      "middle_band": "204.23200",
+      "lower_band": "190.37316"
+    },
+    {
+      "datetime": "2025-05-13",
+      "upper_band": "217.093697",
+      "middle_band": "203.72250",
+      "lower_band": "190.35130"
+    },
+    {
+      "datetime": "2025-05-12",
+      "upper_band": "215.89211",
+      "middle_band": "203.20200",
+      "lower_band": "190.51189"
+    },
+    {
+      "datetime": "2025-05-09",
+      "upper_band": "214.94054",
+      "middle_band": "202.57000",
+      "lower_band": "190.19947"
+    },
+    {
+      "datetime": "2025-05-08",
+      "upper_band": "215.52985",
+      "middle_band": "202.16450",
+      "lower_band": "188.79915"
+    },
+    {
+      "datetime": "2025-05-07",
+      "upper_band": "215.51562",
+      "middle_band": "202.23250",
+      "lower_band": "188.94939"
+    },
+    {
+      "datetime": "2025-05-06",
+      "upper_band": "219.51697",
+      "middle_band": "201.041001",
+      "lower_band": "182.56503"
+    },
+    {
+      "datetime": "2025-05-05",
+      "upper_band": "220.53196",
+      "middle_band": "200.18850",
+      "lower_band": "179.84504"
+    },
+    {
+      "datetime": "2025-05-02",
+      "upper_band": "220.64639",
+      "middle_band": "199.66300",
+      "lower_band": "178.67961"
+    },
+    {
+      "datetime": "2025-05-01",
+      "upper_band": "220.44221",
+      "middle_band": "199.55500",
+      "lower_band": "178.66779"
+    },
+    {
+      "datetime": "2025-04-30",
+      "upper_band": "222.79257",
+      "middle_band": "200.083501",
+      "lower_band": "177.37444"
+    },
+    {
+      "datetime": "2025-04-29",
+      "upper_band": "224.91835",
+      "middle_band": "200.61800",
+      "lower_band": "176.31765"
+    },
+    {
+      "datetime": "2025-04-28",
+      "upper_band": "226.84336",
+      "middle_band": "201.16400",
+      "lower_band": "175.48464"
+    },
+    {
+      "datetime": "2025-04-25",
+      "upper_band": "227.98555",
+      "middle_band": "201.55200",
+      "lower_band": "175.11845"
+    },
+    {
+      "datetime": "2025-04-24",
+      "upper_band": "230.28238",
+      "middle_band": "202.28050",
+      "lower_band": "174.27862"
+    },
+    {
+      "datetime": "2025-04-23",
+      "upper_band": "232.077236",
+      "middle_band": "202.93850",
+      "lower_band": "173.79977"
+    },
+    {
+      "datetime": "2025-04-22",
+      "upper_band": "234.41600",
+      "middle_band": "203.89600",
+      "lower_band": "173.37600"
+    },
+    {
+      "datetime": "2025-04-21",
+      "upper_band": "236.25503",
+      "middle_band": "204.94550",
+      "lower_band": "173.63597"
+    },
+    {
+      "datetime": "2025-04-17",
+      "upper_band": "237.53326",
+      "middle_band": "206.20100",
+      "lower_band": "174.86874"
+    },
+    {
+      "datetime": "2025-04-16",
+      "upper_band": "238.27003",
+      "middle_band": "207.057001",
+      "lower_band": "175.84398"
+    },
+    {
+      "datetime": "2025-04-15",
+      "upper_band": "238.93643",
+      "middle_band": "208.10550",
+      "lower_band": "177.27457"
+    },
+    {
+      "datetime": "2025-04-14",
+      "upper_band": "239.39856",
+      "middle_band": "208.63300",
+      "lower_band": "177.86745"
+    },
+    {
+      "datetime": "2025-04-11",
+      "upper_band": "239.92326",
+      "middle_band": "209.20700",
+      "lower_band": "178.49074"
+    },
+    {
+      "datetime": "2025-04-10",
+      "upper_band": "240.31132",
+      "middle_band": "209.97400",
+      "lower_band": "179.63668"
+    },
+    {
+      "datetime": "2025-04-09",
+      "upper_band": "239.92301",
+      "middle_band": "210.93700",
+      "lower_band": "181.95099"
+    },
+    {
+      "datetime": "2025-04-08",
+      "upper_band": "240.39147",
+      "middle_band": "211.84350",
+      "lower_band": "183.29554"
+    },
+    {
+      "datetime": "2025-04-07",
+      "upper_band": "236.55545",
+      "middle_band": "214.26450",
+      "lower_band": "191.97356"
+    },
+    {
+      "datetime": "2025-04-04",
+      "upper_band": "233.75302",
+      "middle_band": "216.56550",
+      "lower_band": "199.37798"
+    },
+    {
+      "datetime": "2025-04-03",
+      "upper_band": "233.66441",
+      "middle_band": "219.10000",
+      "lower_band": "204.53559"
+    },
+    {
+      "datetime": "2025-04-02",
+      "upper_band": "234.98458",
+      "middle_band": "220.70700",
+      "lower_band": "206.42942"
+    },
+    {
+      "datetime": "2025-04-01",
+      "upper_band": "236.97167",
+      "middle_band": "221.29950",
+      "lower_band": "205.62733"
+    },
+    {
+      "datetime": "2025-03-31",
+      "upper_band": "238.85068",
+      "middle_band": "221.93650",
+      "lower_band": "205.022323"
+    },
+    {
+      "datetime": "2025-03-28",
+      "upper_band": "241.044172",
+      "middle_band": "222.73150",
+      "lower_band": "204.41883"
+    },
+    {
+      "datetime": "2025-03-27",
+      "upper_band": "243.87796",
+      "middle_band": "223.92850",
+      "lower_band": "203.97904"
+    },
+    {
+      "datetime": "2025-03-26",
+      "upper_band": "245.38393",
+      "middle_band": "224.60100",
+      "lower_band": "203.81807"
+    },
+    {
+      "datetime": "2025-03-25",
+      "upper_band": "247.36376",
+      "middle_band": "225.54250",
+      "lower_band": "203.72124"
+    },
+    {
+      "datetime": "2025-03-24",
+      "upper_band": "250.42469",
+      "middle_band": "226.70700",
+      "lower_band": "202.98931"
+    },
+    {
+      "datetime": "2025-03-21",
+      "upper_band": "253.15726",
+      "middle_band": "228.025500",
+      "lower_band": "202.89374"
+    },
+    {
+      "datetime": "2025-03-20",
+      "upper_band": "255.20715",
+      "middle_band": "229.38950",
+      "lower_band": "203.57185"
+    },
+    {
+      "datetime": "2025-03-19",
+      "upper_band": "256.74007",
+      "middle_band": "230.97600",
+      "lower_band": "205.21193"
+    },
+    {
+      "datetime": "2025-03-18",
+      "upper_band": "257.83647",
+      "middle_band": "232.45750",
+      "lower_band": "207.078526"
+    },
+    {
+      "datetime": "2025-03-17",
+      "upper_band": "258.22711",
+      "middle_band": "234.046500",
+      "lower_band": "209.86589"
+    },
+    {
+      "datetime": "2025-03-14",
+      "upper_band": "258.31944",
+      "middle_band": "235.57650",
+      "lower_band": "212.83356"
+    },
+    {
+      "datetime": "2025-03-13",
+      "upper_band": "257.44567",
+      "middle_band": "236.97850",
+      "lower_band": "216.51133"
+    },
+    {
+      "datetime": "2025-03-12",
+      "upper_band": "254.53901",
+      "middle_band": "238.33800",
+      "lower_band": "222.13699"
+    },
+    {
+      "datetime": "2025-03-11",
+      "upper_band": "252.36133",
+      "middle_band": "239.12000",
+      "lower_band": "225.87867"
+    },
+    {
+      "datetime": "2025-03-10",
+      "upper_band": "251.051422",
+      "middle_band": "239.46050",
+      "lower_band": "227.86958"
+    },
+    {
+      "datetime": "2025-03-07",
+      "upper_band": "251.028056",
+      "middle_band": "239.46800",
+      "lower_band": "227.90794"
+    },
+    {
+      "datetime": "2025-03-06",
+      "upper_band": "251.052725",
+      "middle_band": "239.17550",
+      "lower_band": "227.29827"
+    },
+    {
+      "datetime": "2025-03-05",
+      "upper_band": "251.15776",
+      "middle_band": "239.032500",
+      "lower_band": "226.90724"
+    },
+    {
+      "datetime": "2025-03-04",
+      "upper_band": "251.23605",
+      "middle_band": "238.88550",
+      "lower_band": "226.53495"
+    },
+    {
+      "datetime": "2025-03-03",
+      "upper_band": "251.67347",
+      "middle_band": "238.48950",
+      "lower_band": "225.30553"
+    },
+    {
+      "datetime": "2025-02-28",
+      "upper_band": "251.61575",
+      "middle_band": "238.38800",
+      "lower_band": "225.16025"
+    },
+    {
+      "datetime": "2025-02-27",
+      "upper_band": "251.31082",
+      "middle_band": "238.17550",
+      "lower_band": "225.040175"
+    },
+    {
+      "datetime": "2025-02-26",
+      "upper_band": "251.41705",
+      "middle_band": "238.27850",
+      "lower_band": "225.13994"
+    },
+    {
+      "datetime": "2025-02-25",
+      "upper_band": "251.27736",
+      "middle_band": "238.17350",
+      "lower_band": "225.069643"
+    },
+    {
+      "datetime": "2025-02-24",
+      "upper_band": "250.23191",
+      "middle_band": "237.31450",
+      "lower_band": "224.39709"
+    },
+    {
+      "datetime": "2025-02-21",
+      "upper_band": "249.66478",
+      "middle_band": "236.098499",
+      "lower_band": "222.53222"
+    },
+    {
+      "datetime": "2025-02-20",
+      "upper_band": "248.87228",
+      "middle_band": "235.0039993",
+      "lower_band": "221.13572"
+    },
+    {
+      "datetime": "2025-02-19",
+      "upper_band": "247.65247",
+      "middle_band": "233.90400",
+      "lower_band": "220.15553"
+    },
+    {
+      "datetime": "2025-02-18",
+      "upper_band": "246.40880",
+      "middle_band": "232.79250",
+      "lower_band": "219.17620"
+    },
+    {
+      "datetime": "2025-02-14",
+      "upper_band": "244.62241",
+      "middle_band": "232.067999",
+      "lower_band": "219.51359"
+    },
+    {
+      "datetime": "2025-02-13",
+      "upper_band": "242.49525",
+      "middle_band": "231.25100",
+      "lower_band": "220.0067448"
+    },
+    {
+      "datetime": "2025-02-12",
+      "upper_band": "241.74180",
+      "middle_band": "231.067999",
+      "lower_band": "220.39420"
+    },
+    {
+      "datetime": "2025-02-11",
+      "upper_band": "241.28307",
+      "middle_band": "230.88850",
+      "lower_band": "220.49393"
+    },
+    {
+      "datetime": "2025-02-10",
+      "upper_band": "241.45995",
+      "middle_band": "230.97750",
+      "lower_band": "220.49504"
+    },
+    {
+      "datetime": "2025-02-07",
+      "upper_band": "242.10138",
+      "middle_band": "231.43750",
+      "lower_band": "220.77362"
+    },
+    {
+      "datetime": "2025-02-06",
+      "upper_band": "243.76323",
+      "middle_band": "232.19100",
+      "lower_band": "220.61877"
+    },
+    {
+      "datetime": "2025-02-05",
+      "upper_band": "245.0087125",
+      "middle_band": "232.64050",
+      "lower_band": "220.27229"
+    },
+    {
+      "datetime": "2025-02-04",
+      "upper_band": "246.75582",
+      "middle_band": "233.26700",
+      "lower_band": "219.77818"
+    },
+    {
+      "datetime": "2025-02-03",
+      "upper_band": "247.97820",
+      "middle_band": "233.79500",
+      "lower_band": "219.61179"
+    },
+    {
+      "datetime": "2025-01-31",
+      "upper_band": "249.15346",
+      "middle_band": "234.58700",
+      "lower_band": "220.020544"
+    },
+    {
+      "datetime": "2025-01-30",
+      "upper_band": "251.42754",
+      "middle_band": "235.30800",
+      "lower_band": "219.18845"
+    },
+    {
+      "datetime": "2025-01-29",
+      "upper_band": "253.75097",
+      "middle_band": "236.038499",
+      "lower_band": "218.32603"
+    },
+    {
+      "datetime": "2025-01-28",
+      "upper_band": "256.48016",
+      "middle_band": "236.85000",
+      "lower_band": "217.21984"
+    },
+    {
+      "datetime": "2025-01-27",
+      "upper_band": "259.77264",
+      "middle_band": "237.88800",
+      "lower_band": "216.0033577"
+    },
+    {
+      "datetime": "2025-01-24",
+      "upper_band": "262.55434",
+      "middle_band": "239.30500",
+      "lower_band": "216.055660"
+    },
+    {
+      "datetime": "2025-01-23",
+      "upper_band": "263.87153",
+      "middle_band": "240.92950",
+      "lower_band": "217.98747"
+    },
+    {
+      "datetime": "2025-01-22",
+      "upper_band": "264.69626",
+      "middle_band": "242.47100",
+      "lower_band": "220.24574"
+    },
+    {
+      "datetime": "2025-01-21",
+      "upper_band": "264.46778",
+      "middle_band": "243.76900",
+      "lower_band": "223.070223"
+    },
+    {
+      "datetime": "2025-01-17",
+      "upper_band": "263.37965",
+      "middle_band": "245.039500",
+      "lower_band": "226.69935"
+    },
+    {
+      "datetime": "2025-01-16",
+      "upper_band": "263.52719",
+      "middle_band": "246.21450",
+      "lower_band": "228.90181"
+    },
+    {
+      "datetime": "2025-01-15",
+      "upper_band": "262.67421",
+      "middle_band": "247.35350",
+      "lower_band": "232.032787"
+    },
+    {
+      "datetime": "2025-01-14",
+      "upper_band": "262.55680",
+      "middle_band": "247.86650",
+      "lower_band": "233.17620"
+    },
+    {
+      "datetime": "2025-01-13",
+      "upper_band": "261.68096",
+      "middle_band": "248.60050",
+      "lower_band": "235.52005"
+    },
+    {
+      "datetime": "2025-01-10",
+      "upper_band": "260.61537",
+      "middle_band": "249.20500",
+      "lower_band": "237.79463"
+    },
+    {
+      "datetime": "2025-01-08",
+      "upper_band": "259.69518",
+      "middle_band": "249.75100",
+      "lower_band": "239.80682"
+    },
+    {
+      "datetime": "2025-01-07",
+      "upper_band": "259.47089",
+      "middle_band": "249.95350",
+      "lower_band": "240.43612"
+    },
+    {
+      "datetime": "2025-01-06",
+      "upper_band": "259.40332",
+      "middle_band": "249.98500",
+      "lower_band": "240.56668"
+    },
+    {
+      "datetime": "2025-01-03",
+      "upper_band": "259.54841",
+      "middle_band": "249.88700",
+      "lower_band": "240.22559"
+    },
+    {
+      "datetime": "2025-01-02",
+      "upper_band": "259.57929",
+      "middle_band": "249.86950",
+      "lower_band": "240.15971"
+    },
+    {
+      "datetime": "2024-12-31",
+      "upper_band": "259.68082",
+      "middle_band": "249.80950",
+      "lower_band": "239.93818"
+    },
+    {
+      "datetime": "2024-12-30",
+      "upper_band": "260.088496",
+      "middle_band": "249.26800",
+      "lower_band": "238.44750"
+    },
+    {
+      "datetime": "2024-12-27",
+      "upper_band": "260.42642",
+      "middle_band": "248.52450",
+      "lower_band": "236.62257"
+    },
+    {
+      "datetime": "2024-12-26",
+      "upper_band": "260.31200",
+      "middle_band": "247.49150",
+      "lower_band": "234.67099"
+    },
+    {
+      "datetime": "2024-12-24",
+      "upper_band": "259.058756",
+      "middle_band": "246.29350",
+      "lower_band": "233.52824"
+    },
+    {
+      "datetime": "2024-12-23",
+      "upper_band": "257.84186",
+      "middle_band": "245.026999",
+      "lower_band": "232.21213"
+    },
+    {
+      "datetime": "2024-12-20",
+      "upper_band": "257.27485",
+      "middle_band": "243.75700",
+      "lower_band": "230.23915"
+    },
+    {
+      "datetime": "2024-12-19",
+      "upper_band": "256.57875",
+      "middle_band": "242.45850",
+      "lower_band": "228.33824"
+    },
+    {
+      "datetime": "2024-12-18",
+      "upper_band": "256.26943",
+      "middle_band": "241.41900",
+      "lower_band": "226.56856"
+    },
+    {
+      "datetime": "2024-12-17",
+      "upper_band": "255.99840",
+      "middle_band": "240.43050",
+      "lower_band": "224.86260"
+    },
+    {
+      "datetime": "2024-12-16",
+      "upper_band": "254.40950",
+      "middle_band": "239.15750",
+      "lower_band": "223.90550"
+    },
+    {
+      "datetime": "2024-12-13",
+      "upper_band": "253.27273",
+      "middle_band": "237.85550",
+      "lower_band": "222.43827"
+    },
+    {
+      "datetime": "2024-12-12",
+      "upper_band": "252.064682",
+      "middle_band": "236.86000",
+      "lower_band": "221.65532"
+    },
+    {
+      "datetime": "2024-12-11",
+      "upper_band": "250.84708",
+      "middle_band": "235.71800",
+      "lower_band": "220.58891"
+    },
+    {
+      "datetime": "2024-12-10",
+      "upper_band": "249.67556",
+      "middle_band": "234.60500",
+      "lower_band": "219.53444"
+    },
+    {
+      "datetime": "2024-12-09",
+      "upper_band": "247.86563",
+      "middle_band": "233.42800",
+      "lower_band": "218.99037"
+    },
+    {
+      "datetime": "2024-12-06",
+      "upper_band": "245.75768",
+      "middle_band": "232.43850",
+      "lower_band": "219.11932"
+    },
+    {
+      "datetime": "2024-12-05",
+      "upper_band": "244.25304",
+      "middle_band": "231.67050",
+      "lower_band": "219.087958"
+    },
+    {
+      "datetime": "2024-12-04",
+      "upper_band": "242.66951",
+      "middle_band": "230.65450",
+      "lower_band": "218.63949"
+    },
+    {
+      "datetime": "2024-12-03",
+      "upper_band": "240.64846",
+      "middle_band": "229.67650",
+      "lower_band": "218.70454"
+    },
+    {
+      "datetime": "2024-12-02",
+      "upper_band": "238.35102",
+      "middle_band": "228.64450",
+      "lower_band": "218.93798"
+    },
+    {
+      "datetime": "2024-11-29",
+      "upper_band": "236.41575",
+      "middle_band": "227.81050",
+      "lower_band": "219.20525"
+    }
+  ],
+  "status": "ok"
+}

@@ -13,6 +13,7 @@
     "clean": "rm -rf .next tsconfig.tsbuildinfo"
   },
   "dependencies": {
+    "@invertir/indicators": "workspace:*",
     "@invertir/shared": "workspace:*",
     "lightweight-charts": "^5.3.0",
     "next": "^16.4.6",
