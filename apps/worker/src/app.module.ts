@@ -8,6 +8,7 @@ import { JobsModule } from './jobs/jobs.module';
 import { MarketDataModule } from './market-data/market-data.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
+import { TrackingStateModule } from './tracking/tracking-state';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { RedisModule } from './redis/redis.module';
     AppConfigModule,
     PrismaModule,
     DbModule,
+    TrackingStateModule,
     RedisModule,
     MarketDataModule,
     HeartbeatModule,

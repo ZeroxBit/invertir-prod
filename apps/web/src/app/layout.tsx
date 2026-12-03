@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
+import { FavoritesNotice } from '@/components/favorites/favorites-notice';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { ThemeProvider } from '@/components/theme-provider';
+import { FavoritesProvider } from '@/lib/favorites';
 import './globals.css';
 
 const inter = Inter({
@@ -37,11 +39,14 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           >
             Saltar al contenido
           </a>
-          <SiteHeader />
-          <main id="contenido" className="flex-1">
-            {children}
-          </main>
-          <SiteFooter />
+          <FavoritesProvider>
+            <SiteHeader />
+            <main id="contenido" className="flex-1">
+              {children}
+            </main>
+            <SiteFooter />
+            <FavoritesNotice />
+          </FavoritesProvider>
         </ThemeProvider>
       </body>
     </html>

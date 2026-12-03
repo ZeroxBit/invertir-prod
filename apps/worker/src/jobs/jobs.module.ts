@@ -18,10 +18,14 @@ import {
   QUOTE_STORE,
   REDIS_CLIENT,
   STOP_SIGNAL,
+  TRACKING_STATE,
   WORKER_CONFIG,
 } from '../constants';
 import type { CandleStore, InstrumentStore, QuoteStore } from '../db/ports';
 import { parseRedisUrl } from '../redis/redis-options';
+import { FavoritesWatcherService } from '../tracking/favorites-watcher';
+import type { TrackingState } from '../tracking/tracking-state';
+import { TrackingService } from '../tracking/tracking.service';
 import { describeError } from './errors';
 import { BackfillHandler } from './handlers/backfill.handler';
 import { CatalogSyncHandler } from './handlers/catalog-sync.handler';
@@ -66,7 +70,7 @@ import { StopSignal } from './stop-signal';
     {
       provide: JOB_RUNNER,
       inject: [
-        WORKER_CONFIG,
+        TRACKING_STATE,
         MARKET_DATA_PROVIDER,
         INSTRUMENT_STORE,
         CANDLE_STORE,
@@ -77,7 +81,7 @@ import { StopSignal } from './stop-signal';
         CLOCK,
       ],
       useFactory: (
-        config: WorkerConfig,
+        tracking: TrackingState,
         provider: MarketDataProvider,
         instruments: InstrumentStore,
         candles: CandleStore,
@@ -99,7 +103,7 @@ import { StopSignal } from './stop-signal';
               ...context,
               provider,
               instruments,
-              trackedSymbols: config.trackedSymbols,
+              getTrackedSymbols: () => tracking.symbols,
               enqueue: (name, data) => queue.add(name, data),
             }),
             [JOB_NAMES.backfill]: new BackfillHandler({ ...context, provider, candles }),
@@ -108,7 +112,7 @@ import { StopSignal } from './stop-signal';
               provider,
               instruments,
               quotes,
-              staleAfterSeconds: config.quotePollIntervalSeconds,
+              getStaleAfterSeconds: () => tracking.quoteIntervalSeconds,
               sink,
             }),
             [JOB_NAMES.intradaySync]: new IntradaySyncHandler({
@@ -129,6 +133,8 @@ import { StopSignal } from './stop-signal';
         );
       },
     },
+    TrackingService,
+    FavoritesWatcherService,
     JobsProcessor,
     JobsStartup,
   ],

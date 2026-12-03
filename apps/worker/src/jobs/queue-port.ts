@@ -15,9 +15,13 @@ export const DEFAULT_JOB_OPTIONS: JobsOptions = {
 /** Lo que el worker necesita de la cola (BullMQ en producción; un doble en los tests). */
 export interface JobQueuePort {
   /**
-   * Deja registrado un job periódico. Si ya existe uno por intervalo igual, no lo toca: con
-   * `upsertJobScheduler`, cada reinicio del worker lanzaría al instante el job y gastaría créditos
-   * del proveedor sin necesidad (por ejemplo, con `nest start --watch`).
+   * Deja registrado un job periódico, sin lanzar ejecuciones que gasten créditos de más:
+   *
+   * - Si ya existe uno por intervalo igual, no lo toca (con `upsertJobScheduler`, cada reinicio del
+   *   worker lanzaría al instante el job; por ejemplo, con `nest start --watch`).
+   * - Si existe con otro intervalo (el seguimiento cambió y el intervalo se adapta), lo actualiza
+   *   y la primera ejecución con el nuevo intervalo llega pasado ese intervalo, no al instante.
+   * - Solo si no existe, la primera ejecución es inmediata.
    */
   ensureScheduler(
     id: string,
@@ -39,11 +43,14 @@ export class BullQueuePort implements JobQueuePort {
   ): Promise<void> {
     // Un scheduler por intervalo (`every`) lanza su primer job de inmediato cada vez que se hace
     // `upsert`; uno con cron espera a su próxima hora, así que ese se puede registrar siempre.
+    let options = repeat;
     if (repeat.every !== undefined) {
       const existing = await this.queue.getJobScheduler(id);
       if (existing?.every === repeat.every && existing.name === template.name) return;
+      // `startDate` en el futuro retrasa la primera ejecución en lugar de lanzarla ya.
+      if (existing) options = { ...repeat, startDate: new Date(Date.now() + repeat.every) };
     }
-    await this.queue.upsertJobScheduler(id, repeat, {
+    await this.queue.upsertJobScheduler(id, options, {
       name: template.name,
       data: template.data ?? {},
       opts: DEFAULT_JOB_OPTIONS,

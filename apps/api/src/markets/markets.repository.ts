@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { SPARKLINE_SESSIONS } from '@invertir/shared';
+import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../prisma/prisma.service';
+import { overviewQuery } from './overview.query';
 import type { OverviewRow, OverviewSqlRow } from './markets.types';
 
 /** Convierte una fila plana de la consulta en un {@link OverviewRow}. */
@@ -39,33 +40,15 @@ export class MarketsRepository {
 
   /**
    * Instrumentos seguidos y activos con su última cotización y sus últimos
-   * {@link SPARKLINE_SESSIONS} cierres diarios, todo en UNA consulta: la cotización con un
-   * `LEFT JOIN` y los cierres con un `LEFT JOIN LATERAL` que lee, por instrumento, solo las últimas
-   * velas por la clave primaria `(instrument_id, time)` (sin una consulta por instrumento).
+   * `SPARKLINE_SESSIONS` cierres diarios, todo en UNA consulta (ver `overviewQuery`).
    */
   async listTracked(): Promise<OverviewRow[]> {
-    const rows = await this.prisma.$queryRaw<OverviewSqlRow[]>`
-      SELECT
-        i.symbol, i.name, i.exchange, i.type::text AS type, i.currency, i.mic_code AS "micCode",
-        q.price, q.change, q.change_percent AS "changePercent", q.volume,
-        q.previous_close AS "previousClose", q.day_high AS "dayHigh", q.day_low AS "dayLow",
-        q.quoted_at AS "quotedAt",
-        s.closes
-      FROM instruments i
-      LEFT JOIN quotes_latest q ON q.instrument_id = i.id
-      LEFT JOIN LATERAL (
-        SELECT array_agg(last_closes.close ORDER BY last_closes.time) AS closes
-        FROM (
-          SELECT c.close, c.time
-          FROM candles_1d c
-          WHERE c.instrument_id = i.id
-          ORDER BY c.time DESC
-          LIMIT ${SPARKLINE_SESSIONS}
-        ) AS last_closes
-      ) AS s ON TRUE
-      WHERE i.is_tracked AND i.is_active
-      ORDER BY i.symbol
-    `;
+    const rows = await this.prisma.$queryRaw<OverviewSqlRow[]>(
+      overviewQuery({
+        where: Prisma.sql`i.is_tracked AND i.is_active`,
+        orderBy: Prisma.sql`i.symbol`,
+      }),
+    );
     return rows.map(toOverviewRow);
   }
 }

@@ -10,15 +10,18 @@ import {
   type SearchResponse,
   type WsErrorPayload,
 } from '@invertir/shared';
+import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { io } from 'socket.io-client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { REDIS_COMMANDS, REDIS_SUBSCRIBER } from '../../src/redis/redis.constants';
 import { createRedisClient } from '../../src/redis/redis.factory';
+import { seedDatabase } from './seed';
+import { TEST_DATABASE_URL } from './test-db';
 
 /**
  * La API con la base de datos o con Redis CAÍDOS (se apunta a un puerto donde no escucha nadie):
@@ -31,6 +34,18 @@ const DEAD_REDIS_URL = `redis://localhost:${CLOSED_PORT}/2`;
 
 describe('Resiliencia (integración: servicios caídos)', () => {
   let app: INestApplication | undefined;
+  let seeder: PrismaClient;
+
+  beforeAll(async () => {
+    // Datos propios: este archivo no debe depender de lo que dejó otro.
+    seeder = new PrismaClient({ datasourceUrl: TEST_DATABASE_URL });
+    await seedDatabase(seeder);
+  });
+
+  afterAll(async () => {
+    await seeder.favorite.deleteMany();
+    await seeder.$disconnect();
+  });
 
   afterEach(async () => {
     await app?.close();
@@ -151,5 +166,43 @@ describe('Resiliencia (integración: servicios caídos)', () => {
     const health = await request(api.getHttpServer()).get('/health').expect(503);
 
     expect((health.body as HealthStatus).services).toEqual({ database: 'down', redis: 'down' });
+  });
+
+  it('con Redis caído los favoritos funcionan igual: se añade (201), se lista y el intervalo es null', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn');
+    const api = await startApi({ database: 'up', redis: 'down' });
+
+    const added = await request(api.getHttpServer()).put('/api/v1/favorites/AAPL').expect(201);
+    const listed = await request(api.getHttpServer()).get('/api/v1/favorites').expect(200);
+    await request(api.getHttpServer())
+      .put('/api/v1/favorites/order')
+      .send({ symbols: ['AAPL'] })
+      .expect(200);
+    await request(api.getHttpServer()).delete('/api/v1/favorites/AAPL').expect(204);
+
+    expect((added.body as { instrument: { symbol: string } }).instrument.symbol).toBe('AAPL');
+    expect(listed.body).toMatchObject({
+      items: [{ instrument: { symbol: 'AAPL' }, position: 0 }],
+      max: 30,
+      quoteIntervalSeconds: null,
+    });
+    // El aviso al worker no llegó a publicarse, pero solo hay UN aviso en el log por mucho que se repita.
+    const favoritesWarnings = warn.mock.calls.filter(([message]) =>
+      String(message).includes('No se pudo avisar al worker'),
+    );
+    expect(favoritesWarnings).toHaveLength(1);
+  });
+
+  it('con la base de datos caída los favoritos responden 503, no 500', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const api = await startApi({ database: 'down', redis: 'up' });
+
+    await request(api.getHttpServer()).get('/api/v1/favorites').expect(503);
+    await request(api.getHttpServer()).put('/api/v1/favorites/AAPL').expect(503);
+    await request(api.getHttpServer()).delete('/api/v1/favorites/AAPL').expect(503);
+    await request(api.getHttpServer())
+      .put('/api/v1/favorites/order')
+      .send({ symbols: [] })
+      .expect(503);
   });
 });

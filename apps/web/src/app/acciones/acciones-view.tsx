@@ -1,9 +1,10 @@
-import type { MarketOverview, OverviewSectionId } from '@invertir/shared';
+import type { FavoritesResponse, MarketOverview, OverviewSectionId } from '@invertir/shared';
 import { AutoRefresh, RetryButton } from '@/components/markets/auto-refresh';
 import { LiveStatus } from '@/components/markets/live-status';
 import { MarketsLayout } from '@/components/markets/markets-overview';
 import { SectionTable } from '@/components/markets/section-table';
 import { Card } from '@/components/ui';
+import { FavoritesSeed } from '@/lib/favorites';
 
 /** Secciones de la portada que forman la lista: índices (vía ETF), acciones y ETF. */
 export const LIST_SECTION_IDS: readonly OverviewSectionId[] = [
@@ -32,14 +33,24 @@ function Header({ children }: { children?: React.ReactNode }) {
   );
 }
 
-/** Lista de acciones y ETF en seguimiento: una tabla por sección, con cotizaciones en vivo. */
-export function AccionesView({ overview }: { overview: MarketOverview }) {
+/**
+ * Lista de acciones y ETF en seguimiento: una tabla por sección, con cotizaciones en vivo y la
+ * estrella de favoritos en cada fila. `favorites` son los favoritos pedidos en el servidor.
+ */
+export function AccionesView({
+  overview,
+  favorites = null,
+}: {
+  overview: MarketOverview;
+  favorites?: FavoritesResponse | null;
+}) {
   const sections = overview.sections.filter(
     (section) => LIST_SECTION_IDS.includes(section.id) && section.items.length > 0,
   );
 
   return (
     <MarketsLayout>
+      <FavoritesSeed response={favorites} />
       <Header>
         <div className="text-xs text-muted-foreground sm:text-right">
           <LiveStatus />

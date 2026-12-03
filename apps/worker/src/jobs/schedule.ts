@@ -5,6 +5,8 @@ export interface RepeatSpec {
   pattern?: string;
   tz?: string;
   every?: number;
+  /** Primera ejecución no antes de esta fecha (con `every`, retrasa la ejecución inmediata). */
+  startDate?: Date;
 }
 
 /** Job periódico: se registra como *job scheduler* de BullMQ. */

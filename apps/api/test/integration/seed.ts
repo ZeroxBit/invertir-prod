@@ -531,6 +531,15 @@ export const INSTRUMENTS: readonly SeedInstrument[] = [
   },
 ];
 
+/**
+ * Acciones de relleno para las pruebas de favoritos (FV01 a FV45): no seguidas, activas y sin velas ni
+ * cotización. Hacen falta más de 30 para probar el máximo de favoritos con peticiones simultáneas.
+ */
+export const FAVORITE_CANDIDATES: readonly string[] = Array.from(
+  { length: 45 },
+  (_unused, i) => `FV${String(i + 1).padStart(2, '0')}`,
+);
+
 /** Cotizaciones de prueba (todas menos las de SXR8.DE, NODATA y los demás). */
 export const QUOTES = {
   AAPL: {
@@ -682,10 +691,20 @@ export async function assertTestDatabase(prisma: PrismaClient): Promise<void> {
 /** Vacía la base de pruebas y la rellena con los datos deterministas de este archivo. */
 export async function seedDatabase(prisma: PrismaClient): Promise<void> {
   await assertTestDatabase(prisma);
-  await prisma.$executeRaw`TRUNCATE TABLE quotes_latest, candles_1m, candles_1d, instruments RESTART IDENTITY CASCADE`;
+  await prisma.$executeRaw`TRUNCATE TABLE favorites, quotes_latest, candles_1m, candles_1d, instruments RESTART IDENTITY CASCADE`;
 
   await prisma.instrument.createMany({
-    data: INSTRUMENTS.map((instrument) => ({
+    data: [
+      ...INSTRUMENTS,
+      ...FAVORITE_CANDIDATES.map((symbol): SeedInstrument => ({
+        symbol,
+        name: `Relleno ${symbol}`,
+        exchange: 'NYSE',
+        micCode: 'XNYS',
+        type: 'stock',
+        currency: 'USD',
+      })),
+    ].map((instrument) => ({
       symbol: instrument.symbol,
       name: instrument.name,
       exchange: instrument.exchange,

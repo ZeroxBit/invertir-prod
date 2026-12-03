@@ -9,7 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   fetchJson,
+  addFavorite,
   getCandles,
+  getFavorites,
   getInstrument,
   getMarketOverview,
   getQuote,
@@ -17,6 +19,8 @@ import {
   getTechnicalSummary,
   isAbortError,
   isApiError,
+  removeFavorite,
+  reorderFavorites,
   searchInstruments,
 } from './index';
 
@@ -305,5 +309,102 @@ describe('funciones de la API', () => {
 
     expect(lastRequest().url).toBe('http://api.test/api/v1/markets/overview');
     expect(lastRequest().init.cache).toBe('no-store');
+  });
+});
+
+describe('favoritos', () => {
+  const response = { items: [], max: 30, quoteIntervalSeconds: 120 };
+
+  it('getFavorites pide /favorites', async () => {
+    fetchMock.mockResolvedValue(json(response));
+
+    await expect(getFavorites({ cache: 'no-store' })).resolves.toEqual(response);
+
+    expect(lastRequest().url).toBe('http://api.test/api/v1/favorites');
+    expect(lastRequest().init.cache).toBe('no-store');
+    expect(lastRequest().init.method).toBeUndefined();
+  });
+
+  it('addFavorite hace PUT /favorites/:symbol con el símbolo codificado y devuelve el favorito', async () => {
+    const item = { instrument: { symbol: 'BRK.B' }, position: 0 };
+    fetchMock.mockResolvedValue(json(item, 201));
+
+    await expect(addFavorite('BRK.B')).resolves.toEqual(item);
+
+    expect(lastRequest().url).toBe('http://api.test/api/v1/favorites/BRK.B');
+    expect(lastRequest().init.method).toBe('PUT');
+    expect(lastRequest().init.body).toBeUndefined();
+  });
+
+  it('addFavorite acepta un 200 (ya estaba) igual que un 201', async () => {
+    fetchMock.mockResolvedValue(json({ instrument: { symbol: 'AAPL' } }, 200));
+
+    await expect(addFavorite('AAPL')).resolves.toEqual({ instrument: { symbol: 'AAPL' } });
+  });
+
+  it('addFavorite codifica los símbolos con barra', async () => {
+    fetchMock.mockResolvedValue(json({}));
+
+    await addFavorite('EUR/USD');
+
+    expect(lastRequest().url).toBe('http://api.test/api/v1/favorites/EUR%2FUSD');
+  });
+
+  it.each([
+    [400, 'EUR/USD no se puede marcar como favorito'],
+    [404, 'Instrumento no encontrado'],
+    [409, 'Has alcanzado el máximo de 30 favoritos'],
+  ])('addFavorite propaga el %s con el mensaje de la API', async (status, message) => {
+    fetchMock.mockResolvedValue(json({ statusCode: status, message }, status));
+
+    const error = await addFavorite('AAPL').catch((e: unknown) => e);
+
+    expect(isApiError(error, status)).toBe(true);
+    expect((error as ApiError).message).toBe(message);
+  });
+
+  it('removeFavorite hace DELETE y con un 204 (sin cuerpo) devuelve undefined', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await expect(removeFavorite('AAPL')).resolves.toBeUndefined();
+
+    expect(lastRequest().url).toBe('http://api.test/api/v1/favorites/AAPL');
+    expect(lastRequest().init.method).toBe('DELETE');
+  });
+
+  it('removeFavorite propaga un error de la API', async () => {
+    fetchMock.mockResolvedValue(json({ statusCode: 404, message: 'No es favorito' }, 404));
+
+    const error = await removeFavorite('AAPL').catch((e: unknown) => e);
+
+    expect(isApiError(error, 404)).toBe(true);
+  });
+
+  it('reorderFavorites hace PUT /favorites/order con { symbols } como JSON', async () => {
+    fetchMock.mockResolvedValue(json(response));
+
+    await expect(reorderFavorites(['MSFT', 'AAPL'])).resolves.toEqual(response);
+
+    expect(lastRequest().url).toBe('http://api.test/api/v1/favorites/order');
+    expect(lastRequest().init.method).toBe('PUT');
+    expect(lastRequest().init.body).toBe(JSON.stringify({ symbols: ['MSFT', 'AAPL'] }));
+    expect(new Headers(lastRequest().init.headers).get('content-type')).toBe('application/json');
+  });
+
+  it('reorderFavorites propaga el 400 si no es una permutación', async () => {
+    fetchMock.mockResolvedValue(
+      json({ statusCode: 400, message: 'La lista debe tener todos los favoritos' }, 400),
+    );
+
+    const error = await reorderFavorites(['AAPL']).catch((e: unknown) => e);
+
+    expect(isApiError(error, 400)).toBe(true);
+    expect((error as ApiError).message).toBe('La lista debe tener todos los favoritos');
+  });
+
+  it('un 204 sin cuerpo no se confunde con una respuesta inválida', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await expect(fetchJson('/favorites/AAPL', { method: 'DELETE' })).resolves.toBeUndefined();
   });
 });

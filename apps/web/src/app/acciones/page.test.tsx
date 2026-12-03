@@ -2,6 +2,9 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAMPLE_OVERVIEW, makeSection } from '@/components/markets/fixtures';
+import { FavoritesProvider } from '@/lib/favorites';
+import { FavoritesStore } from '@/lib/favorites/store';
+import { FakeFavoritesApi, makeFavoritesResponse } from '@/lib/favorites/test-utils';
 import { getMarketOverview } from '@/lib/api';
 import { RealtimeClient, setRealtimeClient } from '@/lib/realtime';
 import { FakeSocket } from '@/lib/realtime/test-utils';
@@ -16,6 +19,18 @@ vi.mock('@/lib/api', async (importOriginal) => {
 });
 
 const fetchMock = vi.fn<typeof fetch>();
+
+const emptyFavorites = { items: [], max: 30, quoteIntervalSeconds: null };
+
+/**
+ * Responde a cada petición con una respuesta nueva (el cuerpo solo se lee una vez): la portada
+ * para `/markets/overview` y los favoritos para `/favorites`.
+ */
+function respondWith(overview: unknown, favorites: unknown = emptyFavorites) {
+  fetchMock.mockImplementation((input) =>
+    Promise.resolve(Response.json(String(input).includes('/favorites') ? favorites : overview)),
+  );
+}
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
@@ -40,7 +55,7 @@ const tables = () =>
 describe('lista /acciones', () => {
   it('tiene el título "Acciones y ETF" (ya no es "Próximamente")', async () => {
     expect(metadata.title).toBe('Acciones y ETF');
-    fetchMock.mockResolvedValue(Response.json(SAMPLE_OVERVIEW));
+    respondWith(SAMPLE_OVERVIEW);
     await renderPage();
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Acciones y ETF');
@@ -48,16 +63,18 @@ describe('lista /acciones', () => {
   });
 
   it('pide la portada a la API sin caché', async () => {
-    fetchMock.mockResolvedValue(Response.json(SAMPLE_OVERVIEW));
+    respondWith(SAMPLE_OVERVIEW);
     await renderPage();
 
-    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    // La página también pide los favoritos: se busca la petición de la portada.
+    const [url, init] =
+      fetchMock.mock.calls.find(([input]) => String(input).endsWith('/markets/overview')) ?? [];
     expect(String(url)).toBe('http://api.test/api/v1/markets/overview');
     expect(init?.cache).toBe('no-store');
   });
 
   it('muestra una tabla por sección de índices, acciones y ETF, y deja fuera divisas y cripto', async () => {
-    fetchMock.mockResolvedValue(Response.json(SAMPLE_OVERVIEW));
+    respondWith(SAMPLE_OVERVIEW);
     await renderPage();
 
     expect(tables()).toEqual(['Índices (vía ETF)', 'Acciones', 'ETF irlandeses (UCITS)']);
@@ -68,7 +85,7 @@ describe('lista /acciones', () => {
   });
 
   it('las filas enlazan a la ficha y llevan la cotización', async () => {
-    fetchMock.mockResolvedValue(Response.json(SAMPLE_OVERVIEW));
+    respondWith(SAMPLE_OVERVIEW);
     await renderPage();
 
     const stocks = screen.getByRole('table', { name: 'Acciones' });
@@ -84,7 +101,7 @@ describe('lista /acciones', () => {
   });
 
   it('explica que solo se muestran los seguidos y que el buscador encuentra el resto', async () => {
-    fetchMock.mockResolvedValue(Response.json(SAMPLE_OVERVIEW));
+    respondWith(SAMPLE_OVERVIEW);
     await renderPage();
 
     expect(
@@ -95,27 +112,23 @@ describe('lista /acciones', () => {
   });
 
   it('incluye la sección de ETF de EE.UU. si la API la manda', async () => {
-    fetchMock.mockResolvedValue(
-      Response.json({
-        ...SAMPLE_OVERVIEW,
-        sections: [
-          ...SAMPLE_OVERVIEW.sections,
-          makeSection('etfs', [SAMPLE_OVERVIEW.sections[0]!.items[0]!]),
-        ],
-      }),
-    );
+    respondWith({
+      ...SAMPLE_OVERVIEW,
+      sections: [
+        ...SAMPLE_OVERVIEW.sections,
+        makeSection('etfs', [SAMPLE_OVERVIEW.sections[0]!.items[0]!]),
+      ],
+    });
     await renderPage();
 
     expect(tables()).toContain('ETF de EE.UU.');
   });
 
   it('sin instrumentos seguidos de estas secciones muestra un estado vacío', async () => {
-    fetchMock.mockResolvedValue(
-      Response.json({
-        ...SAMPLE_OVERVIEW,
-        sections: SAMPLE_OVERVIEW.sections.filter((s) => s.id === 'forex' || s.id === 'crypto'),
-      }),
-    );
+    respondWith({
+      ...SAMPLE_OVERVIEW,
+      sections: SAMPLE_OVERVIEW.sections.filter((s) => s.id === 'forex' || s.id === 'crypto'),
+    });
     await renderPage();
 
     expect(screen.getByText('Todavía no hay acciones ni ETF en seguimiento')).toBeTruthy();
@@ -158,5 +171,55 @@ describe('lista /acciones', () => {
     vi.mocked(getMarketOverview).mockRejectedValueOnce(failure);
 
     await expect(AccionesPage()).rejects.toBe(failure);
+  });
+});
+
+describe('lista /acciones: favoritos', () => {
+  /** Pinta la página dentro del proveedor de favoritos (el almacén del cliente no responde). */
+  async function renderWithProvider() {
+    const api = new FakeFavoritesApi();
+    api.hold = true;
+    const store = new FavoritesStore({ api, createChannel: () => null });
+    return render(<FavoritesProvider store={store}>{await AccionesPage()}</FavoritesProvider>);
+  }
+
+  it('las estrellas salen marcadas con los favoritos que trajo el servidor', async () => {
+    respondWith(SAMPLE_OVERVIEW, makeFavoritesResponse(['AAPL']));
+    await renderWithProvider();
+
+    const acciones = within(screen.getByRole('table', { name: 'Acciones' }));
+    expect(
+      acciones
+        .getByRole('button', { name: 'Quitar AAPL de favoritos' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      acciones
+        .getByRole('button', { name: 'Añadir MSFT a favoritos' })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
+  });
+
+  it('cada tabla lleva la columna de estrella a la izquierda', async () => {
+    respondWith(SAMPLE_OVERVIEW);
+    await renderWithProvider();
+
+    for (const table of screen.getAllByRole('table')) {
+      expect(within(table).getAllByRole('columnheader')[0]?.textContent).toBe('Favorito');
+    }
+  });
+
+  it('si fallan los favoritos la lista sigue funcionando (las estrellas esperan al cliente)', async () => {
+    fetchMock.mockImplementation((input) =>
+      Promise.resolve(
+        String(input).endsWith('/favorites')
+          ? Response.json({ statusCode: 500, message: 'x' }, { status: 500 })
+          : Response.json(SAMPLE_OVERVIEW),
+      ),
+    );
+    await renderWithProvider();
+
+    expect(screen.getByRole('table', { name: 'Acciones' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

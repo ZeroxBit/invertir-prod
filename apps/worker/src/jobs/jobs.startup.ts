@@ -10,10 +10,13 @@ import {
   JOB_NAMES,
   JOB_QUEUE_PORT,
   QUOTE_STORE,
+  TRACKING_STATE,
   WORKER_CONFIG,
 } from '../constants';
 import type { InstrumentStore, QuoteStore } from '../db/ports';
 import { startOfUtcDay } from '../market/market-hours';
+import type { TrackingState } from '../tracking/tracking-state';
+import { TrackingService } from '../tracking/tracking.service';
 import type { JobQueuePort } from './queue-port';
 import { buildSchedulers } from './schedule';
 import type { JobLogger } from './types';
@@ -42,6 +45,8 @@ export class JobsStartup implements OnApplicationBootstrap {
     @Inject(INSTRUMENT_STORE) private readonly instruments: InstrumentStore,
     @Inject(QUOTE_STORE) private readonly quotes: QuoteStore,
     @Inject(CLOCK) private readonly now: () => Date,
+    @Inject(TRACKING_STATE) private readonly state: TrackingState,
+    private readonly tracking: TrackingService,
   ) {}
 
   private readonly logger: JobLogger = new Logger('Arranque');
@@ -52,20 +57,26 @@ export class JobsStartup implements OnApplicationBootstrap {
 
   /** Registra los jobs periódicos y encola los de arranque. */
   async run(): Promise<void> {
+    // Primero el seguimiento (configuración ∪ favoritos, `is_tracked` e intervalos del presupuesto):
+    // los schedulers y los jobs de arranque se basan en él. Los schedulers los registra este arranque
+    // y los jobs también, así que el recálculo no encola ni reprograma nada.
+    await this.tracking.recalculate('arranque', { enqueue: false, reschedule: false });
     this.logConfiguration();
     await this.registerSchedulers();
-    await this.syncTrackedFlags();
     await this.enqueueStartupJobs();
   }
 
   private logConfiguration(): void {
-    const summary = buildStartupSummary(this.config, process.env);
+    const summary = buildStartupSummary(this.config, process.env, this.state);
     for (const line of summary.lines) this.logger.log(line);
     for (const warning of summary.warnings) this.logger.warn(warning);
   }
 
   private async registerSchedulers(): Promise<void> {
-    for (const scheduler of buildSchedulers(this.config)) {
+    for (const scheduler of buildSchedulers({
+      quotePollIntervalSeconds: this.state.quoteIntervalSeconds,
+      intradaySyncIntervalSeconds: this.state.intradayIntervalSeconds,
+    })) {
       await this.queue.ensureScheduler(scheduler.id, scheduler.repeat, {
         name: scheduler.name,
         ...(scheduler.data ? { data: scheduler.data } : {}),
@@ -73,21 +84,10 @@ export class JobsStartup implements OnApplicationBootstrap {
     }
     this.logger.log(
       `Jobs periódicos registrados: catálogo a las 06:00 UTC, cotizaciones cada ` +
-        `${this.config.quotePollIntervalSeconds} s, intradía cada ` +
-        `${this.config.intradaySyncIntervalSeconds} s, velas diarias a las 22:15 UTC y ETF ` +
+        `${this.state.quoteIntervalSeconds} s, intradía cada ` +
+        `${this.state.intradayIntervalSeconds} s, velas diarias a las 22:15 UTC y ETF ` +
         'irlandeses a las 07:00 UTC',
     );
-  }
-
-  /**
-   * Alinea `is_tracked` con `TRACKED_SYMBOLS` al arrancar: si el usuario cambió la lista y el
-   * catálogo todavía es reciente, `catalog-sync` no correría y el cambio no se notaría hasta las 06:00.
-   */
-  private async syncTrackedFlags(): Promise<void> {
-    const changed = await this.instruments.syncTrackedFlags(this.config.trackedSymbols);
-    if (changed > 0) {
-      this.logger.log(`Seguidos actualizados según TRACKED_SYMBOLS: ${changed} instrumento(s)`);
-    }
   }
 
   private async enqueueStartupJobs(): Promise<void> {
@@ -109,7 +109,7 @@ export class JobsStartup implements OnApplicationBootstrap {
     }
     await this.queue.add(JOB_NAMES.backfill);
 
-    if (this.config.trackedSymbols.some(isIrishListed)) {
+    if (this.state.symbols.some(isIrishListed)) {
       const quotedToday = !catalogStale && (await this.irishQuotedToday(now));
       if (!quotedToday) {
         this.logger.log('Los ETF irlandeses no tienen cotización de hoy: se consultan al arrancar');

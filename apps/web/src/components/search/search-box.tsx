@@ -5,14 +5,17 @@ import { useRouter } from 'next/navigation';
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
   type KeyboardEvent,
   type MouseEvent,
 } from 'react';
+import { StarIcon } from '@/components/favorites/star-icon';
 import { Badge } from '@/components/ui/badge';
 import { cx } from '@/components/ui/cx';
+import { useFavorites } from '@/lib/favorites';
 import { instrumentHref } from '@/lib/links';
 import { Highlight } from './highlight';
 import { SearchIcon } from './search-icon';
@@ -91,6 +94,9 @@ export function SearchBox({
 }: SearchBoxProps) {
   const router = useRouter();
   const baseId = useId();
+  // Símbolos favoritos: sus opciones llevan una estrella (solo indicativa, no es un botón).
+  const { symbols: favoriteSymbols } = useFavorites();
+  const favoriteSet = useMemo(() => new Set(favoriteSymbols), [favoriteSymbols]);
   const inputId = `${baseId}-campo`;
   const listboxId = `${baseId}-lista`;
   const optionId = (index: number) => `${baseId}-opcion-${index}`;
@@ -345,33 +351,46 @@ export function SearchBox({
           )}
         >
           {listVisible
-            ? results.map((item, index) => (
-                <li
-                  key={`${item.symbol}:${item.exchange}`}
-                  id={optionId(index)}
-                  role="option"
-                  aria-selected={index === activeIndex}
-                  aria-label={[
-                    item.symbol,
-                    item.name,
-                    item.exchange,
-                    instrumentTypeLabel(item.type),
-                  ]
-                    .filter(Boolean)
-                    .join(', ')}
-                  onClick={() => go(item)}
-                  className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-surface-muted aria-selected:bg-accent/10 aria-selected:shadow-[inset_2px_0_0_var(--accent)]"
-                >
-                  <span className="min-w-16 shrink-0 font-bold text-foreground">
-                    <Highlight text={item.symbol} query={state.query} />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                    <Highlight text={item.name} query={state.query} />
-                  </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{item.exchange}</span>
-                  <Badge>{instrumentTypeLabel(item.type)}</Badge>
-                </li>
-              ))
+            ? results.map((item, index) => {
+                const favorite = favoriteSet.has(item.symbol);
+                return (
+                  <li
+                    key={`${item.symbol}:${item.exchange}`}
+                    id={optionId(index)}
+                    role="option"
+                    aria-selected={index === activeIndex}
+                    aria-label={[
+                      item.symbol,
+                      item.name,
+                      item.exchange,
+                      instrumentTypeLabel(item.type),
+                      favorite ? 'favorito' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                    onClick={() => go(item)}
+                    className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-surface-muted aria-selected:bg-accent/10 aria-selected:shadow-[inset_2px_0_0_var(--accent)]"
+                  >
+                    <span className="min-w-16 shrink-0 font-bold text-foreground">
+                      <Highlight text={item.symbol} query={state.query} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                      <Highlight text={item.name} query={state.query} />
+                    </span>
+                    {favorite && (
+                      <StarIcon
+                        filled
+                        width={14}
+                        height={14}
+                        data-favorite-indicator=""
+                        className="shrink-0 text-accent"
+                      />
+                    )}
+                    <span className="shrink-0 text-xs text-muted-foreground">{item.exchange}</span>
+                    <Badge>{instrumentTypeLabel(item.type)}</Badge>
+                  </li>
+                );
+              })
             : null}
         </ul>
         {showEmpty ? (

@@ -1,9 +1,12 @@
 import type {
   CandlesQuery,
   CandlesResponse,
+  FavoriteItem,
+  FavoritesResponse,
   InstrumentDetail,
   MarketOverview,
   Quote,
+  ReorderFavoritesPayload,
   SearchResponse,
   TechnicalAnalysis,
   TechnicalSummaryResponse,
@@ -85,4 +88,48 @@ export function getTechnicalSummary(
     `${instrumentPath(symbol)}/technical/summary`,
     options,
   );
+}
+
+/** `GET /favorites`: los favoritos en el orden de la portada, con cotización y sparkline. */
+export function getFavorites(options: ApiRequestOptions = {}): Promise<FavoritesResponse> {
+  return fetchJson<FavoritesResponse>('/favorites', options);
+}
+
+/**
+ * `PUT /favorites/:symbol`: marca un favorito (201 si se añade, 200 si ya estaba) y devuelve su
+ * `FavoriteItem`. Responde 400 si el instrumento no es favoritable (solo acciones y ETF), 404 si no
+ * existe y 409 al llegar al máximo, con un mensaje en español en el cuerpo del error.
+ */
+export function addFavorite(
+  symbol: string,
+  options: ApiRequestOptions = {},
+): Promise<FavoriteItem> {
+  return fetchJson<FavoriteItem>(`/favorites/${encodeURIComponent(symbol)}`, {
+    ...options,
+    method: 'PUT',
+  });
+}
+
+/** `DELETE /favorites/:symbol`: quita un favorito (204, sin cuerpo). */
+export function removeFavorite(symbol: string, options: ApiRequestOptions = {}): Promise<void> {
+  return fetchJson<void>(`/favorites/${encodeURIComponent(symbol)}`, {
+    ...options,
+    method: 'DELETE',
+  });
+}
+
+/**
+ * `PUT /favorites/order`: reordena los favoritos. `symbols` debe ser una permutación de todos los
+ * favoritos actuales (si no, 400). Devuelve la lista ya reordenada.
+ */
+export function reorderFavorites(
+  symbols: string[],
+  options: ApiRequestOptions = {},
+): Promise<FavoritesResponse> {
+  const payload: ReorderFavoritesPayload = { symbols };
+  return fetchJson<FavoritesResponse>('/favorites/order', {
+    ...options,
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
 }

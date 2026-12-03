@@ -125,6 +125,7 @@ describe('MarketsOverview', () => {
       const table = screen.getByRole('table', { name: 'Acciones' });
       const columns = within(table).getAllByRole('columnheader');
       expect(columns.map((column) => column.textContent)).toEqual([
+        'Favorito',
         'Símbolo',
         'Precio',
         'Cambio',
@@ -154,7 +155,8 @@ describe('MarketsOverview', () => {
       expect(cells.filter((cell) => cell.className.includes('hidden md:table-cell'))).toHaveLength(
         2,
       );
-      expect(cells[3]?.querySelector('svg')).not.toBeNull();
+      // Celdas: estrella, precio, cambio, %, sparkline (con su gráfica) y volumen.
+      expect(cells[4]?.querySelector('svg')).not.toBeNull();
     });
 
     it('las divisas y la cripto no llevan columna de volumen', () => {
@@ -163,6 +165,8 @@ describe('MarketsOverview', () => {
       for (const name of ['Divisas', 'Criptomonedas']) {
         const table = screen.getByRole('table', { name });
         expect(within(table).queryByRole('columnheader', { name: 'Volumen' })).toBeNull();
+        // Ni volumen ni estrella de favoritos: las divisas y la cripto no se pueden marcar.
+        expect(within(table).queryByRole('columnheader', { name: 'Favorito' })).toBeNull();
         expect(within(table).getAllByRole('columnheader')).toHaveLength(5);
       }
     });
@@ -184,10 +188,10 @@ describe('MarketsOverview', () => {
 
       const cspx = rowOf('ETF irlandeses (UCITS)', 'CSPX.L');
       expect(within(cspx).getByText('Cierre diario')).toBeTruthy();
-      expect(cspx.textContent).toContain('USD 612.30');
+      expect(cspx.textContent).toContain('USD\u00a0612.30');
 
       const eqqq = rowOf('ETF irlandeses (UCITS)', 'EQQQ.L');
-      expect(eqqq.textContent).toContain('50,100.00 GBp');
+      expect(eqqq.textContent).toContain('50,100.00\u00a0GBp');
 
       expect(screen.getAllByText('Cierre diario')).toHaveLength(2);
     });

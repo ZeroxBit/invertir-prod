@@ -58,7 +58,8 @@ export function buildQueryString(query: QueryParams | undefined): string {
  * Errores:
  * - {@link ApiError} con `kind: 'http'` si la API responde con un estado de error;
  * - {@link ApiError} con `status: 0` y `kind: 'network'` o `'timeout'` si no hay respuesta;
- * - {@link ApiError} con `kind: 'invalid-response'` si el cuerpo de un éxito no es JSON;
+ * - {@link ApiError} con `kind: 'invalid-response'` si el cuerpo de un éxito no es JSON (salvo un
+ *   204, que devuelve `undefined`);
  * - el `AbortError` original si quien llama cancela con su propio `signal`.
  */
 export async function fetchJson<T>(path: string, init: FetchJsonInit = {}): Promise<T> {
@@ -74,6 +75,10 @@ export async function fetchJson<T>(path: string, init: FetchJsonInit = {}): Prom
 
   const requestHeaders = new Headers(headers);
   if (!requestHeaders.has('accept')) requestHeaders.set('accept', 'application/json');
+  // Un cuerpo de texto (JSON.stringify) se envía como JSON si no se indicó otro tipo.
+  if (typeof rest.body === 'string' && !requestHeaders.has('content-type')) {
+    requestHeaders.set('content-type', 'application/json');
+  }
 
   const timeoutSignal = AbortSignal.timeout(timeoutMs);
   const signal = callerSignal ? AbortSignal.any([callerSignal, timeoutSignal]) : timeoutSignal;
@@ -116,6 +121,9 @@ export async function fetchJson<T>(path: string, init: FetchJsonInit = {}): Prom
     }
     throw new ApiError(response.status, isApiErrorBody(body) ? body : null);
   }
+
+  // 204 No Content (por ejemplo, un DELETE): no hay cuerpo que leer.
+  if (response.status === 204) return undefined as T;
 
   try {
     return (await response.json()) as T;

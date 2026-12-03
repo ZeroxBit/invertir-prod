@@ -15,7 +15,7 @@ async function setup(tracked: string[] = TRACKED, start?: Date) {
     instruments: world.instruments,
     quotes: world.quotes,
     sink: world.sink,
-    staleAfterSeconds: STALE_AFTER_SECONDS,
+    getStaleAfterSeconds: () => STALE_AFTER_SECONDS,
   });
   return { world, handler };
 }
@@ -257,7 +257,7 @@ describe('QuotesPollHandler: pasada final tras el cierre', () => {
       instruments: world.instruments,
       quotes: world.quotes,
       sink: world.sink,
-      staleAfterSeconds: STALE_AFTER_SECONDS,
+      getStaleAfterSeconds: () => STALE_AFTER_SECONDS,
     });
     world.setNow(new Date('2026-11-30T23:00:00Z'));
     const summary = await restarted.run();
@@ -274,7 +274,7 @@ describe('QuotesPollHandler: pasada final tras el cierre', () => {
       instruments: world.instruments,
       quotes: world.quotes,
       sink: world.sink,
-      staleAfterSeconds: STALE_AFTER_SECONDS,
+      getStaleAfterSeconds: () => STALE_AFTER_SECONDS,
     });
 
     world.setNow(new Date('2026-11-30T23:00:00Z'));
@@ -489,7 +489,7 @@ describe('QuotesPollHandler con staleOnly (sondeo puntual del arranque)', () => 
       instruments: world.instruments,
       quotes: world.quotes,
       sink: world.sink,
-      staleAfterSeconds: 3600,
+      getStaleAfterSeconds: () => 3600,
     });
     await seedQuote(world, 'AAPL', 20 * MINUTE);
 

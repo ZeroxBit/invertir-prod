@@ -14,6 +14,7 @@ import type {
 import type {
   BackfillState,
   CandleStore,
+  FavoriteStore,
   InstrumentStore,
   QuoteStore,
   TrackedInstrument,
@@ -376,5 +377,30 @@ export class FakeQueue implements JobQueuePort {
 
   get addedNames(): JobName[] {
     return this.added.map((job) => job.name);
+  }
+}
+
+/** `FavoriteStore` en memoria: los favoritos que se le asignen, en orden. */
+export class FakeFavoriteStore implements FavoriteStore {
+  favorites: string[] = [];
+  failWith: Error | undefined;
+
+  async listFavoriteSymbols(): Promise<string[]> {
+    if (this.failWith) throw this.failWith;
+    return [...this.favorites];
+  }
+}
+
+/** Redis falso para el servicio de seguimiento y el latido: guarda los `SET` con su vida. */
+export class FakeSetRedis {
+  readonly values = new Map<string, { value: string; ttl: number }>();
+  readonly sets: Array<{ key: string; value: string; ttl: number }> = [];
+  failWith: Error | undefined;
+
+  async set(key: string, value: string, _mode: 'EX', ttl: number): Promise<string> {
+    if (this.failWith) throw this.failWith;
+    this.values.set(key, { value, ttl });
+    this.sets.push({ key, value, ttl });
+    return 'OK';
   }
 }

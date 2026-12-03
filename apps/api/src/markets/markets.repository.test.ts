@@ -88,13 +88,8 @@ describe('MarketsRepository.listTracked', () => {
   function setup(rows: OverviewSqlRow[]) {
     const queryRaw = vi.fn().mockResolvedValue(rows);
     const repository = new MarketsRepository({ $queryRaw: queryRaw } as unknown as PrismaService);
-    const lastSql = (): Prisma.Sql => {
-      const [strings, ...values] = queryRaw.mock.calls.at(-1) as [
-        TemplateStringsArray,
-        ...unknown[],
-      ];
-      return Prisma.sql(strings, ...values);
-    };
+    // La consulta se pasa ya montada (`Prisma.Sql`): se lee igual que en una plantilla etiquetada.
+    const lastSql = (): Prisma.Sql => queryRaw.mock.calls.at(-1)?.[0] as Prisma.Sql;
     return { repository, queryRaw, lastSql };
   }
 

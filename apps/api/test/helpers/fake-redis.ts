@@ -10,6 +10,8 @@ export function createFakeRedis() {
     status: 'ready',
     ping: vi.fn().mockResolvedValue('PONG'),
     mget: vi.fn().mockResolvedValue([]),
+    get: vi.fn().mockResolvedValue(null),
+    publish: vi.fn().mockResolvedValue(1),
     quit: vi.fn().mockResolvedValue('OK'),
     disconnect: vi.fn(),
   };

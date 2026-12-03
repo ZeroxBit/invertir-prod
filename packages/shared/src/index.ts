@@ -1,4 +1,5 @@
 export * from './api';
+export * from './favorites';
 export * from './health';
 export * from './market';
 export * from './markets';

@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { InstrumentHeader } from '@/components/instrument/instrument-header';
 import { UntrackedNotice } from '@/components/instrument/untracked-notice';
 import { Tabs } from '@/components/ui';
+import { FavoritesSeed } from '@/lib/favorites';
+import { loadFavorites } from '@/lib/favorites/server';
 import { instrumentHref } from '@/lib/links';
 import { loadInstrument } from './instrument';
 
@@ -26,11 +28,16 @@ export async function generateMetadata({ params }: Pick<LayoutProps, 'params'>):
  */
 export default async function InstrumentLayout({ children, params }: LayoutProps) {
   const { slug } = await params;
+  // Los favoritos se piden a la vez que el instrumento: la estrella sale marcada ya en el HTML.
+  const favoritesRequest = loadFavorites();
+  favoritesRequest.catch(() => undefined);
   const instrument = await loadInstrument(slug);
   const { symbol } = instrument;
+  const favorites = await favoritesRequest;
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+      <FavoritesSeed response={favorites} />
       <InstrumentHeader instrument={instrument} />
       {!instrument.tracked && <UntrackedNotice />}
       <Tabs

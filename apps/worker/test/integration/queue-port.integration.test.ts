@@ -66,15 +66,44 @@ describe('BullQueuePort.ensureScheduler', () => {
     expect(await queue.getDelayedCount()).toBe(1);
   });
 
-  it('por intervalo: si cambia el intervalo, se actualiza', async () => {
+  it('por intervalo: si cambia el intervalo, se actualiza SIN lanzar una ejecución inmediata', async () => {
     await port.ensureScheduler('quotes-poll', { every: HOUR_MS }, { name: 'quotes-poll' });
     await waitFor('el primer job', async () => processed.length === 1 || undefined);
 
     await port.ensureScheduler('quotes-poll', { every: HOUR_MS / 2 }, { name: 'quotes-poll' });
-    await waitFor('el job del nuevo intervalo', async () => processed.length === 2 || undefined);
+    await settle();
 
+    // Ni una ejecución nueva ni un job en espera: el siguiente llega pasado el nuevo intervalo.
+    expect(processed).toEqual(['quotes-poll']);
+    expect(await queue.getWaitingCount()).toBe(0);
     const scheduler = await queue.getJobScheduler('quotes-poll');
     expect(scheduler?.every).toBe(HOUR_MS / 2);
+    const [next] = await queue.getDelayed();
+    const waitMs = (next?.timestamp ?? 0) + (next?.delay ?? 0) - Date.now();
+    expect(waitMs).toBeGreaterThan(HOUR_MS / 2 - 5000);
+    expect(waitMs).toBeLessThanOrEqual(HOUR_MS / 2);
+  });
+
+  it('por intervalo: tras cambiar el intervalo el job sigue repitiéndose con el nuevo', async () => {
+    await port.ensureScheduler('quotes-poll', { every: HOUR_MS }, { name: 'quotes-poll' });
+    await waitFor('el primer job', async () => processed.length === 1 || undefined);
+
+    await port.ensureScheduler('quotes-poll', { every: 1200 }, { name: 'quotes-poll' });
+    expect(processed).toHaveLength(1);
+
+    // Pasado el nuevo intervalo corre, y vuelve a correr cada 1,2 s.
+    await waitFor('tres ejecuciones', async () => processed.length >= 3 || undefined, 15_000);
+  });
+
+  it('por intervalo: reducir el intervalo (menos seguidos) tampoco lanza nada al instante', async () => {
+    await port.ensureScheduler('quotes-poll', { every: HOUR_MS }, { name: 'quotes-poll' });
+    await waitFor('el primer job', async () => processed.length === 1 || undefined);
+
+    await port.ensureScheduler('quotes-poll', { every: HOUR_MS / 4 }, { name: 'quotes-poll' });
+    await settle();
+
+    expect(processed).toHaveLength(1);
+    expect((await queue.getJobScheduler('quotes-poll'))?.every).toBe(HOUR_MS / 4);
   });
 
   it('con cron: no lanza nada hasta su hora, también al repetir el registro', async () => {

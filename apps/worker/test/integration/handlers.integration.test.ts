@@ -44,7 +44,7 @@ function build(tracked: string[] = TRACKED) {
       ...context,
       provider,
       instruments,
-      trackedSymbols: tracked,
+      getTrackedSymbols: () => tracked,
       enqueue: async (name) => {
         enqueued.push(name);
       },
@@ -56,7 +56,7 @@ function build(tracked: string[] = TRACKED) {
       instruments,
       quotes,
       sink,
-      staleAfterSeconds: 900,
+      getStaleAfterSeconds: () => 900,
     }),
     intradaySync: new IntradaySyncHandler({ ...context, provider, instruments, candles }),
     dailySync: new DailySyncHandler({ ...context, provider, instruments, candles, sink }),
@@ -436,10 +436,13 @@ describe('daily-sync (BD y Redis reales)', () => {
 
 describe('latido (Redis real)', () => {
   it('escribe worker:heartbeat con la hora y vida de 120 s', async () => {
-    await new HeartbeatService(redis, () => IN_SESSION).beat();
+    await new HeartbeatService(redis, () => IN_SESSION, { quoteIntervalSeconds: 1800 }).beat();
 
     expect(await redis.get('worker:heartbeat')).toBe('2026-11-30T16:00:00.000Z');
     expect(await redis.ttl('worker:heartbeat')).toBeGreaterThan(100);
     expect(await redis.ttl('worker:heartbeat')).toBeLessThanOrEqual(120);
+    // El latido renueva el intervalo de cotizaciones que lee la API.
+    expect(await redis.get('worker:quote-interval-seconds')).toBe('1800');
+    expect(await redis.ttl('worker:quote-interval-seconds')).toBeGreaterThan(100);
   });
 });

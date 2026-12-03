@@ -19,10 +19,10 @@ export interface QuotesPollDeps extends HandlerContext {
   quotes: QuoteStore;
   sink: QuoteSink;
   /**
-   * Antigüedad (segundos) a partir de la cual una cotización está «vieja» en el sondeo puntual del
-   * arranque (`staleOnly`): `QUOTE_POLL_INTERVAL_SECONDS`.
+   * Antigüedad (segundos) a partir de la cual una cotización está «vieja» en el sondeo puntual
+   * (`staleOnly`): el intervalo de sondeo vigente (puede cambiar con el seguimiento).
    */
-  staleAfterSeconds: number;
+  getStaleAfterSeconds: () => number;
 }
 
 /**
@@ -108,7 +108,7 @@ export class QuotesPollHandler implements JobHandler {
     at: Date,
   ): Promise<TrackedInstrument[]> {
     const writtenAt = await this.deps.quotes.writtenAt(due.map((instrument) => instrument.id));
-    const limitMs = this.deps.staleAfterSeconds * 1000;
+    const limitMs = this.deps.getStaleAfterSeconds() * 1000;
     return due.filter((instrument) => {
       const written = writtenAt.get(instrument.id);
       return written === undefined || at.getTime() - written.getTime() > limitMs;

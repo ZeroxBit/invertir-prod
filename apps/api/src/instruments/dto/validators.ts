@@ -1,3 +1,4 @@
+import { isValidSymbol } from '@invertir/shared';
 import {
   registerDecorator,
   type ValidationArguments,
@@ -82,6 +83,41 @@ export function IsNotBefore(
         },
         defaultMessage: (args: ValidationArguments) =>
           `${args.property} no puede ser anterior a ${String(args.constraints[0])}`,
+      },
+    });
+  };
+}
+
+/**
+ * Valida que el valor sea una lista de símbolos YA normalizados y válidos (`isValidSymbol`) de como
+ * mucho `max` elementos. Da un solo mensaje, según la causa: no es una lista, es demasiado larga o
+ * un elemento no es un símbolo válido (con su posición).
+ */
+export function IsSymbolList(
+  max: number,
+  validationOptions?: ValidationOptions,
+): PropertyDecorator {
+  return (target, propertyName) => {
+    registerDecorator({
+      name: 'isSymbolList',
+      target: target.constructor,
+      propertyName: String(propertyName),
+      options: validationOptions,
+      constraints: [max],
+      validator: {
+        validate: (value: unknown) =>
+          Array.isArray(value) && value.length <= max && value.every((item) => isValidSymbol(item)),
+        defaultMessage: (args: ValidationArguments) => {
+          const { value } = args;
+          if (!Array.isArray(value)) {
+            return `${args.property} debe ser una lista de símbolos, por ejemplo ["AAPL", "MSFT"]`;
+          }
+          if (value.length > max) {
+            return `${args.property} admite como máximo ${max} símbolos`;
+          }
+          const index = value.findIndex((item) => !isValidSymbol(item));
+          return `El símbolo número ${index + 1} de ${args.property} no es válido: usa de 1 a 20 caracteres (letras, números, ".", "/" y "-"), por ejemplo AAPL, BRK.B o CSPX.L`;
+        },
       },
     });
   };

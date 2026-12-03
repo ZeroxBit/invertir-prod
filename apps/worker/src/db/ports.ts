@@ -58,3 +58,9 @@ export interface QuoteStore {
   /** Cuándo se escribió (`updated_at`) la cotización de cada instrumento. */
   writtenAt(instrumentIds: readonly number[]): Promise<Map<number, Date>>;
 }
+
+/** Acceso a la tabla `favorites` (solo lectura: la escribe la API). */
+export interface FavoriteStore {
+  /** Símbolos favoritos de instrumentos activos, en el orden de la portada (`position`). */
+  listFavoriteSymbols(): Promise<string[]>;
+}

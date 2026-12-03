@@ -1,8 +1,16 @@
 import { Logger } from '@nestjs/common';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { FakeInstrumentStore, FakeQuoteStore, FakeQueue } from '../../test/helpers/fakes';
+import {
+  FakeFavoriteStore,
+  FakeInstrumentStore,
+  FakeQueue,
+  FakeQuoteStore,
+  FakeSetRedis,
+} from '../../test/helpers/fakes';
 import { parseWorkerConfig, type WorkerConfig } from '../config/env.schema';
+import { TrackingState } from '../tracking/tracking-state';
+import { TrackingService } from '../tracking/tracking.service';
 import { JobsStartup } from './jobs.startup';
 
 const NOW = new Date('2026-11-30T16:00:00Z');
@@ -21,8 +29,19 @@ function setup(
   const queue = new FakeQueue();
   const instruments = new FakeInstrumentStore();
   const quotes = new FakeQuoteStore();
-  const startup = new JobsStartup(config, queue, instruments, quotes, () => NOW);
-  return { startup, queue, instruments, quotes, config };
+  const favorites = new FakeFavoriteStore();
+  const state = new TrackingState(config);
+  const tracking = new TrackingService(
+    config,
+    state,
+    favorites,
+    instruments,
+    queue,
+    new FakeSetRedis(),
+  );
+  const startup = new JobsStartup(config, queue, instruments, quotes, () => NOW, state, tracking);
+  tracking.env = { TWELVE_DATA_API_KEY: 'x', ...env, ...options.extraEnv };
+  return { startup, queue, instruments, quotes, config, favorites, state, tracking };
 }
 
 /** Catálogo con instrumentos de ejemplo, actualizado hace `ageMs`. */
@@ -171,5 +190,69 @@ describe('JobsStartup', () => {
 
     expect(instruments.rows.get('MSFT')?.isTracked).toBe(true);
     expect(instruments.rows.get('AAPL')?.isTracked).toBe(false);
+  });
+
+  describe('con favoritos', () => {
+    it('los favoritos entran en is_tracked al arrancar (aparecen en la portada) sin duplicar jobs', async () => {
+      const { startup, queue, instruments, favorites } = setup({
+        extraEnv: { TRACK_IRISH_ETFS: 'false' },
+      });
+      seedCatalog(instruments, HOUR);
+      instruments.seed([{ symbol: 'AMD' }, { symbol: 'KO' }]);
+      favorites.favorites = ['AMD', 'KO'];
+
+      await startup.run();
+
+      expect(instruments.rows.get('AMD')?.isTracked).toBe(true);
+      expect(instruments.rows.get('KO')?.isTracked).toBe(true);
+      // Solo los jobs de arranque de siempre: el cálculo inicial no encola un backfill propio.
+      expect(queue.addedNames).toEqual(['backfill', 'quotes-poll']);
+    });
+
+    it('un ETF irlandés favorito (sin TRACK_IRISH_ETFS) hace que se consulten los irlandeses al arrancar', async () => {
+      const { startup, queue, instruments, favorites } = setup({
+        extraEnv: { TRACK_IRISH_ETFS: 'false' },
+      });
+      seedCatalog(instruments, HOUR);
+      favorites.favorites = ['CSPX.L'];
+
+      await startup.run();
+
+      expect(queue.addedNames).toEqual(['backfill', 'daily-sync', 'quotes-poll']);
+    });
+
+    it('con un proveedor real los schedulers se registran con los intervalos adaptados al presupuesto', async () => {
+      const { startup, queue, instruments, favorites, state } = setup({
+        extraEnv: {
+          MARKET_DATA_PROVIDER: 'live',
+          TRACK_IRISH_ETFS: 'false',
+          TRACKED_SYMBOLS: 'AAPL,EUR/USD,BTC/USD,MSFT,NVDA,AMZN,GOOGL,META,TSLA,SPY,QQQ,DIA,IWM',
+        },
+      });
+      seedCatalog(instruments, HOUR);
+      const many = Array.from({ length: 30 }, (_, i) => `FAV${i}`);
+      instruments.seed(many.map((symbol) => ({ symbol })));
+      favorites.favorites = many;
+
+      await startup.run();
+
+      expect(state.quoteIntervalSeconds).toBe(5400);
+      const byId = Object.fromEntries(queue.schedulers.map((s) => [s.id, s.repeat]));
+      expect(byId['quotes-poll']).toEqual({ every: 5_400_000 });
+      expect(byId['intraday-sync']).toEqual({ every: 3_600_000 });
+    });
+
+    it('con el mock los schedulers usan los intervalos de siempre (10 s y 60 s)', async () => {
+      const { startup, queue, instruments, favorites } = setup();
+      seedCatalog(instruments, HOUR);
+      instruments.seed(Array.from({ length: 30 }, (_, i) => ({ symbol: `FAV${i}` })));
+      favorites.favorites = Array.from({ length: 30 }, (_, i) => `FAV${i}`);
+
+      await startup.run();
+
+      const byId = Object.fromEntries(queue.schedulers.map((s) => [s.id, s.repeat]));
+      expect(byId['quotes-poll']).toEqual({ every: 10_000 });
+      expect(byId['intraday-sync']).toEqual({ every: 60_000 });
+    });
   });
 });

@@ -1,5 +1,7 @@
-import type { MarketOverview } from '@invertir/shared';
+import type { FavoritesResponse, MarketOverview } from '@invertir/shared';
+import { FavoritesSection } from '@/components/favorites/favorites-section';
 import { Card } from '@/components/ui';
+import { FavoritesSeed } from '@/lib/favorites';
 import { LocalTime } from '@/lib/local-time';
 import { AutoRefresh } from './auto-refresh';
 import { IndexStrip } from './index-strip';
@@ -12,8 +14,18 @@ export function MarketsLayout({ children }: { children: React.ReactNode }) {
   return <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6">{children}</div>;
 }
 
-/** Portada de mercados: índices, movers y una tabla por sección, con cotizaciones en vivo. */
-export function MarketsOverview({ overview }: { overview: MarketOverview }) {
+export interface MarketsOverviewProps {
+  overview: MarketOverview;
+  /** Favoritos pedidos en el servidor, o `null` si no se pudieron pedir. */
+  favorites?: FavoritesResponse | null;
+}
+
+/**
+ * Portada de mercados: "Mis favoritos", índices, movers y una tabla por sección, con
+ * cotizaciones en vivo. Los favoritos van primero y salen del mismo almacén que las estrellas de
+ * las tablas, así que marcar uno abajo lo añade arriba al instante.
+ */
+export function MarketsOverview({ overview, favorites = null }: MarketsOverviewProps) {
   // La API omite las secciones vacías; aquí también, por si llegara alguna.
   const sections = overview.sections.filter((section) => section.items.length > 0);
   const indices = sections.find((section) => section.id === 'indices');
@@ -21,6 +33,8 @@ export function MarketsOverview({ overview }: { overview: MarketOverview }) {
 
   return (
     <MarketsLayout>
+      {/* Antes que cualquier estrella: así salen marcadas ya en el HTML del servidor. */}
+      <FavoritesSeed response={favorites} />
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Mercados</h1>
@@ -35,6 +49,8 @@ export function MarketsOverview({ overview }: { overview: MarketOverview }) {
           </p>
         </div>
       </header>
+
+      <FavoritesSection loadFailed={favorites === null} />
 
       {sections.length === 0 ? (
         <Card className="py-10 text-center">

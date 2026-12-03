@@ -43,8 +43,11 @@ export function sectionOf(instrument: OverviewRow['instrument']): OverviewSectio
   }
 }
 
-/** Elemento de la portada: el `label` es el nombre del índice (`indices`) o el propio símbolo. */
-function toItem(row: OverviewRow): OverviewItem {
+/**
+ * Elemento de la portada (y de los favoritos): el `label` es el nombre del índice (`indices`) o el
+ * propio símbolo.
+ */
+export function toOverviewItem(row: OverviewRow): OverviewItem {
   const { symbol } = row.instrument;
   return {
     instrument: row.instrument,
@@ -107,7 +110,7 @@ export function buildOverview(rows: readonly OverviewRow[], generatedAt: Date): 
   for (const row of rows) {
     const id = sectionOf(row.instrument);
     if (id === null) continue;
-    itemsBySection.set(id, [...(itemsBySection.get(id) ?? []), toItem(row)]);
+    itemsBySection.set(id, [...(itemsBySection.get(id) ?? []), toOverviewItem(row)]);
   }
 
   const indexOrder = Object.keys(INDEX_PROXIES);

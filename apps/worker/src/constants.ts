@@ -65,3 +65,5 @@ export const CLOCK = Symbol('CLOCK');
 export const INSTRUMENT_STORE = Symbol('INSTRUMENT_STORE');
 export const CANDLE_STORE = Symbol('CANDLE_STORE');
 export const QUOTE_STORE = Symbol('QUOTE_STORE');
+export const FAVORITE_STORE = Symbol('FAVORITE_STORE');
+export const TRACKING_STATE = Symbol('TRACKING_STATE');

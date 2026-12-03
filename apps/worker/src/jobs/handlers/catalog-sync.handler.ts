@@ -9,8 +9,8 @@ import type { EnqueueJob, HandlerContext, JobHandler, JobSummary } from '../type
 export interface CatalogSyncDeps extends HandlerContext {
   provider: MarketDataProvider;
   instruments: InstrumentStore;
-  /** Símbolos seguidos (config). */
-  trackedSymbols: readonly string[];
+  /** Símbolos seguidos en este momento (configuración ∪ favoritos); cambian sin reiniciar. */
+  getTrackedSymbols: () => readonly string[];
   enqueue: EnqueueJob;
 }
 
@@ -28,7 +28,8 @@ export class CatalogSyncHandler implements JobHandler {
   constructor(private readonly deps: CatalogSyncDeps) {}
 
   async run(): Promise<JobSummary> {
-    const { provider, instruments, trackedSymbols, logger } = this.deps;
+    const { provider, instruments, getTrackedSymbols, logger } = this.deps;
+    const trackedSymbols = getTrackedSymbols();
 
     const catalog = uniqueBySymbol(await provider.listInstruments());
     if (catalog.length === 0) {

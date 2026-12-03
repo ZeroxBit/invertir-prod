@@ -1,17 +1,16 @@
-import {
-  DEFAULT_CREDITS_PER_DAY,
-  DEFAULT_CREDITS_PER_MINUTE,
-  isIrishListed,
-} from '@invertir/market-data';
+import { isIrishListed } from '@invertir/market-data';
 
 import { redactUrl } from '../common/redact';
 import { estimateTwelveDataBudget } from './budget';
 import type { WorkerConfig } from './env.schema';
+import { readCreditLimits } from './intervals';
 
-/** Lee un entero positivo de una variable de entorno; si no es válido usa el valor por defecto. */
-function positiveInt(value: string | undefined, fallback: number): number {
-  const parsed = Number(value?.trim());
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+/** Seguimiento vigente: símbolos, favoritos e intervalos (los de `TrackingState`). */
+export interface TrackingSnapshot {
+  symbols: readonly string[];
+  favorites: readonly string[];
+  quoteIntervalSeconds: number;
+  intradayIntervalSeconds: number;
 }
 
 /** Líneas informativas y avisos del arranque. Nunca incluye claves ni credenciales de URL. */
@@ -22,30 +21,37 @@ export interface StartupSummary {
 
 /**
  * Resumen de la configuración para el log de arranque (sin secretos) y, con un proveedor real, la
- * estimación del gasto diario de créditos de Twelve Data con sus avisos.
+ * estimación del gasto diario de créditos de Twelve Data con sus avisos. `tracking` es el
+ * seguimiento vigente (con los favoritos y los intervalos ya ajustados al presupuesto); sin él, el
+ * de la configuración.
  */
 export function buildStartupSummary(
   config: WorkerConfig,
   env: Readonly<Record<string, string | undefined>>,
+  tracking: TrackingSnapshot = {
+    symbols: config.trackedSymbols,
+    favorites: [],
+    quoteIntervalSeconds: config.quotePollIntervalSeconds,
+    intradayIntervalSeconds: config.intradaySyncIntervalSeconds,
+  },
 ): StartupSummary {
-  const irish = config.trackedSymbols.filter(isIrishListed);
+  const irish = tracking.symbols.filter(isIrishListed);
   const lines = [
     `Proveedor de datos: ${config.marketDataProvider}`,
-    `Símbolos seguidos: ${config.trackedSymbols.length} (${irish.length} ETF irlandeses, que no entran ` +
-      'en el sondeo frecuente)',
-    `Sondeo de cotizaciones cada ${config.quotePollIntervalSeconds} s; velas de 1 minuto cada ` +
-      `${config.intradaySyncIntervalSeconds} s`,
+    `Símbolos seguidos: ${tracking.symbols.length} (${tracking.favorites.length} favoritos y ` +
+      `${irish.length} ETF irlandeses, que no entran en el sondeo frecuente)`,
+    `Sondeo de cotizaciones cada ${tracking.quoteIntervalSeconds} s; velas de 1 minuto cada ` +
+      `${tracking.intradayIntervalSeconds} s`,
     `PostgreSQL: ${redactUrl(config.databaseUrl)}; Redis: ${redactUrl(config.redisUrl)}`,
   ];
   const warnings = [...config.warnings];
 
   if (config.marketDataProvider !== 'mock') {
     const estimate = estimateTwelveDataBudget({
-      symbols: config.trackedSymbols,
-      quotePollIntervalSeconds: config.quotePollIntervalSeconds,
-      intradaySyncIntervalSeconds: config.intradaySyncIntervalSeconds,
-      creditsPerMinute: positiveInt(env.TWELVE_DATA_CREDITS_PER_MINUTE, DEFAULT_CREDITS_PER_MINUTE),
-      creditsPerDay: positiveInt(env.TWELVE_DATA_CREDITS_PER_DAY, DEFAULT_CREDITS_PER_DAY),
+      symbols: tracking.symbols,
+      quotePollIntervalSeconds: tracking.quoteIntervalSeconds,
+      intradaySyncIntervalSeconds: tracking.intradayIntervalSeconds,
+      ...readCreditLimits(env),
     });
     lines.push(
       `Gasto estimado de Twelve Data en un día de mercado: ${estimate.total} de ${estimate.limit} ` +

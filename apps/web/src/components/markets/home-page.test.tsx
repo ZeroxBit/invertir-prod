@@ -17,6 +17,18 @@ vi.mock('@/lib/api', async (importOriginal) => {
 
 const fetchMock = vi.fn<typeof fetch>();
 
+const emptyFavorites = { items: [], max: 30, quoteIntervalSeconds: null };
+
+/**
+ * Responde a cada petición con una respuesta nueva (el cuerpo solo se lee una vez): la portada
+ * para `/markets/overview` y los favoritos para `/favorites`.
+ */
+function respondWith(overview: unknown, favorites: unknown = emptyFavorites) {
+  fetchMock.mockImplementation((input) =>
+    Promise.resolve(Response.json(String(input).includes('/favorites') ? favorites : overview)),
+  );
+}
+
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
   setRealtimeClient(new RealtimeClient({ createSocket: () => new FakeSocket() }));
@@ -40,11 +52,13 @@ describe('página de la portada (/)', () => {
   });
 
   it('pide la portada a la API sin caché y la pinta', async () => {
-    fetchMock.mockResolvedValue(Response.json(SAMPLE_OVERVIEW));
+    respondWith(SAMPLE_OVERVIEW);
 
     await renderPage();
 
-    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    // La página también pide los favoritos: se busca la petición de la portada.
+    const [url, init] =
+      fetchMock.mock.calls.find(([input]) => String(input).endsWith('/markets/overview')) ?? [];
     expect(String(url)).toBe('http://api.test/api/v1/markets/overview');
     expect(init?.cache).toBe('no-store');
     expect(screen.getByRole('heading', { level: 1, name: 'Mercados' })).toBeTruthy();
@@ -53,7 +67,7 @@ describe('página de la portada (/)', () => {
   });
 
   it('ya no muestra el contenido provisional "Próximamente"', async () => {
-    fetchMock.mockResolvedValue(Response.json(SAMPLE_OVERVIEW));
+    respondWith(SAMPLE_OVERVIEW);
 
     await renderPage();
 

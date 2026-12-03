@@ -23,7 +23,7 @@ function setup(options: { catalog?: Instrument[]; tracked?: string[] } = {}) {
   const handler = new CatalogSyncHandler({
     provider,
     instruments,
-    trackedSymbols: options.tracked ?? ['AAPL', 'EUR/USD'],
+    getTrackedSymbols: () => options.tracked ?? ['AAPL', 'EUR/USD'],
     enqueue: async (name) => {
       enqueued.push(name);
     },

@@ -59,6 +59,7 @@ model Instrument {
   candles1m   Candle1m[]
   candles1d   Candle1d[]
   quoteLatest QuoteLatest?
+  favorite    Favorite?
 
   // Búsqueda por similitud (pg_trgm) en `GET /instruments/search`.
   @@index([symbol(ops: raw("gin_trgm_ops"))], type: Gin, map: "instruments_symbol_trgm_idx")
@@ -125,4 +126,19 @@ model AppSetting {
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("app_settings")
+}
+
+/// Instrumentos favoritos (solo acciones y ETF; máximo `MAX_FAVORITES` de `@invertir/shared`). Sin
+/// usuario: el proyecto es local y de un solo usuario. Cuando llegue la autenticación (Fase 5),
+/// pasará a ser la lista "Favoritos" de cada usuario. Un favorito se sigue automáticamente.
+model Favorite {
+  /// Un instrumento es favorito como mucho una vez.
+  instrumentId Int        @id @map("instrument_id")
+  /// Orden en la portada (de menor a mayor).
+  position     Int
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@index([position])
+  @@map("favorites")
 }
