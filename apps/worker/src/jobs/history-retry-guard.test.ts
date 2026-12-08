@@ -43,6 +43,12 @@ class MemoryRedis implements HistoryRetryRedis {
     this.ttl.set(key, seconds);
     return 1;
   }
+
+  async del(key: string): Promise<unknown> {
+    this.check();
+    this.ttl.delete(key);
+    return this.values.delete(key) ? 1 : 0;
+  }
 }
 
 function setup() {
@@ -99,14 +105,38 @@ describe('RedisHistoryRetryGuard', () => {
     expect(redis.ttl.get(`${HISTORY_RETRY_KEY_PREFIX}MSFT`)).toBe(HISTORY_RETRY_WINDOW_SECONDS);
   });
 
+  it('un éxito borra los fallos y la espera: los fallos tienen que ser seguidos', async () => {
+    const { guard, redis } = setup();
+    await guard.recordFailure('KO', false);
+    await guard.recordFailure('KO', false);
+
+    await guard.recordSuccess('KO');
+    await guard.recordFailure('KO', false);
+
+    expect(await guard.isBlocked('KO')).toBe(false);
+    expect(redis.values.get(`${HISTORY_RETRY_KEY_PREFIX}KO`)).toBe('1');
+  });
+
+  it('un éxito desbloquea a un símbolo frenado (la consulta programada lo intenta y funciona)', async () => {
+    const { guard } = setup();
+    await guard.recordFailure('KO', true);
+    expect(await guard.isBlocked('KO')).toBe(true);
+
+    await guard.recordSuccess('KO');
+
+    expect(await guard.isBlocked('KO')).toBe(false);
+  });
+
   it('si Redis falla no lanza: no bloquea y lo deja en el log', async () => {
     const { guard, redis, logger } = setup();
     redis.failWith = new Error('Redis caído');
 
     expect(await guard.isBlocked('KO')).toBe(false);
     await expect(guard.recordFailure('KO', false)).resolves.toBeUndefined();
+    await expect(guard.recordSuccess('KO')).resolves.toBeUndefined();
 
     expect(logger.text('warn')).toContain('no se pudo consultar los fallos previos de KO');
     expect(logger.text('warn')).toContain('no se pudo anotar el fallo de KO');
+    expect(logger.text('warn')).toContain('no se pudo borrar los fallos previos de KO');
   });
 });

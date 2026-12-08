@@ -484,7 +484,7 @@ describe('createMarketDataProvider: live (Twelve Data + Alpha Vantage)', () => {
     );
   });
 
-  it('si Alpha Vantage agota su cupo diario, las cotizaciones de EE.UU. siguen llegando (deps.onProviderError)', async () => {
+  it('si Alpha Vantage agota su cupo diario a mitad de la lista, llegan las de EE.UU. y las que ya tenía (deps.onProviderError)', async () => {
     const stub = liveServers();
     const clock = createFakeClock('2026-11-30T15:00:00Z');
     const errors: Array<{ error: unknown; provider: string; symbols: string[] }> = [];
@@ -500,10 +500,91 @@ describe('createMarketDataProvider: live (Twelve Data + Alpha Vantage)', () => {
 
     const quotes = await provider.getQuotes(['AAPL', 'CSPX.L', 'VUAA.L']);
 
+    // CSPX.L llegó antes de agotarse el cupo: ya no se pierde.
+    expect(quotes.map((q) => q.symbol)).toEqual(['AAPL', 'CSPX.L']);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ provider: 'alphavantage', symbols: ['VUAA.L'] });
+    expect(errors[0]?.error).toMatchObject({ code: 'budget_exhausted' });
+  });
+
+  it('si Alpha Vantage no puede dar ninguna, el enrutador devuelve las de EE.UU. y avisa de las irlandesas', async () => {
+    const clock = createFakeClock('2026-11-30T15:00:00Z');
+    const stub = createFetchStub((call) =>
+      call.url.hostname === 'www.alphavantage.co'
+        ? jsonResponse({ Information: 'Our standard API rate limit is 25 requests per day.' })
+        : jsonResponse(fixture('quote_single')),
+    );
+    const errors: Array<{ error: unknown; provider: string; symbols: string[] }> = [];
+    const provider = createMarketDataProvider(live, {
+      fetch: stub.fetch,
+      now: clock.now,
+      sleep: clock.sleep,
+      onProviderError: (error, context) => errors.push({ error, ...context }),
+    });
+
+    const quotes = await provider.getQuotes(['AAPL', 'CSPX.L', 'VUAA.L']);
+
     expect(quotes.map((q) => q.symbol)).toEqual(['AAPL']);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatchObject({ provider: 'alphavantage', symbols: ['CSPX.L', 'VUAA.L'] });
     expect(errors[0]?.error).toMatchObject({ code: 'budget_exhausted' });
+  });
+
+  it('un "Invalid API call" intermitente de un ETF no deja sin precio a los demás (deps.onProviderError)', async () => {
+    const clock = createFakeClock('2026-11-30T15:00:00Z');
+    const stub = createFetchStub((call) => {
+      if (call.url.hostname !== 'www.alphavantage.co') return jsonResponse(fixture('quote_single'));
+      return call.param('symbol') === 'VUSA.LON'
+        ? jsonResponse({
+            'Error Message': 'Invalid API call. Please retry or visit the documentation.',
+          })
+        : jsonResponse(fixture('daily_cspx', 'alphavantage'));
+    });
+    const errors: Array<{ error: unknown; provider: string; symbols: string[] }> = [];
+    const provider = createMarketDataProvider(live, {
+      fetch: stub.fetch,
+      now: clock.now,
+      sleep: clock.sleep,
+      onProviderError: (error, context) => errors.push({ error, ...context }),
+    });
+
+    const quotes = await provider.getQuotes(['AAPL', 'CSPX.L', 'VUSA.L', 'VUAA.L']);
+
+    expect(quotes.map((q) => q.symbol)).toEqual(['AAPL', 'CSPX.L', 'VUAA.L']);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ provider: 'alphavantage', symbols: ['VUSA.L'] });
+    expect(errors[0]?.error).toMatchObject({ code: 'provider', retryable: true });
+  });
+
+  it('con twelvedata, un lote que falla avisa con deps.onProviderError y los demás se devuelven', async () => {
+    const clock = createFakeClock('2026-11-30T15:00:20Z');
+    const symbols = Array.from({ length: 10 }, (_, i) => `T${i}`);
+    const stub = createFetchStub((call) => {
+      const requested = (call.param('symbol') ?? '').split(',');
+      return requested[0] === 'T8'
+        ? jsonResponse({ code: 500, message: 'boom', status: 'error' }, { status: 500 })
+        : jsonResponse(
+            Object.fromEntries(
+              requested.map((s) => [s, { ...fixture('quote_single'), symbol: s }]),
+            ),
+          );
+    });
+    const errors: Array<{ error: unknown; provider: string; symbols: string[] }> = [];
+    const provider = createMarketDataProvider(
+      { MARKET_DATA_PROVIDER: 'twelvedata', TWELVE_DATA_API_KEY: TEST_API_KEY },
+      {
+        fetch: stub.fetch,
+        now: clock.now,
+        sleep: clock.sleep,
+        onProviderError: (error, context) => errors.push({ error, ...context }),
+      },
+    );
+
+    const quotes = await provider.getQuotes(symbols);
+
+    expect(quotes.map((q) => q.symbol)).toEqual(symbols.slice(0, 8));
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ provider: 'twelvedata', symbols: ['T8', 'T9'] });
   });
 
   it('sin deps.onProviderError, el fallo parcial avisa con console.warn sin mostrar claves', async () => {

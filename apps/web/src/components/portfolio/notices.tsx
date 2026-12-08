@@ -2,7 +2,7 @@
 
 import type { MarketDataKind, PortfolioWarning } from '@invertir/shared';
 import { Card, Skeleton } from '@/components/ui';
-import { WARNING_TITLES, warningMessage } from '@/lib/portfolio/format';
+import { groupWarnings, listParts } from '@/lib/portfolio/format';
 
 /** Aviso de precios simulados: las ganancias no son reales. Solo con `marketDataKind === 'mock'`. */
 export function MockDataNotice({ kind }: { kind: MarketDataKind | null }) {
@@ -19,9 +19,14 @@ export function MockDataNotice({ kind }: { kind: MarketDataKind | null }) {
   );
 }
 
-/** Lista de los datos que faltan en el portafolio (nunca se rellenan con ceros). */
+/**
+ * Lista de los datos que faltan en el portafolio (nunca se rellenan con ceros): una viñeta por
+ * TIPO de aviso con todos sus símbolos, no una por símbolo ("Sin cotización: AAPL y SAP. No se
+ * pueden calcular sus valores ni sus ganancias.").
+ */
 export function WarningsNotice({ warnings }: { warnings: readonly PortfolioWarning[] }) {
-  if (warnings.length === 0) return null;
+  const groups = groupWarnings(warnings);
+  if (groups.length === 0) return null;
   return (
     <section
       aria-labelledby="portafolio-avisos"
@@ -35,10 +40,22 @@ export function WarningsNotice({ warnings }: { warnings: readonly PortfolioWarni
         Lo que no se puede calcular aparece como «Sin dato»; no se inventa ni se cuenta como cero.
       </p>
       <ul className="mt-2 list-disc space-y-1 pl-5">
-        {warnings.map((warning) => (
-          <li key={`${warning.code}|${warning.symbol}|${warning.date ?? ''}`}>
-            <span className="font-medium">{WARNING_TITLES[warning.code]}:</span>{' '}
-            {warningMessage(warning)}
+        {groups.map((group) => (
+          <li key={group.code} data-code={group.code} className="break-words">
+            <span className="font-medium">{group.title}:</span>{' '}
+            {listParts(group.items).map((part, index) => {
+              if (!part.item) return part.text;
+              // El símbolo (o el par) no se parte nunca; la fecha que lo acompaña sí puede bajar de
+              // línea. Con muchos símbolos la línea parte entre ellos.
+              const [symbol = '', ...rest] = part.text.split(' ');
+              return (
+                <span key={index}>
+                  <span className="whitespace-nowrap">{symbol}</span>
+                  {rest.length > 0 ? ` ${rest.join(' ')}` : ''}
+                </span>
+              );
+            })}
+            . {group.consequence}
           </li>
         ))}
       </ul>

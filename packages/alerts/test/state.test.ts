@@ -267,13 +267,97 @@ describe('ciclos completos (creación, espera, disparo)', () => {
     expect(result).toEqual({ armed: true, armedAfterSession: null, trigger: true });
   });
 
-  it('sin datos al crearla (null) queda armada y se dispara con la primera observación que cumple', () => {
+  it('sin datos al crearla: la primera observación que cumple la deja en espera y no dispara; la segunda sí', () => {
     const condition: AlertCondition = { kind: 'rsi', direction: 'above', threshold: '70' };
     const state = initialArming(condition, observeAlert(condition, quoteAt(100, 0, TODAY)), TODAY);
     expect(state).toEqual({ armed: true, armedAfterSession: null });
+
+    // primera observación (nunca observada) y ya cumplida: en espera, sin disparo
+    const first = evaluateAlert(
+      { condition, ...state, neverObserved: true },
+      { value: 75, reference: null, met: true },
+      TODAY,
+    );
+    expect(first).toEqual({ armed: false, armedAfterSession: null, trigger: false });
+
+    // baja de 70: se arma; y al volver a cruzar, dispara
+    const second = evaluateAlert(
+      { condition, ...first },
+      { value: 60, reference: null, met: false },
+      TODAY,
+    );
+    expect(second).toEqual({ armed: true, armedAfterSession: null, trigger: false });
     expect(
-      evaluateAlert({ condition, ...state }, { value: 75, reference: null, met: true }, TODAY)
+      evaluateAlert({ condition, ...second }, { value: 72, reference: null, met: true }, TODAY)
         .trigger,
     ).toBe(true);
+  });
+});
+
+describe('evaluateAlert: alerta nunca observada (primera observación)', () => {
+  const never = { armed: true, armedAfterSession: null, neverObserved: true } as const;
+
+  describe.each(Object.entries(CONDITIONS))('%s', (name, condition) => {
+    it('no se cumple: queda armada y no dispara', () => {
+      expect(evaluateAlert({ condition, ...never }, NOT_MET, TODAY)).toEqual({
+        armed: true,
+        armedAfterSession: null,
+        trigger: false,
+      });
+    });
+
+    it('ya se cumple: queda en espera y NO dispara', () => {
+      expect(evaluateAlert({ condition, ...never }, MET, TODAY)).toEqual({
+        armed: false,
+        // solo el cambio % recuerda la sesión de esa primera cotización
+        armedAfterSession: name === 'change_percent' ? TODAY : null,
+        trigger: false,
+      });
+    });
+
+    it('da lo mismo que initialArming con esa observación', () => {
+      for (const observation of [MET, NOT_MET]) {
+        const { trigger, ...arming } = evaluateAlert({ condition, ...never }, observation, TODAY);
+        expect(trigger).toBe(false);
+        expect(arming).toEqual(initialArming(condition, observation, TODAY));
+      }
+    });
+
+    it('sin observación: sigue sin observar y sin cambios', () => {
+      expect(evaluateAlert({ condition, ...never }, null, TODAY)).toEqual({
+        armed: true,
+        armedAfterSession: null,
+        trigger: false,
+      });
+    });
+
+    it('con una observación previa (neverObserved omitido o false) sí dispara', () => {
+      const armed = { armed: true, armedAfterSession: null };
+      expect(evaluateAlert({ condition, ...armed }, MET, TODAY).trigger).toBe(true);
+      expect(evaluateAlert({ condition, ...armed, neverObserved: false }, MET, TODAY).trigger).toBe(
+        true,
+      );
+    });
+  });
+
+  it('cambio %: en espera hasta la sesión siguiente a la de la primera cotización, y entonces dispara', () => {
+    const condition = CONDITIONS['change_percent']!;
+    const first = evaluateAlert({ condition, ...never }, MET, YESTERDAY);
+    expect(first).toEqual({ armed: false, armedAfterSession: YESTERDAY, trigger: false });
+
+    const sameSession = evaluateAlert({ condition, ...first }, MET, YESTERDAY);
+    expect(sameSession.trigger).toBe(false);
+
+    expect(evaluateAlert({ condition, ...first }, MET, TODAY)).toEqual({
+      armed: true,
+      armedAfterSession: null,
+      trigger: true,
+    });
+  });
+
+  it('no modifica el estado de entrada', () => {
+    const alert = Object.freeze({ condition: CONDITIONS['price']!, ...never });
+    evaluateAlert(alert, MET, TODAY);
+    expect(alert).toEqual({ condition: CONDITIONS['price'], ...never });
   });
 });

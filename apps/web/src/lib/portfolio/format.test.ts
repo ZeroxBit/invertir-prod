@@ -7,6 +7,8 @@ import {
   formatMoney,
   hasBase,
   missingReason,
+  groupWarnings,
+  listParts,
   warningMessage,
 } from './format';
 
@@ -80,6 +82,71 @@ describe('hasBase', () => {
     expect(hasBase({ local: 1, base: 0 })).toBe(true);
     expect(hasBase({ local: 1, base: null })).toBe(false);
     expect(hasBase(null)).toBe(false);
+  });
+});
+
+describe('groupWarnings', () => {
+  it('un grupo por tipo, en orden fijo, con un nombre por símbolo', () => {
+    const groups = groupWarnings([
+      { code: 'missing_history', symbol: 'SAP' },
+      { code: 'missing_price', symbol: 'AAPL' },
+      { code: 'missing_price', symbol: 'CSPX.L' },
+      { code: 'missing_price', symbol: 'AAPL' },
+    ]);
+
+    expect(groups.map((group) => [group.code, group.items])).toEqual([
+      ['missing_price', ['AAPL', 'CSPX.L']],
+      ['missing_history', ['SAP']],
+    ]);
+    expect(groups[0]?.title).toBe('Sin cotización');
+  });
+
+  it('la consecuencia va en singular con un símbolo y en plural con varios', () => {
+    const one = groupWarnings([{ code: 'missing_fx_rate', symbol: 'EUR/USD' }])[0];
+    const many = groupWarnings([
+      { code: 'missing_fx_rate', symbol: 'EUR/USD' },
+      { code: 'missing_fx_rate', symbol: 'GBP/USD' },
+    ])[0];
+    expect(one?.consequence).toBe(`Lo que depende de él aparece como «${NO_DATA}».`);
+    expect(many?.consequence).toBe(`Lo que depende de ellos aparece como «${NO_DATA}».`);
+  });
+
+  it('las fechas del mismo símbolo se juntan, ordenadas y sin repetir', () => {
+    const [group] = groupWarnings([
+      { code: 'missing_fx_rate', symbol: 'EUR/USD', date: '2026-12-05' },
+      { code: 'missing_fx_rate', symbol: 'EUR/USD', date: '2026-12-01' },
+      { code: 'missing_fx_rate', symbol: 'EUR/USD', date: '2026-12-05' },
+      { code: 'missing_fx_rate', symbol: 'GBP/USD', date: '2026-12-02' },
+    ]);
+    expect(group?.items).toEqual([
+      'EUR/USD del 1 dic 2026 y del 5 dic 2026',
+      'GBP/USD del 2 dic 2026',
+    ]);
+  });
+
+  it('sin avisos no hay grupos', () => {
+    expect(groupWarnings([])).toEqual([]);
+  });
+});
+
+describe('listParts', () => {
+  it('une con comas y "y", marcando qué partes son nombres', () => {
+    expect(
+      listParts(['A', 'B', 'C'])
+        .map((part) => part.text)
+        .join(''),
+    ).toBe('A, B y C');
+    expect(
+      listParts(['A', 'B', 'C'])
+        .filter((part) => part.item)
+        .map((part) => part.text),
+    ).toEqual(['A', 'B', 'C']);
+    expect(
+      listParts(['A'])
+        .map((part) => part.text)
+        .join(''),
+    ).toBe('A');
+    expect(listParts([])).toEqual([]);
   });
 });
 

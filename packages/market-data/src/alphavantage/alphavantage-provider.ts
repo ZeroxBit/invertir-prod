@@ -21,7 +21,13 @@ import {
   getIrishEtf,
   type IrishEtfEntry,
 } from '../ireland';
-import type { GetCandlesOptions, MarketDataProvider } from '../provider';
+import {
+  settleQuoteFailures,
+  stopsRequests,
+  warnQuoteFailure,
+  type QuoteFailure,
+} from '../partial-failures';
+import type { GetCandlesOptions, MarketDataProvider, ProviderErrorHandler } from '../provider';
 import { searchLocal } from '../search';
 import {
   aggregateDaily,
@@ -78,6 +84,12 @@ export interface AlphaVantageProviderOptions {
   outputSize?: 'compact' | 'full';
   /** Tiempo de espera de cada petición en ms; por defecto 15 000. */
   timeoutMs?: number;
+  /**
+   * Se llama cuando `getQuotes` no puede obtener algunos símbolos pero sí otros (se devuelven los
+   * obtenidos): recibe el error y los símbolos afectados. Por defecto, un `console.warn` sin datos
+   * sensibles. Si lanza una excepción, se ignora.
+   */
+  onError?: ProviderErrorHandler;
 }
 
 type Params = Record<string, string>;
@@ -99,6 +111,7 @@ interface CacheEntry {
  * - Plan gratuito: 25 peticiones al día y 1 por segundo. Un {@link CreditLimiter} separa las
  *   peticiones (1100 ms) y lanza `budget_exhausted` al agotar el cupo diario.
  * - `listInstruments` y `searchInstruments` trabajan en local sobre la lista curada, sin peticiones.
+ * - `getQuotes` tolera que falle un símbolo: ver {@link AlphaVantageProvider.getQuotes}.
  */
 export class AlphaVantageProvider implements MarketDataProvider {
   readonly name = 'alphavantage';
@@ -114,6 +127,7 @@ export class AlphaVantageProvider implements MarketDataProvider {
   readonly #cacheTtlMs: number;
   readonly #outputSize: 'compact' | 'full';
   readonly #timeoutMs: number;
+  readonly #onError: ProviderErrorHandler;
   readonly #cache = new Map<string, CacheEntry>();
   readonly #inflight = new Map<string, Promise<Candle[]>>();
 
@@ -140,6 +154,7 @@ export class AlphaVantageProvider implements MarketDataProvider {
     this.#cacheTtlMs = options.cacheTtlMs ?? ALPHA_VANTAGE_DEFAULT_CACHE_TTL_MS;
     this.#outputSize = options.outputSize ?? 'compact';
     this.#timeoutMs = options.timeoutMs ?? ALPHA_VANTAGE_DEFAULT_TIMEOUT_MS;
+    this.#onError = options.onError ?? warnQuoteFailure;
   }
 
   /** La lista curada de ETF irlandeses, en local y sin peticiones. */
@@ -173,17 +188,59 @@ export class AlphaVantageProvider implements MarketDataProvider {
 
   /**
    * Cotizaciones derivadas de la serie diaria (no se usa `GLOBAL_QUOTE`), en el orden pedido. Omite
-   * los símbolos que no son de la lista curada. Cada símbolo sin caché cuesta una petición.
+   * los símbolos que no son de la lista curada. Cada símbolo sin caché cuesta una petición; los que
+   * están en caché no cuestan ninguna, ni siquiera con el cupo agotado.
+   *
+   * Un símbolo que falla no deja sin cotización a los demás:
+   * - `not_found` se omite sin más (es lo que dice el contrato para los símbolos que no existen);
+   * - un fallo propio del símbolo o transitorio (respuesta sin serie, red, 5xx, tiempo agotado,
+   *   `Invalid API call` intermitente...) omite ese símbolo y se sigue con los demás;
+   * - `budget_exhausted`, `auth` y `rate_limit` (este, tras el único reintento tras esperar) cortan:
+   *   no se piden más símbolos, pero sí se devuelven los que ya estaban en caché;
+   * - los fallos se avisan con `onError` (ver {@link AlphaVantageProviderOptions.onError});
+   * - si no se obtuvo ninguna cotización y hubo algún fallo que no fuera `not_found`, lanza el error
+   *   (el que cortó, si lo hubo; si no, el primero). Si todo fue `not_found`, devuelve `[]`.
    */
   async getQuotes(symbols: string[]): Promise<Quote[]> {
     const entries = [...new Set(symbols.map(normalizeSymbol).filter(isValidSymbol))]
       .map((symbol) => getIrishEtf(symbol))
       .filter((entry): entry is IrishEtfEntry => entry !== undefined);
-    const quotes: Quote[] = [];
+
+    const series = new Map<string, Candle[]>();
+    const failures: QuoteFailure[] = [];
+    let stop: QuoteFailure | undefined;
     for (const entry of entries) {
-      const quote = quoteFromDaily(entry.instrument.symbol, await this.dailySeries(entry));
-      if (quote) quotes.push(quote);
+      const symbol = entry.instrument.symbol;
+      // La caché va antes que el corte: tras agotar el cupo, lo que ya está en memoria sigue valiendo.
+      const cached = this.cachedSeries(entry);
+      if (cached) {
+        series.set(symbol, cached);
+        continue;
+      }
+      if (stop) {
+        stop.symbols.push(symbol);
+        continue;
+      }
+      try {
+        series.set(symbol, await this.dailySeries(entry));
+      } catch (error) {
+        // Lo que no es un `MarketDataError` es un fallo del programa: no se disfraza de dato que falta.
+        if (!(error instanceof MarketDataError)) throw error;
+        if (error.code === 'not_found') continue;
+        const failure: QuoteFailure = { error, symbols: [symbol] };
+        failures.push(failure);
+        if (stopsRequests(error)) stop = failure;
+      }
     }
+
+    const quotes = entries.flatMap((entry) => {
+      const quote = quoteFromDaily(
+        entry.instrument.symbol,
+        series.get(entry.instrument.symbol) ?? [],
+      );
+      return quote ? [quote] : [];
+    });
+    settleQuoteFailures(this.name, failures, quotes.length, this.#onError);
     return quotes;
   }
 
@@ -193,7 +250,8 @@ export class AlphaVantageProvider implements MarketDataProvider {
    *
    * @throws {MarketDataError} `plan` para intervalos intradía (solo hay velas diarias),
    * `not_found` si el símbolo no es de la lista curada, `bad_request` si los parámetros no son
-   * válidos, y los errores de la API (`rate_limit`, `budget_exhausted`, `auth`...).
+   * válidos, y los errores de la API (`rate_limit`, `budget_exhausted`, `auth`...). Un `Invalid API
+   * call` de Alpha Vantage es `provider` con `retryable: true` (es intermitente), no `not_found`.
    */
   async getCandles(
     symbol: string,
@@ -227,13 +285,19 @@ export class AlphaVantageProvider implements MarketDataProvider {
     return selected.slice(-window.maxCandles).map((c) => ({ ...c }));
   }
 
+  /** Serie diaria de un símbolo si está en caché y no ha caducado (no hace peticiones). */
+  private cachedSeries(entry: IrishEtfEntry): Candle[] | undefined {
+    const cached = this.#cache.get(entry.providerSymbol);
+    return cached && clockToMs(this.#now()) - cached.at < this.#cacheTtlMs
+      ? cached.candles
+      : undefined;
+  }
+
   /** Serie diaria de un símbolo: de la caché, de una petición en curso o de una nueva. */
   private dailySeries(entry: IrishEtfEntry): Promise<Candle[]> {
     const key = entry.providerSymbol;
-    const cached = this.#cache.get(key);
-    if (cached && clockToMs(this.#now()) - cached.at < this.#cacheTtlMs) {
-      return Promise.resolve(cached.candles);
-    }
+    const cached = this.cachedSeries(entry);
+    if (cached) return Promise.resolve(cached);
     const pending = this.#inflight.get(key);
     if (pending) return pending;
 
@@ -325,7 +389,17 @@ export class AlphaVantageProvider implements MarketDataProvider {
 
     const errorMessage = json['Error Message'];
     if (typeof errorMessage === 'string') {
-      throw this.apiError(classifyErrorMessage(errorMessage), 'rechazó la petición', errorMessage);
+      const code = classifyErrorMessage(errorMessage);
+      // "Invalid API call" de un símbolo válido es intermitente: se marca reintentable, pero el
+      // adaptador NO reintenta por su cuenta (cada intento gastaría una de las 25 peticiones diarias).
+      const transient = code === 'provider';
+      throw this.apiError(
+        code,
+        transient ? 'rechazó la petición (suele ser transitorio)' : 'rechazó la petición',
+        errorMessage,
+        undefined,
+        transient ? true : undefined,
+      );
     }
     const notice = json['Information'] ?? json['Note'];
     if (typeof notice === 'string') {
@@ -339,13 +413,15 @@ export class AlphaVantageProvider implements MarketDataProvider {
     summary: string,
     apiMessage?: string,
     status?: number,
+    retryable?: boolean,
   ): MarketDataError {
     const detail = apiMessage
       ? `: ${this.redact(apiMessage).slice(0, MAX_ERROR_MESSAGE_LENGTH)}`
       : '';
     return new MarketDataError(code, `Alpha Vantage ${summary}${detail}`, {
       ...(status !== undefined ? { status } : {}),
-      retryable: code === 'rate_limit' || (code === 'provider' && (status ?? 0) >= 500),
+      retryable:
+        retryable ?? (code === 'rate_limit' || (code === 'provider' && (status ?? 0) >= 500)),
     });
   }
 

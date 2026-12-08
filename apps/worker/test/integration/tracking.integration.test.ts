@@ -5,11 +5,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { parseWorkerConfig } from '../../src/config/env.schema';
 import { PrismaAlertStore } from '../../src/db/alert.store';
+import { SettingsCatalogKindStore } from '../../src/data-kind/catalog-kind';
 import { PrismaCandleStore } from '../../src/db/candle.store';
 import { PrismaFavoriteStore } from '../../src/db/favorite.store';
 import { PrismaInstrumentStore } from '../../src/db/instrument.store';
 import { PrismaPortfolioStore } from '../../src/db/portfolio.store';
 import { PrismaQuoteStore } from '../../src/db/quote.store';
+import { PrismaSettingsStore } from '../../src/db/settings.store';
 import { BackfillHandler } from '../../src/jobs/handlers/backfill.handler';
 import { CatalogSyncHandler } from '../../src/jobs/handlers/catalog-sync.handler';
 import { RedisDailySyncMarker } from '../../src/jobs/daily-sync-marker';
@@ -58,6 +60,8 @@ let portfolioStore: PrismaPortfolioStore;
 let quotesPoll: QuotesPollHandler;
 let intraday: IntradaySyncHandler;
 let dailySync: DailySyncHandler;
+/** Reloj de los handlers y del proveedor: por defecto dentro de la sesión; algunos tests lo cierran. */
+let clock = IN_SESSION;
 
 async function count(sql: string): Promise<number> {
   const rows = await prisma.$queryRawUnsafe<Array<{ n: number }>>(sql);
@@ -143,7 +147,7 @@ beforeAll(async () => {
   });
   state = new TrackingState(config);
 
-  const now = () => IN_SESSION;
+  const now = () => clock;
   provider = new SpyProvider(new MockMarketDataProvider({ now }), { maxCandles: 120 });
   const instruments = new PrismaInstrumentStore(prisma);
   const candleStore = new PrismaCandleStore(prisma);
@@ -183,6 +187,7 @@ beforeAll(async () => {
     getDailyOnlySymbols,
     marker: new RedisDailySyncMarker(redis, logger),
     dataKind: 'mock',
+    retryGuard: new RedisHistoryRetryGuard(redis, logger),
   });
 
   queue = new FakeQueue();
@@ -205,6 +210,8 @@ beforeAll(async () => {
     getTrackedSymbols: () => state.symbols,
     enqueue: (name, data) => queue.add(name, data),
     recalculateTracking: () => service.recalculate('catalog-sync'),
+    catalogKind: new SettingsCatalogKindStore(new PrismaSettingsStore(prisma), logger),
+    dataKind: 'mock',
   });
 
   await instruments.upsertCatalog(await provider.listInstruments(), new Set(['AAPL']));
@@ -255,6 +262,7 @@ beforeEach(async () => {
     "UPDATE instruments SET is_active = true, currency = CASE symbol WHEN 'KO' THEN 'USD' WHEN 'DIS' THEN 'USD' ELSE currency END",
   );
   await service.recalculate('prueba', { enqueue: false, reschedule: false });
+  clock = IN_SESSION;
   queue.added.length = 0;
   provider.calls.getQuotes.length = 0;
   provider.calls.getCandles.length = 0;
@@ -869,5 +877,125 @@ describe('histórico diario atrasado (BD y Redis reales)', () => {
       expect(gapCalls('MSFT')).toHaveLength(1);
       expect(await redis.get(failureKey('MSFT'))).toBe('3');
     });
+  });
+});
+
+/**
+ * Un símbolo nuevo (favorito, posición o alerta) con la bolsa CERRADA recibe la cotización del último
+ * cierre en segundos, no en el siguiente intervalo: el recálculo encola `backfill` y el sondeo puntual,
+ * y `quotes-poll` lo incluye en la pasada final porque no tiene ninguna cotización guardada. Camino
+ * completo con BD y Redis reales: aviso por Redis, watcher, recálculo, jobs encolados y handlers.
+ */
+describe('símbolo nuevo con el mercado cerrado (BD y Redis reales)', () => {
+  const SATURDAY = new Date('2026-12-05T12:00:00Z'); // acciones y divisas cerradas
+  const NIGHT_IN_LIMA = new Date('2026-12-01T03:00:00Z'); // martes 03:00 UTC = lunes 22:00 en Lima
+
+  /** Lo que haría la cola con lo encolado: los jobs en orden. */
+  async function runQueued(): Promise<void> {
+    for (const job of [...queue.added]) {
+      if (job.name === 'backfill') await backfill.run();
+      if (job.name === 'quotes-poll') await quotesPoll.run(job.data ?? {});
+    }
+    queue.added.length = 0;
+  }
+
+  beforeEach(async () => {
+    // Las cotizaciones de Redis de otros tests (quotes_latest sí se vacía en cada uno).
+    const stale = await redis.keys('quote:*');
+    if (stale.length > 0) await redis.del(...stale);
+  });
+
+  const quoteInRedis = async (symbol: string) => redis.get(`quote:${symbol}`);
+  const quoteRows = (symbol: string) =>
+    count(
+      `SELECT count(*)::int AS n FROM quotes_latest q JOIN instruments i ON i.id = q.instrument_id WHERE i.symbol = '${symbol}'`,
+    );
+
+  it.each([
+    [
+      'un favorito',
+      'KO',
+      async () => {
+        await prisma.$executeRawUnsafe(
+          "INSERT INTO favorites (instrument_id, position) SELECT id, 0 FROM instruments WHERE symbol = 'KO'",
+        );
+        await redis.publish(
+          TEST_FAVORITES_CHANNEL,
+          JSON.stringify({ action: 'added', symbol: 'KO', at: new Date().toISOString() }),
+        );
+      },
+    ],
+    [
+      'una posición abierta',
+      'MSFT',
+      async () => {
+        await trade('MSFT', 'buy', '2026-11-02', '10');
+        await publish('portfolio');
+      },
+    ],
+    [
+      'una alerta activa',
+      'NVDA',
+      async () => {
+        await alertOn('NVDA');
+        await publish('alerts');
+      },
+    ],
+  ])(
+    '%s sobre un símbolo nuevo, de madrugada: su cotización llega en segundos',
+    async (_origin, symbol, add) => {
+      clock = NIGHT_IN_LIMA;
+      expect(await quoteInRedis(symbol)).toBeNull();
+      const started = Date.now();
+
+      await add();
+      await waitFor(`${symbol} seguido`, async () => (await isTracked(symbol)) || undefined);
+      await waitFor('jobs encolados', async () => (queue.added.length >= 2 ? true : undefined));
+      await runQueued();
+
+      expect(queue.added).toEqual([]);
+      expect(await quoteInRedis(symbol)).not.toBeNull();
+      expect(await quoteRows(symbol)).toBe(1);
+      expect(Date.now() - started).toBeLessThan(5_000);
+      // Una sola petición de cotización: la de este cierre.
+      expect(provider.calls.getQuotes.flat().filter((item) => item === symbol)).toHaveLength(1);
+    },
+  );
+
+  it('un par de divisas seguido en fin de semana sin ninguna cotización recibe la del último cierre', async () => {
+    clock = SATURDAY;
+    await prisma.$executeRawUnsafe(
+      "INSERT INTO favorites (instrument_id, position) SELECT id, 0 FROM instruments WHERE symbol = 'GBP/USD'",
+    );
+
+    await redis.publish(
+      TEST_FAVORITES_CHANNEL,
+      JSON.stringify({ action: 'added', symbol: 'GBP/USD', at: new Date().toISOString() }),
+    );
+    await waitFor('jobs encolados', async () => (queue.added.length >= 2 ? true : undefined));
+    await runQueued();
+
+    expect(await quoteInRedis('GBP/USD')).not.toBeNull();
+  });
+
+  it('es UNA pasada por cierre: los sondeos siguientes no vuelven a pedir lo que no devolvió el proveedor', async () => {
+    clock = NIGHT_IN_LIMA;
+    provider.omittedQuotes.add('KO');
+    await prisma.$executeRawUnsafe(
+      "INSERT INTO favorites (instrument_id, position) SELECT id, 0 FROM instruments WHERE symbol = 'KO'",
+    );
+    await redis.publish(
+      TEST_FAVORITES_CHANNEL,
+      JSON.stringify({ action: 'added', symbol: 'KO', at: new Date().toISOString() }),
+    );
+    await waitFor('jobs encolados', async () => (queue.added.length >= 2 ? true : undefined));
+    await runQueued();
+    provider.calls.getQuotes.length = 0;
+
+    await quotesPoll.run({});
+    await quotesPoll.run({ staleOnly: true });
+
+    expect(provider.calls.getQuotes.flat()).not.toContain('KO');
+    provider.omittedQuotes.clear();
   });
 });

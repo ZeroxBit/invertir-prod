@@ -6,6 +6,7 @@ import {
   FakeAlertEvaluationStore,
   FakeInstrumentStore,
   FakeNotificationPublisher,
+  OBSERVED_EARLIER,
   recordingLogger,
 } from '../../test/helpers/fakes';
 import { AlertEvaluator } from './alert-evaluator';
@@ -180,11 +181,12 @@ describe('AlertEvaluator: disparo único', () => {
     const { store, run } = setup();
     const id = store.add('AAPL', above('200'));
     await run(quote('AAPL', 201, T1));
+    // La API reactiva con el precio de la última cotización observada (T1+1 min) por debajo del umbral.
     Object.assign(store.get(id), {
       status: 'active',
       armed: true,
-      lastEvaluatedAt: null,
-      lastValue: null,
+      lastEvaluatedAt: minutes(1),
+      lastValue: 150,
       version: 99,
     });
 
@@ -318,7 +320,7 @@ describe('AlertEvaluator: alerta tocada a mitad de la evaluación', () => {
 
     await run(quote('AAPL', 150, T1));
 
-    expect(store.get(id)).toMatchObject({ lastValue: null, lastEvaluatedAt: null });
+    expect(store.get(id)).toMatchObject({ lastValue: null, lastEvaluatedAt: OBSERVED_EARLIER });
   });
 });
 
@@ -370,6 +372,157 @@ describe('AlertEvaluator: cotizaciones viejas o repetidas', () => {
   });
 });
 
+describe('AlertEvaluator: primera observación de una alerta (nunca observada)', () => {
+  // Una alerta creada sobre un valor sin datos queda armada y con `lastEvaluatedAt` nulo. Con el
+  // mercado cerrado su primera cotización es la del último cierre (viernes 2026-11-27). Esa primera
+  // observación decide el estado inicial, como al crearla: nunca dispara.
+  const CLOSE = new Date('2026-11-27T21:00:00.000Z');
+  const NEVER = { lastEvaluatedAt: null } as const;
+
+  it('sin cumplir: queda armada y guarda el valor y la hora del cierre', async () => {
+    const { store, run } = setup();
+    const id = store.add('AAPL', above('200'), NEVER);
+
+    const report = await run(quote('AAPL', 150, CLOSE));
+
+    expect(report).toMatchObject({ evaluated: 1, triggered: 0, skipped: 0 });
+    expect(store.get(id)).toMatchObject({
+      status: 'active',
+      armed: true,
+      armedAfterSession: null,
+      lastValue: 150,
+      lastEvaluatedAt: CLOSE,
+    });
+    expect(store.notifications).toHaveLength(0);
+  });
+
+  it('ya cumplida: queda en espera, guarda el valor y NO dispara ni publica', async () => {
+    const { store, publisher, run } = setup();
+    const id = store.add('AAPL', above('200'), NEVER);
+
+    const report = await run(quote('AAPL', 349, CLOSE));
+
+    expect(report).toEqual({ evaluated: 1, triggered: 0, skipped: 0, failed: 0 });
+    expect(store.get(id)).toMatchObject({
+      status: 'active',
+      armed: false,
+      armedAfterSession: null,
+      lastValue: 349,
+      lastEvaluatedAt: CLOSE,
+      triggeredAt: null,
+    });
+    expect(store.notifications).toHaveLength(0);
+    expect(publisher.published).toEqual([]);
+  });
+
+  it('en espera por esa primera observación: se arma al dejar de cumplirse y dispara al cruzar', async () => {
+    const { store, run } = setup();
+    const id = store.add('AAPL', above('300'), NEVER);
+    await run(quote('AAPL', 349, CLOSE));
+
+    // Sigue por encima: nada.
+    await run(quote('AAPL', 351, T1));
+    expect(store.get(id)).toMatchObject({ armed: false, status: 'active', lastValue: 351 });
+
+    // Baja del umbral: se arma.
+    await run(quote('AAPL', 290, minutes(1)));
+    expect(store.get(id)).toMatchObject({ armed: true, status: 'active' });
+
+    // Vuelve a cruzar: ahora sí dispara.
+    await run(quote('AAPL', 305, minutes(2)));
+    expect(store.get(id).status).toBe('triggered');
+    expect(store.notifications).toHaveLength(1);
+  });
+
+  it('con una observación previa (lastEvaluatedAt con valor) sí dispara con la cotización que cumple', async () => {
+    const { store, run } = setup();
+    const id = store.add('AAPL', above('300'), { lastEvaluatedAt: OBSERVED_EARLIER });
+
+    const report = await run(quote('AAPL', 349, CLOSE));
+
+    expect(report).toMatchObject({ evaluated: 1, triggered: 1 });
+    expect(store.get(id)).toMatchObject({ status: 'triggered', lastEvaluatedAt: CLOSE });
+    expect(store.notifications).toHaveLength(1);
+  });
+
+  it('cambio %: ya cumplida queda en espera hasta la sesión siguiente a la de esa cotización', async () => {
+    const { store, run } = setup();
+    const id = store.add(
+      'AAPL',
+      { kind: 'change_percent', direction: 'above', threshold: '3' },
+      NEVER,
+    );
+
+    // Viernes 2026-11-27 (sesión de la cotización, no la fecha de hoy): +4,1 % ya cumple.
+    await run(quote('AAPL', 210, CLOSE, 4.1));
+    expect(store.get(id)).toMatchObject({
+      status: 'active',
+      armed: false,
+      armedAfterSession: '2026-11-27',
+      lastValue: 4.1,
+      lastEvaluatedAt: CLOSE,
+    });
+    expect(store.notifications).toHaveLength(0);
+
+    // Lunes (otra sesión) por encima: se arma y dispara.
+    await run(quote('AAPL', 212, T1, 3.5));
+    expect(store.get(id)).toMatchObject({
+      status: 'triggered',
+      armed: true,
+      armedAfterSession: null,
+    });
+    expect(store.notifications).toHaveLength(1);
+  });
+
+  it('cambio %: sin cumplir queda armada y no recuerda ninguna sesión', async () => {
+    const { store, run } = setup();
+    const id = store.add(
+      'AAPL',
+      { kind: 'change_percent', direction: 'above', threshold: '3' },
+      NEVER,
+    );
+
+    await run(quote('AAPL', 150, CLOSE, 1.2));
+
+    expect(store.get(id)).toMatchObject({ armed: true, armedAfterSession: null, lastValue: 1.2 });
+  });
+
+  it('RSI y media: la primera observación con cierres suficientes también queda en espera', async () => {
+    const { store, instruments, run } = setup();
+    store.closes.set(instruments.idOf('AAPL'), closesOf(Array.from({ length: 25 }, () => 100)));
+    const sma = store.add('AAPL', { kind: 'sma', direction: 'above', period: 20 }, NEVER);
+    const rsi = store.add('AAPL', { kind: 'rsi', direction: 'above', threshold: '60' }, NEVER);
+
+    const report = await run(quote('AAPL', 150, CLOSE));
+
+    expect(report).toMatchObject({ evaluated: 2, triggered: 0 });
+    expect(store.get(sma)).toMatchObject({
+      armed: false,
+      status: 'active',
+      lastEvaluatedAt: CLOSE,
+    });
+    expect(store.get(rsi)).toMatchObject({
+      armed: false,
+      status: 'active',
+      lastEvaluatedAt: CLOSE,
+    });
+    expect(store.notifications).toHaveLength(0);
+  });
+
+  it('sin cierres suficientes sigue sin observar y la siguiente cotización con datos decide', async () => {
+    const { store, instruments, run } = setup();
+    const id = store.add('AAPL', { kind: 'sma', direction: 'above', period: 20 }, NEVER);
+
+    await run(quote('AAPL', 150, CLOSE));
+    expect(store.get(id)).toMatchObject({ armed: true, lastValue: null, lastEvaluatedAt: null });
+
+    store.closes.set(instruments.idOf('AAPL'), closesOf(Array.from({ length: 25 }, () => 100)));
+    await run(quote('AAPL', 150, T1));
+    expect(store.get(id)).toMatchObject({ armed: false, status: 'active', lastEvaluatedAt: T1 });
+    expect(store.notifications).toHaveLength(0);
+  });
+});
+
 describe('AlertEvaluator: fallos', () => {
   it('si Redis falla al publicar, el aviso ya está en la BD y solo se registra', async () => {
     const { store, publisher, logger, run } = setup();
@@ -416,7 +569,7 @@ describe('AlertEvaluator: fallos', () => {
     expect(report).toMatchObject({ triggered: 2, failed: 1 });
     expect(store.get(price).status).toBe('triggered');
     expect(store.get(other).status).toBe('triggered');
-    expect(store.get(sma)).toMatchObject({ status: 'active', lastEvaluatedAt: null });
+    expect(store.get(sma)).toMatchObject({ status: 'active', lastEvaluatedAt: OBSERVED_EARLIER });
     expect(logger.text('warn')).toContain(
       `Alerta ${sma} (AAPL): no se pudo evaluar: RangeError: los cierres no están en orden ascendente`,
     );
@@ -548,12 +701,17 @@ describe('AlertEvaluator: velas diarias', () => {
   it('sin cierres suficientes (menos de los que pide la media) no se evalúa ni se guarda nada', async () => {
     const { store, instruments, run } = setup();
     store.closes.set(instruments.idOf('AAPL'), closesOf([100, 101, 102]));
-    const id = store.add('AAPL', { kind: 'sma', direction: 'above', period: 200 });
+    const id = store.add(
+      'AAPL',
+      { kind: 'sma', direction: 'above', period: 200 },
+      { lastEvaluatedAt: null },
+    );
 
     const report = await run(quote('AAPL', 500, T1));
 
     expect(report).toMatchObject({ evaluated: 0, triggered: 0, skipped: 1 });
-    expect(store.get(id)).toMatchObject({ lastValue: null, lastEvaluatedAt: null });
+    // Sigue sin observar: la primera observación válida decidirá su estado inicial.
+    expect(store.get(id)).toMatchObject({ armed: true, lastValue: null, lastEvaluatedAt: null });
   });
 });
 

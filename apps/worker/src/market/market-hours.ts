@@ -178,25 +178,31 @@ export interface FinalQuoteCheck {
 }
 
 /**
- * Decide si toca la pasada final de cotizaciones de un símbolo: UNA consulta tras el cierre de la
- * sesión de EE.UU., para que la última cotización guardada sea la de cierre y no la del último
- * sondeo en sesión (que con el plan gratuito pudo ser 15 minutos antes).
+ * Decide si toca la pasada final de cotizaciones de un símbolo: UNA consulta con el mercado cerrado,
+ * para que lo guardado sea la cotización del último cierre.
  *
- * Solo la hay en las acciones y ETF (`equity`: las divisas y la cripto no tienen una sesión que
- * cierre en el sondeo) y solo si:
+ * - Acciones y ETF (`equity`): tras el cierre de la sesión de EE.UU., si la cotización guardada es
+ *   anterior al cierre (la última cotización de la sesión pudo ser de 15 minutos antes con el plan
+ *   gratuito), o si no hay ninguna guardada. Esto último cubre un símbolo recién seguido, o tras
+ *   `market-data:reset`, con la bolsa cerrada: sin ella la portada y el portafolio estarían vacíos
+ *   hasta la apertura, y sin cotización el portafolio no puede valorar la posición.
+ * - Divisas (`forex`): solo si no hay ninguna cotización guardada (el fin de semana, con el mercado
+ *   cerrado): recibe la del último cierre. Con una guardada no hace falta: el sondeo del viernes la
+ *   dejó al final de la sesión.
+ * - Cripto: nunca (no cierra).
  *
- * - el mercado está cerrado y esa pasada no se hizo ya para este cierre (`finalPassDoneFor`); y
- * - la cotización guardada es anterior al cierre. Esto también evita repetir la pasada al reiniciar
- *   el worker por la tarde: la cotización guardada tras el cierre es la final. Si no hay ninguna
- *   guardada no se hace (igual que `shouldSyncIntraday` sin velas): el primer sondeo con el
- *   mercado abierto la dará.
+ * En todos los casos el mercado debe estar cerrado y la pasada no haberse hecho ya para este cierre
+ * (`finalPassDoneFor`): es UNA por cierre, no se repite en cada sondeo aunque el proveedor no
+ * devuelva la cotización. La cotización guardada tras el cierre es la final, así que reiniciar el
+ * worker por la tarde tampoco la repite.
  */
 export function needsFinalQuotePass(check: FinalQuoteCheck): boolean {
-  if (check.kind !== 'equity' || isMarketOpen(check.kind, check.at)) return false;
+  if (check.kind === 'crypto' || isMarketOpen(check.kind, check.at)) return false;
   const close = lastMarketClose(check.kind, check.at);
   if (close === undefined) return false;
   if (check.finalPassDoneFor === close.getTime()) return false;
-  return check.lastWritten !== null && check.lastWritten.getTime() < close.getTime();
+  if (check.lastWritten === null) return true;
+  return check.kind === 'equity' && check.lastWritten.getTime() < close.getTime();
 }
 
 /** Medianoche UTC (inicio del día UTC) de un instante. */

@@ -122,12 +122,17 @@ export function classifyNotice(text: string): MarketDataErrorCode {
 }
 
 /**
- * Clasifica un `Error Message` de Alpha Vantage: clave de API ausente o inválida → `auth`;
- * "Invalid API call" (símbolo inexistente) → `not_found`; el resto → `bad_request`.
+ * Clasifica un `Error Message` de Alpha Vantage:
+ * - clave de API ausente o inválida → `auth`;
+ * - "Invalid API call" → `provider`, y el adaptador lo marca como reintentable: solo pide símbolos
+ *   de la lista curada, que existen, y se ha visto que Alpha Vantage responde así de forma
+ *   intermitente a un símbolo que minutos después devuelve la serie. `not_found` queda para los
+ *   símbolos que no son de la lista;
+ * - el resto → `bad_request`.
  */
 export function classifyErrorMessage(text: string): MarketDataErrorCode {
   if (/api ?key/i.test(text)) return 'auth';
-  if (/invalid api call/i.test(text)) return 'not_found';
+  if (/invalid api call/i.test(text)) return 'provider';
   return 'bad_request';
 }
 

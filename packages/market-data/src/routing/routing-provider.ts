@@ -10,18 +10,15 @@ import {
 
 import { MarketDataError } from '../errors';
 import { isIrishListed } from '../ireland';
-import type { GetCandlesOptions, MarketDataProvider } from '../provider';
+import { notifyError } from '../partial-failures';
+import type {
+  GetCandlesOptions,
+  MarketDataProvider,
+  ProviderErrorContext,
+  ProviderErrorHandler,
+} from '../provider';
 
-/** Contexto de un fallo parcial de {@link RoutingMarketDataProvider.getQuotes}. */
-export interface ProviderErrorContext {
-  /** Nombre del proveedor que falló (`name` del proveedor, por ejemplo `alphavantage`). */
-  provider: string;
-  /** Símbolos que se le habían pedido a ese proveedor. */
-  symbols: string[];
-}
-
-/** Función que recibe los fallos de un proveedor cuando el otro sí pudo responder. */
-export type ProviderErrorHandler = (error: unknown, context: ProviderErrorContext) => void;
+export type { ProviderErrorContext, ProviderErrorHandler };
 
 /** Opciones de {@link RoutingMarketDataProvider}. */
 export interface RoutingMarketDataProviderOptions {
@@ -34,9 +31,11 @@ export interface RoutingMarketDataProviderOptions {
    */
   irish?: MarketDataProvider;
   /**
-   * Se llama cuando un proveedor falla en `getQuotes` y el otro sí responde (se devuelven las
-   * cotizaciones del que funciona). Por defecto, un `console.warn` con el proveedor y el código del
-   * error, sin datos sensibles. Si lanza una excepción, se ignora.
+   * Se llama cuando un proveedor falla del todo en `getQuotes` y el otro sí responde (se devuelven
+   * las cotizaciones del que funciona); `symbols` son los que se le habían pedido a ese proveedor.
+   * Los fallos parciales DENTRO de un proveedor (un símbolo que falla y los demás no) los avisa el
+   * propio proveedor con su `onError`. Por defecto, un `console.warn` con el proveedor y el código
+   * del error, sin datos sensibles. Si lanza una excepción, se ignora.
    */
   onError?: ProviderErrorHandler;
 }
@@ -185,19 +184,10 @@ export class RoutingMarketDataProvider implements MarketDataProvider {
     const allFailed = failures.length > 0 && failures.length === attempts.length;
     const thrown = allFailed ? failures[0] : undefined;
     const notified = allFailed ? failures.slice(1) : failures;
-    for (const failure of notified) this.notify(failure.error, failure.context);
+    for (const failure of notified) notifyError(this.onError, failure.error, failure.context);
     if (thrown) throw thrown.error;
 
     return requested.flatMap((symbol) => bySymbol.get(symbol) ?? []);
-  }
-
-  /** Avisa de un fallo sin permitir que un `onError` defectuoso rompa la respuesta. */
-  private notify(error: unknown, context: ProviderErrorContext): void {
-    try {
-      this.onError(error, context);
-    } catch {
-      // Un manejador de errores que falla no debe tumbar las cotizaciones que sí se obtuvieron.
-    }
   }
 
   /**

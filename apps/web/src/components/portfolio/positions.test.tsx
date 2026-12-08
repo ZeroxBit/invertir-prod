@@ -232,9 +232,11 @@ describe('PositionsSection: tarjetas del móvil', () => {
 
     const card = cards()[0]!;
     const [gains, details] = card.querySelectorAll('dl');
-    // Las dos ganancias, solas y en una columna hasta 480 px.
+    // Las dos ganancias, solas y en una columna hasta que la TARJETA mide 416 px (no la pantalla:
+    // con dos tarjetas por fila, 640 px de pantalla dan tarjetas de solo 290 px).
     expect(gains?.className).toContain('grid-cols-1');
-    expect(gains?.className).toContain('min-[480px]:grid-cols-2');
+    expect(gains?.className).toContain('@min-[26rem]:grid-cols-2');
+    expect(card.className).toContain('@container');
     expect(gains?.textContent).toContain(`+MXN${NBSP}1,234,567.89 (+26.72%)`);
     expect(gains?.textContent).toContain(`-MXN${NBSP}9,876,543.21 (-12.34%)`);
     for (const gain of gains!.querySelectorAll('[data-trend]')) {
@@ -276,6 +278,76 @@ describe('PositionsSection: tarjetas del móvil', () => {
     ).toBeGreaterThan(0);
     expect(card.textContent).toContain('Peso: Sin dato');
     expect(card.textContent).not.toContain('del total');
+  });
+});
+
+describe('PositionsSection: tarjetas o tabla según el ancho', () => {
+  // jsdom no calcula el CSS: se comprueba que las tres piezas cambian en el MISMO punto (1200 px,
+  // medido con los importes más anchos) y que las tarjetas se reparten en 1 o 2 columnas por fila.
+  const BREAKPOINT = 'min-[1200px]';
+
+  it('el selector "Ordenar por" y las tarjetas se ven hasta 1200 px y la tabla, desde ahí', () => {
+    render(<PositionsSection positions={[apple, etf]} currency="USD" />);
+
+    const sortControl = screen.getByLabelText('Ordenar por').parentElement!;
+    expect(sortControl.className).toContain(`${BREAKPOINT}:hidden`);
+    expect(sortControl.className).not.toContain('md:hidden');
+
+    const list = screen.getByRole('list', { name: 'Posiciones' });
+    expect(list.className).toContain(`${BREAKPOINT}:hidden`);
+    expect(list.className).not.toContain('md:hidden');
+
+    const tableCard = screen
+      .getByRole('table', { name: 'Posiciones abiertas' })
+      .closest('.hidden')!;
+    expect(tableCard.className).toContain(`${BREAKPOINT}:block`);
+    expect(tableCard.className).not.toContain('md:block');
+  });
+
+  it('las tarjetas van en una columna y en dos desde 640 px, en una cuadrícula (mismo orden de lectura)', () => {
+    render(<PositionsSection positions={[apple, etf, crypto]} currency="USD" />);
+    const list = screen.getByRole('list', { name: 'Posiciones' });
+    // Una cuadrícula se lee por filas (izquierda a derecha, luego abajo), como la ordenación; las
+    // columnas de CSS (`columns-2`) la leerían por columnas.
+    expect(list.className).toContain('grid');
+    expect(list.className).toContain('grid-cols-1');
+    expect(list.className).toContain('sm:grid-cols-2');
+    expect(list.className).not.toContain('columns-');
+    for (const card of list.children) expect(card.className).toContain('min-w-0');
+    expect([...list.children].map((card) => card.getAttribute('data-symbol'))).toEqual([
+      'BTC/USD',
+      'AAPL',
+      'CSPX.L',
+    ]);
+  });
+
+  it('en la tabla las ganancias llevan el porcentaje debajo del importe (ocupan menos ancho)', () => {
+    render(<PositionsSection positions={[apple]} currency="MXN" />);
+    const row = within(screen.getByRole('table', { name: 'Posiciones abiertas' })).getAllByRole(
+      'row',
+    )[1]!;
+    const gains = row.querySelectorAll('[data-trend]');
+    expect(gains).toHaveLength(2);
+    for (const gain of gains) {
+      expect(gain.querySelector('.flex-col')).not.toBeNull();
+      // El texto sigue siendo "importe (porcentaje)", también para lectores de pantalla.
+      expect(gain.textContent).toMatch(/\(\+\d+\.\d{2}%\)/);
+    }
+  });
+
+  it('la tabla reduce el relleno de sus celdas y el nombre largo del instrumento lleva su título', () => {
+    const long = makePosition({
+      instrument: {
+        ...AAPL,
+        name: 'iShares Core S&P 500 UCITS ETF USD (Acc) con un nombre larguísimo',
+      },
+    });
+    render(<PositionsSection positions={[long]} currency="USD" />);
+    const table = screen.getByRole('table', { name: 'Posiciones abiertas' });
+    expect(table.className).toContain('[&_td]:px-2.5');
+    expect(table.className).toContain('[&_th]:px-2.5');
+    const name = within(table).getByTitle(/nombre larguísimo/);
+    expect(name.className).toContain('truncate');
   });
 });
 

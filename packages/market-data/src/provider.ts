@@ -13,6 +13,22 @@ export interface GetCandlesOptions {
   limit?: number;
 }
 
+/** Contexto de un fallo notificado a un {@link ProviderErrorHandler}. */
+export interface ProviderErrorContext {
+  /** Nombre del proveedor que falló (su `name`, por ejemplo `alphavantage`). */
+  provider: string;
+  /** Símbolos que no se pudieron obtener por ese fallo. */
+  symbols: string[];
+}
+
+/**
+ * Función que recibe los fallos de cotizaciones que NO llegan al llamador como excepción porque
+ * se devolvieron las cotizaciones que sí se pudieron obtener (ver {@link MarketDataProvider.getQuotes}).
+ * El error es siempre un {@link MarketDataError} (con el mensaje ya sin claves) o, en el enrutador,
+ * lo que lanzó el proveedor.
+ */
+export type ProviderErrorHandler = (error: unknown, context: ProviderErrorContext) => void;
+
 /**
  * Proveedor de datos de mercado. Todo el acceso a datos externos pasa por esta interfaz, de modo
  * que se pueda cambiar de proveedor o usar el mock sin tocar el resto de la aplicación.
@@ -41,7 +57,15 @@ export interface MarketDataProvider {
   /**
    * Cotizaciones actuales, en el orden pedido. Omite los símbolos que no existan.
    *
+   * Tolera fallos parciales: si la petición de algunos símbolos falla (red, 5xx, tiempo agotado,
+   * respuesta inválida, cupo agotado...) pero se obtienen otros, devuelve los obtenidos y avisa de
+   * los fallos con el `onError` del proveedor (por defecto, un `console.warn`); quien llama puede
+   * detectar los que faltan comparando lo pedido con lo recibido. Tras un `budget_exhausted`,
+   * `auth` o `rate_limit` deja de pedir (los siguientes fallarían igual). Solo lanza el error
+   * si no se obtuvo NINGUNA cotización y hubo algún fallo que no fuera «el símbolo no existe».
+   *
    * @param symbols Símbolos normalizados (por ejemplo, `AAPL` o `EUR/USD`).
+   * @throws {MarketDataError} Si no se obtuvo ninguna cotización por un fallo del proveedor.
    */
   getQuotes(symbols: string[]): Promise<Quote[]>;
 

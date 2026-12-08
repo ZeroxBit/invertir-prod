@@ -201,8 +201,50 @@ describe('TrackingService: jobs al cambiar los seguidos', () => {
     await service.recalculate('favorito añadido');
 
     expect(queue.addedNames).toEqual(['backfill', 'daily-sync', 'quotes-poll']);
-    expect(queue.added[1]?.data).toEqual({ scope: 'irish' });
+    // Solo el ETF nuevo: pedir los demás gastaría peticiones de las 25 diarias de Alpha Vantage.
+    expect(queue.added[1]?.data).toEqual({ scope: 'irish', symbols: ['CSPX.L'] });
   });
+
+  it('con irlandeses ya seguidos, un ETF irlandés nuevo pide solo ese, no todos', async () => {
+    const { service, favorites, queue } = setup({ TRACKED_SYMBOLS: 'AAPL,CSPX.L,SXR8.DE' });
+    await service.recalculate('arranque', { enqueue: false });
+    favorites.favorites = ['IWDA.L', 'AMD'];
+
+    await service.recalculate('favorito añadido');
+
+    expect(queue.added.filter((job) => job.name === 'daily-sync')).toEqual([
+      { name: 'daily-sync', data: { scope: 'irish', symbols: ['IWDA.L'] } },
+    ]);
+  });
+
+  /**
+   * Un símbolo nuevo, venga de donde venga, pide su cotización enseguida (sondeo puntual tras el
+   * backfill, sin esperar al siguiente intervalo). Con la bolsa cerrada `quotes-poll` le da la del
+   * último cierre (ver `needsFinalQuotePass`).
+   */
+  it.each([
+    ['un favorito', (parts: ReturnType<typeof setup>) => (parts.favorites.favorites = ['AMD'])],
+    [
+      'una posición abierta',
+      (parts: ReturnType<typeof setup>) => (parts.portfolio.openPositions = ['AMD']),
+    ],
+    ['una alerta activa', (parts: ReturnType<typeof setup>) => (parts.alerts.symbols = ['AMD'])],
+  ])(
+    '%s sobre un símbolo nuevo encola backfill y el sondeo puntual de cotizaciones',
+    async (_origin, add) => {
+      const parts = setup();
+      await parts.service.recalculate('arranque', { enqueue: false });
+      add(parts);
+
+      const change = await parts.service.recalculate('cambio');
+
+      expect(change.added).toEqual(['AMD']);
+      expect(parts.queue.added).toEqual([
+        { name: 'backfill', data: undefined },
+        { name: 'quotes-poll', data: { staleOnly: true } },
+      ]);
+    },
+  );
 
   it('al quitar un favorito no se encola nada y sus velas no se tocan', async () => {
     const { service, favorites, queue } = setup();

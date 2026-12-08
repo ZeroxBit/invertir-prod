@@ -12,6 +12,7 @@ import type { WorkerConfig } from '../config/env.schema';
 import {
   ALERT_EVALUATOR,
   CANDLE_STORE,
+  CATALOG_KIND_STORE,
   CLOCK,
   DAILY_SYNC_MARKER,
   INSTRUMENT_STORE,
@@ -28,8 +29,11 @@ import {
   TRACKING_STATE,
   WORKER_CONFIG,
 } from '../constants';
+import { SettingsCatalogKindStore, type CatalogKindStore } from '../data-kind/catalog-kind';
 import { dataKindOf } from '../data-kind/data-kind';
 import type { CandleStore, InstrumentStore, PortfolioStore, QuoteStore } from '../db/ports';
+import { PrismaSettingsStore } from '../db/settings.store';
+import { PrismaService } from '../prisma/prisma.service';
 import { parseRedisUrl, type RedisChannels } from '../redis/redis-options';
 import { TrackingWatcherService } from '../tracking/tracking-watcher';
 import type { TrackingState } from '../tracking/tracking-state';
@@ -79,6 +83,13 @@ import { StopSignal } from './stop-signal';
       },
     },
     {
+      // Con qué tipo de datos se sincronizó el catálogo por última vez (`app_settings`).
+      provide: CATALOG_KIND_STORE,
+      inject: [PrismaService],
+      useFactory: (prisma: PrismaService): CatalogKindStore =>
+        new SettingsCatalogKindStore(new PrismaSettingsStore(prisma), new Logger('Catálogo')),
+    },
+    {
       provide: DAILY_SYNC_MARKER,
       inject: [REDIS_CLIENT],
       useFactory: (redis: Redis): DailySyncMarker =>
@@ -102,6 +113,7 @@ import { StopSignal } from './stop-signal';
         REDIS_CHANNELS,
         DAILY_SYNC_MARKER,
         WORKER_CONFIG,
+        CATALOG_KIND_STORE,
       ],
       useFactory: (
         tracking: TrackingState,
@@ -119,6 +131,7 @@ import { StopSignal } from './stop-signal';
         channels: RedisChannels,
         marker: DailySyncMarker,
         config: WorkerConfig,
+        catalogKind: CatalogKindStore,
       ): JobRunner => {
         const context = {
           logger: new Logger('Jobs'),
@@ -127,6 +140,8 @@ import { StopSignal } from './stop-signal';
         };
         // Un solo punto de evaluación de alertas: tras escribir cada cotización, venga de `quotes-poll`
         // o de la cotización diaria de los ETF irlandeses.
+        // Un solo freno de reintentos para `backfill` y `daily-sync` (mismo contador por símbolo).
+        const retryGuard = new RedisHistoryRetryGuard(redis, context.logger);
         const sink = new EvaluatingQuoteSink(
           new RedisQuoteSink(redis, quotes, now, channels.quotes),
           evaluator,
@@ -141,6 +156,8 @@ import { StopSignal } from './stop-signal';
               getTrackedSymbols: () => tracking.symbols,
               enqueue: (name, data) => queue.add(name, data),
               recalculateTracking: () => tracker.recalculate('catalog-sync'),
+              catalogKind,
+              dataKind: dataKindOf(config.marketDataProvider),
             }),
             [JOB_NAMES.backfill]: new BackfillHandler({
               ...context,
@@ -149,7 +166,7 @@ import { StopSignal } from './stop-signal';
               getDailyOnlySymbols: () => tracking.dailyOnly,
               getHistoryOnlySymbols: () => tracking.historyOnly,
               portfolio,
-              retryGuard: new RedisHistoryRetryGuard(redis, context.logger),
+              retryGuard,
             }),
             [JOB_NAMES.quotesPoll]: new QuotesPollHandler({
               ...context,
@@ -174,6 +191,7 @@ import { StopSignal } from './stop-signal';
               getDailyOnlySymbols: () => tracking.dailyOnly,
               marker,
               dataKind: dataKindOf(config.marketDataProvider),
+              retryGuard,
             }),
           },
           context.logger,

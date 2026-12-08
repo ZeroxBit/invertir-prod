@@ -33,6 +33,11 @@ export interface GainProps {
    * estrechas). Sin esto todo va en una línea, como en las tablas.
    */
   wrap?: boolean;
+  /**
+   * Pone el porcentaje debajo del importe, alineado a la derecha (celdas de tabla estrechas: ocupa
+   * menos ancho que importe y porcentaje en una línea).
+   */
+  stack?: boolean;
   className?: string;
 }
 
@@ -47,6 +52,7 @@ export function Gain({
   currency,
   show = 'both',
   wrap = false,
+  stack = false,
   className,
 }: GainProps) {
   const reference = show === 'percent' ? percent : value;
@@ -73,11 +79,17 @@ export function Gain({
       <Arrow trend={trend} />
       <span className="sr-only">{TREND_LABEL[trend]}: </span>
       {/* Cada parte es indivisible; con `wrap` el porcentaje puede pasar a la línea de abajo. */}
-      <span className={cx('min-w-0', wrap && 'flex flex-wrap gap-x-1')}>
+      <span
+        className={cx(
+          'min-w-0',
+          wrap && 'flex flex-wrap gap-x-1',
+          stack && 'flex flex-col items-end',
+        )}
+      >
         {parts.map((part, index) => (
           <Fragment key={index}>
             {index > 0 && ' '}
-            <span className="whitespace-nowrap">{part}</span>
+            <span className={cx('whitespace-nowrap', stack && index > 0 && 'text-xs')}>{part}</span>
           </Fragment>
         ))}
       </span>

@@ -1,12 +1,13 @@
 import { TIMEFRAMES, isValidSymbol, sessionDateToUnix, type Timeframe } from '@invertir/shared';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CreditLimiter, TwelveDataProvider } from '../src';
+import { CreditLimiter, TwelveDataProvider, type ProviderErrorContext } from '../src';
 import { INTERVAL_MAP } from '../src/twelvedata';
 import {
   TEST_API_KEY,
   createFakeClock,
   createFetchStub,
+  failureOf,
   fixture,
   jsonResponse,
   type RecordedCall,
@@ -232,6 +233,227 @@ describe('TwelveDataProvider.getQuotes', () => {
     );
     await provider.getQuotes(['AAPL']);
     expect(limiter.usage().minuteUsed).toBe(6);
+  });
+});
+
+describe('TwelveDataProvider.getQuotes: un lote que falla no deja sin cotización a los demás', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Nueve símbolos y lotes de 3 (límite de 3 créditos por minuto): lotes T0-T2, T3-T5 y T6-T8. */
+  const SYMBOLS = Array.from({ length: 9 }, (_, i) => `T${i}`);
+  const BATCH_2 = ['T3', 'T4', 'T5'];
+  type Reported = ProviderErrorContext & { error: unknown };
+
+  function setupBatches(
+    handler: Handler,
+    opts: {
+      perDay?: number;
+      onError?: (error: unknown, context: ProviderErrorContext) => void;
+    } = {},
+  ) {
+    const clock = createFakeClock('2026-11-30T15:00:20Z');
+    const reported: Reported[] = [];
+    const stub = createFetchStub(handler);
+    const provider = new TwelveDataProvider({
+      apiKey: TEST_API_KEY,
+      fetch: stub.fetch,
+      limiter: new CreditLimiter({
+        perMinute: 3,
+        perDay: opts.perDay ?? 800,
+        now: clock.now,
+        sleep: clock.sleep,
+      }),
+      onError:
+        opts.onError ??
+        ((error, context) => {
+          reported.push({ error, ...context });
+        }),
+    });
+    return { provider, calls: stub.calls, reported };
+  }
+
+  const requestedIn = (call: RecordedCall) => (call.param('symbol') ?? '').split(',');
+  const quotesOf = (call: RecordedCall) =>
+    jsonResponse(Object.fromEntries(requestedIn(call).map((s) => [s, quoteFor(s)])));
+  const errorBody = (code: number, message = 'mensaje del proveedor') =>
+    jsonResponse({ code, message, status: 'error' }, { status: code });
+
+  /** Responde con `failing` a los lotes que empiezan por alguno de esos símbolos; al resto, cotizaciones. */
+  function failBatches(failing: Record<string, Handler>): Handler {
+    return (call) => failing[requestedIn(call)[0] as string]?.(call) ?? quotesOf(call);
+  }
+
+  it('si falla el segundo de tres lotes, se devuelven el primero y el tercero y se avisa', async () => {
+    const { provider, calls, reported } = setupBatches(
+      failBatches({ T3: () => errorBody(500, 'boom') }),
+    );
+
+    const quotes = await provider.getQuotes(SYMBOLS);
+
+    expect(quotes.map((q) => q.symbol)).toEqual(['T0', 'T1', 'T2', 'T6', 'T7', 'T8']);
+    expect(calls).toHaveLength(3);
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).toMatchObject({ provider: 'twelvedata', symbols: BATCH_2 });
+    expect(reported[0]?.error).toMatchObject({ code: 'provider', retryable: true, status: 500 });
+  });
+
+  it('si falla el primero (red), los siguientes se piden y se devuelven en el orden pedido', async () => {
+    const { provider, reported } = setupBatches(
+      failBatches({
+        T0: () => {
+          throw new TypeError('fetch failed');
+        },
+      }),
+    );
+    const quotes = await provider.getQuotes(SYMBOLS);
+    expect(quotes.map((q) => q.symbol)).toEqual(SYMBOLS.slice(3));
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).toMatchObject({ symbols: ['T0', 'T1', 'T2'] });
+    expect(reported[0]?.error).toMatchObject({ code: 'network', retryable: true });
+  });
+
+  it('un lote que falla con "no existe" de nivel superior tampoco se confunde con símbolos inexistentes', async () => {
+    const { provider, reported } = setupBatches(failBatches({ T3: () => errorBody(404) }));
+    const quotes = await provider.getQuotes(SYMBOLS);
+    expect(quotes).toHaveLength(6);
+    expect(reported[0]).toMatchObject({ symbols: BATCH_2 });
+    expect(reported[0]?.error).toMatchObject({ code: 'not_found' });
+  });
+
+  it('los símbolos rechazados dentro de un lote (entradas con error) se omiten sin avisar', async () => {
+    const rejected = { code: 400, message: '**symbol** not found', status: 'error' };
+    const { provider, reported } = setupBatches(
+      failBatches({
+        T0: () => jsonResponse({ T0: quoteFor('T0'), T1: rejected, T2: quoteFor('T2') }),
+        T3: () => jsonResponse({ T3: rejected, T4: rejected, T5: rejected }),
+      }),
+    );
+    const quotes = await provider.getQuotes(SYMBOLS);
+    expect(quotes.map((q) => q.symbol)).toEqual(['T0', 'T2', 'T6', 'T7', 'T8']);
+    expect(reported).toEqual([]);
+  });
+
+  describe.each([
+    ['sin cupo diario (budget_exhausted)', 'budget'],
+    ['una clave inválida (auth)', 'auth'],
+    ['el límite por minuto de la API (rate_limit)', 'rate'],
+  ] as const)('con %s', (_name, kind) => {
+    it('deja de pedir lotes, devuelve lo obtenido y avisa con los símbolos que faltan', async () => {
+      const handler: Handler =
+        kind === 'budget'
+          ? quotesOf
+          : failBatches({ T3: () => errorBody(kind === 'auth' ? 401 : 429, 'stop') });
+      // Con 6 créditos al día, el tercer lote (T6-T8) se queda sin cupo en el limitador.
+      const { provider, calls, reported } = setupBatches(handler, {
+        perDay: kind === 'budget' ? 6 : 800,
+      });
+      const symbols = [...SYMBOLS, 'T9', 'T10', 'T11'];
+
+      const quotes = await provider.getQuotes(symbols);
+
+      if (kind === 'budget') {
+        expect(quotes.map((q) => q.symbol)).toEqual(SYMBOLS.slice(0, 6));
+        expect(calls).toHaveLength(2);
+        expect(reported[0]).toMatchObject({ symbols: symbols.slice(6) });
+        expect(reported[0]?.error).toMatchObject({ code: 'budget_exhausted' });
+      } else {
+        expect(quotes.map((q) => q.symbol)).toEqual(['T0', 'T1', 'T2']);
+        expect(calls).toHaveLength(2); // el primer lote y el que cortó: ni un lote más
+        expect(reported[0]).toMatchObject({ symbols: symbols.slice(3) });
+        expect(reported[0]?.error).toMatchObject({ code: kind === 'auth' ? 'auth' : 'rate_limit' });
+      }
+      expect(reported).toHaveLength(1);
+    });
+  });
+
+  describe('si no se consiguió ninguna cotización', () => {
+    it('lanza el error del primer lote (transitorios) y avisa de los demás', async () => {
+      const { provider, calls, reported } = setupBatches(() => errorBody(503, 'caído'));
+      const error = await failureOf(() => provider.getQuotes(SYMBOLS));
+      expect(error).toMatchObject({ code: 'provider', status: 503, retryable: true });
+      expect(calls).toHaveLength(3);
+      expect(reported.map((r) => r.symbols)).toEqual([BATCH_2, ['T6', 'T7', 'T8']]);
+    });
+
+    it('los errores que cortan van antes que los transitorios', async () => {
+      const { provider, calls, reported } = setupBatches(
+        failBatches({ T0: () => errorBody(503), T3: () => errorBody(401) }),
+      );
+      const error = await failureOf(() => provider.getQuotes(SYMBOLS));
+      expect(error).toMatchObject({ code: 'auth' });
+      expect(calls).toHaveLength(2);
+      expect(reported).toHaveLength(1);
+      expect(reported[0]).toMatchObject({ symbols: ['T0', 'T1', 'T2'] });
+      expect(reported[0]?.error).toMatchObject({ code: 'provider' });
+    });
+
+    it('con un solo lote que falla lanza su error, sin aviso aparte', async () => {
+      const { provider, reported } = setupBatches(() => errorBody(503));
+      await failureOf(() => provider.getQuotes(['T0', 'T1']));
+      expect(reported).toEqual([]);
+    });
+
+    it('si los lotes que respondieron no traían ninguna cotización válida y otro falló, lanza', async () => {
+      const rejected = { code: 400, message: 'no', status: 'error' };
+      const { provider } = setupBatches(
+        failBatches({
+          T0: () => jsonResponse({ T0: rejected, T1: rejected, T2: rejected }),
+          T3: () => errorBody(503),
+        }),
+      );
+      const error = await failureOf(() => provider.getQuotes(SYMBOLS.slice(0, 6)));
+      expect(error).toMatchObject({ code: 'provider' });
+    });
+  });
+
+  it('un onError que lanza una excepción no rompe las cotizaciones obtenidas', async () => {
+    const { provider } = setupBatches(failBatches({ T3: () => errorBody(500) }), {
+      onError: () => {
+        throw new Error('manejador defectuoso');
+      },
+    });
+    const quotes = await provider.getQuotes(SYMBOLS);
+    expect(quotes.map((q) => q.symbol)).toEqual(['T0', 'T1', 'T2', 'T6', 'T7', 'T8']);
+  });
+
+  it('sin onError, avisa con console.warn: proveedor, símbolos y código, sin la clave', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const stub = createFetchStub(
+      failBatches({ T3: () => errorBody(500, `fallo con la clave ${TEST_API_KEY}`) }),
+    );
+    const clock = createFakeClock('2026-11-30T15:00:20Z');
+    const provider = new TwelveDataProvider({
+      apiKey: TEST_API_KEY,
+      fetch: stub.fetch,
+      limiter: new CreditLimiter({
+        perMinute: 3,
+        perDay: 800,
+        now: clock.now,
+        sleep: clock.sleep,
+      }),
+    });
+
+    const quotes = await provider.getQuotes(SYMBOLS);
+
+    expect(quotes).toHaveLength(6);
+    expect(warn).toHaveBeenCalledTimes(1);
+    const message = String(warn.mock.calls[0]?.[0]);
+    expect(message).toContain('twelvedata');
+    expect(message).toContain('T3, T4, T5');
+    expect(message).toContain('provider:');
+    expect(message).not.toContain(TEST_API_KEY);
+    expect(message).not.toContain('SECRET');
+  });
+
+  it('el error que recibe onError tampoco contiene la clave', async () => {
+    const { provider, reported } = setupBatches(
+      failBatches({ T3: () => errorBody(500, `clave ${TEST_API_KEY}`) }),
+    );
+    await provider.getQuotes(SYMBOLS);
+    expect(JSON.stringify(reported)).not.toContain(TEST_API_KEY);
+    expect((reported[0]?.error as Error).message).not.toContain(TEST_API_KEY);
   });
 });
 

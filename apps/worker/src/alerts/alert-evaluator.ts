@@ -45,8 +45,10 @@ export interface EvaluationReport {
  *    o vieja): no se dispara dos veces ni retrocede el estado;
  * 2. se leen los cierres diarios guardados (UNA consulta por instrumento y solo si alguna de sus
  *    alertas los necesita: RSI y media móvil) y se evalúa con `@invertir/alerts`, que añade la
- *    cotización como sesión en curso;
- * 3. se guarda `last_value` y `last_evaluated_at` (y el armado, si cambia);
+ *    cotización como sesión en curso. Una alerta que nunca se había observado (`lastEvaluatedAt` nulo:
+ *    al crearla o reactivarla no había datos) usa su PRIMERA observación como la de la creación: si la
+ *    condición no se cumple queda armada y, si ya se cumple, en espera; nunca se dispara con ella;
+ * 3. se guarda `last_value` y `last_evaluated_at` (y el armado, si cambia) en una sola escritura;
  * 4. si se dispara, en UNA transacción la alerta pasa a `triggered` y se guarda el aviso. La
  *    actualización es condicional (ver `AlertEvaluationStore`), de modo que dos evaluadores a la vez,
  *    un reinicio o una edición del usuario entretanto no producen un segundo disparo ni uno con la
@@ -193,6 +195,9 @@ export class AlertEvaluator {
         condition: alert.condition,
         armed: alert.armed,
         armedAfterSession: alert.armedAfterSession,
+        // Sin `lastEvaluatedAt` la API no vio datos al crearla o reactivarla: esta primera observación
+        // decide el estado inicial (armada, o en espera si ya se cumple) y no puede dispararla.
+        neverObserved: alert.lastEvaluatedAt === null,
       },
       observation,
       sessionDate,

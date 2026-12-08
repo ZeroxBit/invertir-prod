@@ -17,20 +17,20 @@ const observation = observeAlert(condition, { price, changePercent, sessionDate,
 // 3a. Al crear o reactivar la alerta
 const { armed, armedAfterSession } = initialArming(condition, observation, sessionDate);
 
-// 3b. Con cada cotización nueva
+// 3b. Con cada cotización nueva (`neverObserved: true` si la alerta aún no se había observado)
 const next = evaluateAlert({ condition, armed, armedAfterSession }, observation, sessionDate);
 // { armed, armedAfterSession, trigger }
 ```
 
 ## API
 
-| Función                                                                            | Qué hace                                                                                                                                                 |
-| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `closesNeeded(condition)`                                                          | Cierres diarios que hacen falta: 0 (`price`, `change_percent`), el periodo (`sma`) o `TECHNICAL_MAX_CANDLES` (`rsi`).                                    |
-| `withCurrentSession(closes, sessionDate, price)`                                   | Copia de los cierres con la cotización como vela en curso: sustituye el cierre de la sesión, añade la sesión posterior, o no cambia nada si es anterior. |
-| `observeAlert(condition, { price, changePercent, sessionDate, closes })`           | `{ value, reference, met }` o `null`.                                                                                                                    |
-| `initialArming(condition, observation, sessionDate)`                               | `{ armed, armedAfterSession }` al crear o reactivar.                                                                                                     |
-| `evaluateAlert({ condition, armed, armedAfterSession }, observation, sessionDate)` | `{ armed, armedAfterSession, trigger }`.                                                                                                                 |
+| Función                                                                                            | Qué hace                                                                                                                                                 |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `closesNeeded(condition)`                                                                          | Cierres diarios que hacen falta: 0 (`price`, `change_percent`), el periodo (`sma`) o `TECHNICAL_MAX_CANDLES` (`rsi`).                                    |
+| `withCurrentSession(closes, sessionDate, price)`                                                   | Copia de los cierres con la cotización como vela en curso: sustituye el cierre de la sesión, añade la sesión posterior, o no cambia nada si es anterior. |
+| `observeAlert(condition, { price, changePercent, sessionDate, closes })`                           | `{ value, reference, met }` o `null`.                                                                                                                    |
+| `initialArming(condition, observation, sessionDate)`                                               | `{ armed, armedAfterSession }` al crear o reactivar.                                                                                                     |
+| `evaluateAlert({ condition, armed, armedAfterSession, neverObserved? }, observation, sessionDate)` | `{ armed, armedAfterSession, trigger }`.                                                                                                                 |
 
 ## Qué se observa
 
@@ -49,14 +49,17 @@ const next = evaluateAlert({ condition, armed, armedAfterSession }, observation,
 
 `armed: false` significa "en espera": la condición ya se cumplía al crearla o reactivarla y hay que esperar a que deje de cumplirse.
 
-| Estado     | Observación     | Resultado                                                                                                     |
-| ---------- | --------------- | ------------------------------------------------------------------------------------------------------------- |
-| cualquiera | sin observación | sin cambios                                                                                                   |
-| armada     | se cumple       | `trigger` (el estado de armado no cambia: el worker pasa la alerta a `triggered` y deja de evaluarla)         |
-| armada     | no se cumple    | sin cambios                                                                                                   |
-| en espera  | no se cumple    | se arma (`armedAfterSession` pasa a `null`)                                                                   |
-| en espera  | se cumple       | sin cambios, salvo `change_percent` con `sessionDate > armedAfterSession`: se arma y se dispara (otra sesión) |
+| Estado                            | Observación     | Resultado                                                                                                     |
+| --------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------- |
+| cualquiera                        | sin observación | sin cambios                                                                                                   |
+| nunca observada (`neverObserved`) | se cumple o no  | primera observación: `initialArming` (armada si no se cumple, en espera si ya se cumple) y nunca `trigger`    |
+| armada                            | se cumple       | `trigger` (el estado de armado no cambia: el worker pasa la alerta a `triggered` y deja de evaluarla)         |
+| armada                            | no se cumple    | sin cambios                                                                                                   |
+| en espera                         | no se cumple    | se arma (`armedAfterSession` pasa a `null`)                                                                   |
+| en espera                         | se cumple       | sin cambios, salvo `change_percent` con `sessionDate > armedAfterSession`: se arma y se dispara (otra sesión) |
 
 `initialArming`: sin observación o si no se cumple, armada; si ya se cumple, en espera y, solo en `change_percent`, `armedAfterSession = sessionDate`.
+
+Una alerta creada o reactivada sin datos (o sin cierres suficientes para su RSI o media) queda armada y sin observar: el worker la evalúa con `neverObserved: true` (`lastEvaluatedAt === null`). Su primera observación se trata como si fuera la de la creación: si la condición ya se cumple queda en espera en lugar de dispararse. Desde la segunda observación, las reglas de la tabla.
 
 `evaluateAlert` es una función pura: no evita por sí sola un doble disparo. Que una alerta se dispare una sola vez depende de que quien la use la pase a `triggered` de forma atómica y no vuelva a evaluarla.

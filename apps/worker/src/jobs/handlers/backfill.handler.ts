@@ -1,11 +1,11 @@
-import { supportsIntraday, type MarketDataProvider } from '@invertir/market-data';
+import { isIrishListed, supportsIntraday, type MarketDataProvider } from '@invertir/market-data';
 import type { Candle } from '@invertir/shared';
 
 import { BACKFILL_CANDLE_LIMIT } from '../../constants';
 import type { BackfillState, CandleStore, PortfolioStore } from '../../db/ports';
 import type { CandleInterval } from '../../db/sql';
 import { fillDailyGap, isBehind } from '../daily-gap';
-import { classifyError } from '../errors';
+import { blamesSymbol, classifyError } from '../errors';
 import { HISTORY_RETRY_WINDOW_SECONDS, type HistoryRetryGuard } from '../history-retry-guard';
 import { JobRun } from '../job-run';
 import type { HandlerContext, JobHandler, JobSummary } from '../types';
@@ -63,7 +63,9 @@ function emptyMessage(symbol: string, since?: Date): string {
  *
  * Las cargas diarias que decide el worker por su cuenta (las de posiciones cerradas y los huecos) no
  * se repiten sin fin si el proveedor falla o no tiene datos: `retryGuard` las limita (3 fallos seguidos,
- * o uno definitivo, y espera de 24 h).
+ * o uno definitivo, y espera de 24 h). Lo mismo vale para la carga inicial de los ETF irlandeses
+ * (Alpha Vantage: 25 peticiones diarias para todos), con el mismo contador que `daily-sync`: entre los
+ * dos jobs un ETF roto no gasta más de 3 peticiones antes de que actúe el freno.
  *
  * Es reanudable: solo toca lo que falta, así que un reintento del job no repite lo ya cargado ni
  * gasta créditos de más. Por eso un fallo reintentable parcial también reintenta el job.
@@ -125,12 +127,15 @@ export class BackfillHandler implements JobHandler {
       }
       const last = gapFrom(state);
       // La carga inicial de un seguido o un par no se frena (la pide el usuario o la configuración);
-      // las que decide el worker (histórico de posiciones cerradas, huecos) sí.
-      const guarded = last !== undefined || (!state.has1d && isHistory(state));
+      // las que decide el worker (histórico de posiciones cerradas, huecos) sí. También la de los ETF
+      // irlandeses: su serie completa cuesta una de las 25 peticiones diarias de Alpha Vantage y, sin
+      // velas, se volvería a pedir en cada arranque (la caché del proveedor es de memoria).
+      const irishInitial = !state.has1d && isIrishListed(state.symbol);
+      const guarded = last !== undefined || (!state.has1d && isHistory(state)) || irishInitial;
       if (guarded && (await retryGuard.isBlocked(state.symbol))) {
         waiting.push(state.symbol);
       } else if (!state.has1d) {
-        if (isHistory(state)) {
+        if (isHistory(state) || irishInitial) {
           rows +=
             (await this.loadGuarded(
               run,
@@ -183,8 +188,8 @@ export class BackfillHandler implements JobHandler {
   /**
    * Carga diaria que el worker decide por su cuenta: anota el fallo en el freno de reintentos
    * (definitivo si el símbolo no existe o el plan no lo incluye, o si el proveedor no devuelve velas;
-   * transitorio si no). `budget_exhausted` y `auth` no cuentan: no es culpa del símbolo y se recuperan
-   * solos.
+   * transitorio si no). `budget_exhausted`, `auth` y `rate_limit` no cuentan (ver {@link blamesSymbol}):
+   * no es culpa del símbolo y se recuperan solos.
    */
   private async loadGuarded(
     run: JobRun,
@@ -203,8 +208,9 @@ export class BackfillHandler implements JobHandler {
         }
         return await candles.upsert('1d', state.id, fetched);
       } catch (error) {
-        const action = classifyError(error);
-        if (action !== 'abort') await retryGuard.recordFailure(state.symbol, action === 'skip');
+        if (blamesSymbol(error)) {
+          await retryGuard.recordFailure(state.symbol, classifyError(error) === 'skip');
+        }
         throw error;
       }
     });

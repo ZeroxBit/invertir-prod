@@ -352,6 +352,15 @@ describe('ValueChart: rango', () => {
   });
 });
 
+describe('ValueChart: ancho', () => {
+  it('el selector de rango se puede partir en dos filas en vez de desbordar la pantalla de 320 px', () => {
+    renderChart();
+    const group = screen.getByRole('radiogroup', { name: 'Rango del gráfico' });
+    expect(group.className).toContain('max-w-full');
+    expect(group.className).toContain('flex-wrap');
+  });
+});
+
 describe('ValueChart: sin gráfico', () => {
   it('sin historial lo dice y no crea el gráfico', () => {
     renderChart({ points: [] });

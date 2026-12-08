@@ -196,7 +196,7 @@ describe('tipo: precio', () => {
     await settle();
 
     expect(previewBox().textContent).toContain(
-      'Todavía no hay datos de este instrumento; se empezará a seguir al crear la alerta',
+      'Todavía no hay datos de este instrumento; se empezará a seguir al crear la alerta. Si la condición ya se cumple con el primer precio, quedará en espera.',
     );
   });
 

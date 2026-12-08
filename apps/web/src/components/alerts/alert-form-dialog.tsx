@@ -124,7 +124,10 @@ function PreviewPanel({
     const { preview } = state;
     if (preview.met === null) {
       body = (
-        <p>Todavía no hay datos de este instrumento; se empezará a seguir al crear la alerta.</p>
+        <p>
+          Todavía no hay datos de este instrumento; se empezará a seguir al crear la alerta. Si la
+          condición ya se cumple con el primer precio, quedará en espera.
+        </p>
       );
     } else {
       body = (

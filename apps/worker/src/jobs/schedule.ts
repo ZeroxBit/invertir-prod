@@ -41,7 +41,8 @@ export const DAILY_SYNC_SCHEDULERS: Readonly<Record<DailySyncScope, SchedulerDef
     id: 'daily-sync-irish',
     repeat: { pattern: '0 7 * * *', tz: 'UTC' },
     name: JOB_NAMES.dailySync,
-    data: { scope: 'irish' },
+    // `force`: la programada reintenta incluso los ETF frenados por fallos recientes (1 petición al día).
+    data: { scope: 'irish', force: true },
   },
 };
 

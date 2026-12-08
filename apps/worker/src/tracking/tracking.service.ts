@@ -322,9 +322,11 @@ export class TrackingService {
    */
   private async enqueueForNew(added: readonly string[]): Promise<void> {
     await this.queue.add(JOB_NAMES.backfill);
-    if (added.some(isIrishListed)) {
-      // Los irlandeses no entran en `quotes-poll`: su cotización viene de `daily-sync`.
-      await this.queue.add(JOB_NAMES.dailySync, { scope: 'irish' });
+    const irish = added.filter(isIrishListed);
+    if (irish.length > 0) {
+      // Los irlandeses no entran en `quotes-poll`: su cotización viene de `daily-sync`. Solo los nuevos:
+      // pedir los demás gastaría peticiones de las 25 diarias de Alpha Vantage.
+      await this.queue.add(JOB_NAMES.dailySync, { scope: 'irish', symbols: irish });
     }
     if (added.length > 0) await this.queue.add(JOB_NAMES.quotesPoll, { staleOnly: true });
   }

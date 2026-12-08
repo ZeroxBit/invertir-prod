@@ -1,8 +1,10 @@
+import { MockMarketDataProvider } from '@invertir/market-data';
 import { Logger } from '@nestjs/common';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
   FakeAlertStore,
+  FakeCatalogKindStore,
   FakeDailySyncMarker,
   FakeFavoriteStore,
   FakeInstrumentStore,
@@ -10,12 +12,14 @@ import {
   FakeQueue,
   FakeQuoteStore,
   FakeSetRedis,
+  recordingLogger,
 } from '../../test/helpers/fakes';
 import { createWorld, marketError } from '../../test/helpers/world';
 import { parseWorkerConfig, type WorkerConfig } from '../config/env.schema';
-import type { DataKind } from '../data-kind/data-kind';
+import { dataKindOf, type DataKind } from '../data-kind/data-kind';
 import { TrackingState } from '../tracking/tracking-state';
 import { TrackingService } from '../tracking/tracking.service';
+import { CatalogSyncHandler } from './handlers/catalog-sync.handler';
 import { DailySyncHandler } from './handlers/daily-sync.handler';
 import { JobsStartup } from './jobs.startup';
 
@@ -41,6 +45,13 @@ function setup(
     markerAt?: Date | null;
     /** Marca compartida entre varios arranques seguidos. */
     marker?: FakeDailySyncMarker;
+    /**
+     * Con qué tipo de datos se sincronizó el catálogo por última vez: por defecto, el del proveedor
+     * configurado (al día, para que los tests de los demás jobs de arranque no lo vean).
+     */
+    catalogKind?: FakeCatalogKindStore;
+    /** Almacén de instrumentos compartido entre varios arranques seguidos. */
+    instruments?: FakeInstrumentStore;
   } = {},
 ) {
   const now = options.now ?? NOW;
@@ -50,7 +61,9 @@ function setup(
   }
   const config = { ...parseWorkerConfig({ ...env, ...options.extraEnv }), ...options.config };
   const queue = new FakeQueue();
-  const instruments = new FakeInstrumentStore();
+  const instruments = options.instruments ?? new FakeInstrumentStore();
+  const catalogKind =
+    options.catalogKind ?? new FakeCatalogKindStore(dataKindOf(config.marketDataProvider));
   const quotes = new FakeQuoteStore();
   const favorites = new FakeFavoriteStore();
   const state = new TrackingState(config);
@@ -73,9 +86,21 @@ function setup(
     state,
     tracking,
     marker,
+    catalogKind,
   );
   tracking.env = { TWELVE_DATA_API_KEY: 'x', ...env, ...options.extraEnv };
-  return { startup, queue, instruments, quotes, config, favorites, state, tracking, marker };
+  return {
+    startup,
+    queue,
+    instruments,
+    quotes,
+    config,
+    favorites,
+    state,
+    tracking,
+    marker,
+    catalogKind,
+  };
 }
 
 /** Catálogo con instrumentos de ejemplo, actualizado hace `ageMs`. */
@@ -170,7 +195,7 @@ describe('JobsStartup', () => {
 
     expect(queue.added).toEqual([
       { name: 'backfill', data: undefined },
-      { name: 'daily-sync', data: { scope: 'irish' } },
+      { name: 'daily-sync', data: { scope: 'irish', symbols: ['CSPX.L', 'SXR8.DE'] } },
       { name: 'quotes-poll', data: { staleOnly: true } },
     ]);
   });
@@ -194,6 +219,8 @@ describe('JobsStartup', () => {
     await startup.run();
 
     expect(queue.addedNames).toEqual(['backfill', 'daily-sync', 'quotes-poll']);
+    // Solo el que falta: los demás ya gastaron su petición de Alpha Vantage hoy.
+    expect(queue.added[1]?.data).toEqual({ scope: 'irish', symbols: ['SXR8.DE'] });
   });
 
   it('sin ETF irlandeses seguidos no encola daily-sync', async () => {
@@ -343,6 +370,7 @@ describe('JobsStartup: recuperación de daily-sync de mercados', () => {
       getDailyOnlySymbols: world.getDailyOnlySymbols,
       marker,
       dataKind,
+      retryGuard: world.retryGuard,
     });
     /** Arranca a la hora `now` y ejecuta los daily-sync de mercados que haya encolado. */
     const restart = async (now: Date) => {
@@ -571,5 +599,162 @@ describe('JobsStartup: recuperación de daily-sync de mercados', () => {
 
     expect(parts.queue.schedulers).toHaveLength(5);
     expect(marketsJobs(parts.queue)).toHaveLength(1);
+  });
+});
+
+/**
+ * `market-data:reset` no toca `instruments`: tras usar el mock, el catálogo (31 filas recién
+ * actualizadas) no debe darse por fresco con datos reales. El arranque compara el tipo de datos de la
+ * última sincronización de catálogo que terminó bien con el actual.
+ */
+describe('JobsStartup: catálogo de otro tipo de datos', () => {
+  beforeAll(() => {
+    Logger.overrideLogger(false);
+  });
+
+  const START = new Date('2026-12-07T10:00:00Z');
+  const LIVE = { MARKET_DATA_PROVIDER: 'live', TRACK_IRISH_ETFS: 'false' };
+  const MOCK = { TRACK_IRISH_ETFS: 'false' };
+
+  /** Arranque con el catálogo actualizado hace 1 h (muy por debajo de las 24 h). */
+  async function boot(options: {
+    env: Record<string, string>;
+    catalogKind: DataKind | undefined;
+    now?: Date;
+  }) {
+    const now = options.now ?? START;
+    const parts = setup({
+      now,
+      extraEnv: options.env,
+      markerAt: now,
+      catalogKind: new FakeCatalogKindStore(options.catalogKind),
+    });
+    seedCatalog(parts.instruments, HOUR, now);
+    await parts.startup.run();
+    return parts;
+  }
+
+  it('mock a real con el catálogo reciente: lo sincroniza, y antes del backfill', async () => {
+    const { queue } = await boot({ env: LIVE, catalogKind: 'mock' });
+
+    expect(queue.addedNames.slice(0, 2)).toEqual(['catalog-sync', 'backfill']);
+  });
+
+  it('real a real con el catálogo reciente: no lo sincroniza', async () => {
+    const { queue } = await boot({ env: LIVE, catalogKind: 'real' });
+
+    expect(queue.addedNames).not.toContain('catalog-sync');
+    expect(queue.addedNames[0]).toBe('backfill');
+  });
+
+  it('mock a mock con el catálogo reciente: no lo sincroniza', async () => {
+    const { queue } = await boot({ env: MOCK, catalogKind: 'mock' });
+
+    expect(queue.addedNames).not.toContain('catalog-sync');
+  });
+
+  it('sin registro (instalación anterior) lo sincroniza una vez, con datos simulados o reales', async () => {
+    const mock = await boot({ env: MOCK, catalogKind: undefined });
+    const real = await boot({ env: LIVE, catalogKind: undefined });
+
+    expect(mock.queue.addedNames.slice(0, 2)).toEqual(['catalog-sync', 'backfill']);
+    expect(real.queue.addedNames.slice(0, 2)).toEqual(['catalog-sync', 'backfill']);
+  });
+
+  it('real a mock con el catálogo reciente: también lo sincroniza', async () => {
+    const { queue } = await boot({ env: MOCK, catalogKind: 'real' });
+
+    expect(queue.addedNames.slice(0, 2)).toEqual(['catalog-sync', 'backfill']);
+  });
+
+  it('un catálogo de más de 24 h se sigue sincronizando aunque el tipo coincida', async () => {
+    const parts = setup({ now: START, extraEnv: MOCK, markerAt: START });
+    seedCatalog(parts.instruments, 25 * HOUR, START);
+
+    await parts.startup.run();
+
+    expect(parts.queue.addedNames.slice(0, 2)).toEqual(['catalog-sync', 'backfill']);
+  });
+
+  /**
+   * El worker de verdad: arranca, encola y el handler de catalog-sync ejecuta lo encolado, con el
+   * mismo almacén de instrumentos y el mismo registro. El catálogo de partida es el simulado.
+   */
+  function createSimulation(options: { failing?: boolean } = {}) {
+    const instruments = new FakeInstrumentStore();
+    const catalogKind = new FakeCatalogKindStore('mock');
+    const marker = new FakeDailySyncMarker();
+    const provider = new MockMarketDataProvider({ now: () => START });
+    if (options.failing) {
+      provider.listInstruments = async () => {
+        throw new Error('Twelve Data no responde');
+      };
+    }
+    instruments.seed(
+      Array.from({ length: 31 }, (_, i) => ({ symbol: `MOCK${i}`, updatedAt: START })),
+    );
+    const handler = (now: Date) => {
+      instruments.now = now;
+      return new CatalogSyncHandler({
+        provider,
+        instruments,
+        getTrackedSymbols: () => [],
+        enqueue: async () => undefined,
+        recalculateTracking: async () => undefined,
+        catalogKind,
+        dataKind: 'real',
+        logger: recordingLogger(),
+        now: () => now,
+        isStopping: () => false,
+      });
+    };
+    /** Arranca (con datos reales) a la hora `now` y ejecuta los catalog-sync encolados. */
+    const restart = async (now: Date) => {
+      const parts = setup({
+        now,
+        extraEnv: { ...LIVE, TRACKED_SYMBOLS: 'AAPL' },
+        marker,
+        instruments,
+        catalogKind,
+      });
+      await parts.startup.run();
+      const jobs = parts.queue.added.filter((job) => job.name === 'catalog-sync');
+      let failed = 0;
+      for (let i = 0; i < jobs.length; i++) {
+        try {
+          await handler(now).run();
+        } catch {
+          failed++;
+        }
+      }
+      return { enqueued: jobs.length, failed };
+    };
+    return { instruments, catalogKind, restart };
+  }
+
+  it('cinco reinicios seguidos tras pasar a datos reales: el catálogo se sincroniza una sola vez', async () => {
+    const sim = createSimulation();
+
+    const runs = [];
+    for (const minute of ['00', '01', '02', '03', '04']) {
+      runs.push(await sim.restart(new Date(`2026-12-07T10:${minute}:00Z`)));
+    }
+
+    expect(runs.map((run) => run.enqueued)).toEqual([1, 0, 0, 0, 0]);
+    expect(sim.catalogKind.recorded).toEqual(['real']);
+  });
+
+  it('si la sincronización falla no se registra: el siguiente arranque la reintenta; al salir bien, deja de hacerlo', async () => {
+    const sim = createSimulation({ failing: true });
+
+    const first = await sim.restart(new Date('2026-12-07T10:00:00Z'));
+    const second = await sim.restart(new Date('2026-12-07T10:01:00Z'));
+
+    expect([first, second]).toEqual([
+      { enqueued: 1, failed: 1 },
+      { enqueued: 1, failed: 1 },
+    ]);
+    expect(sim.catalogKind.recorded).toEqual([]);
+    expect(sim.catalogKind.kind).toBe('mock'); // el registro sigue siendo el del catálogo simulado
   });
 });

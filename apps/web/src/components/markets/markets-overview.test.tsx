@@ -261,6 +261,61 @@ describe('MarketsOverview', () => {
       expect(active.getByText('51.2 M')).toBeTruthy();
     });
 
+    // jsdom no calcula estilos: se comprueban las clases que fijan el reparto (medido con el CSS real
+    // entre 320 y 1920 px; ver el comentario de `Movers`).
+    it('reparte los paneles en 1 columna, 2 desde 768 px y 3 desde 1152 px', () => {
+      render(<MarketsOverview overview={SAMPLE_OVERVIEW} />);
+
+      const grid = screen
+        .getByRole('region', { name: 'Los que más se mueven' })
+        .querySelector('.grid');
+      expect(grid?.className).toContain('grid-cols-1');
+      expect(grid?.className).toContain('md:grid-cols-2');
+      expect(grid?.className).toContain('min-[72rem]:grid-cols-3');
+      // Con dos columnas, "Más negociadas" (la tabla más ancha) ocupa toda la fila.
+      const active = screen.getByRole('heading', { name: 'Más negociadas' }).closest('section');
+      expect(active?.className).toContain('md:col-span-2');
+      expect(active?.className).toContain('min-[72rem]:col-span-1');
+      for (const name of ['Más suben', 'Más bajan']) {
+        expect(screen.getByRole('heading', { name }).closest('section')?.className).not.toContain(
+          'col-span',
+        );
+      }
+    });
+
+    it('las tablas no se desplazan: el símbolo recorta el nombre y las celdas son compactas', () => {
+      render(<MarketsOverview overview={SAMPLE_OVERVIEW} />);
+
+      for (const name of ['Más suben', 'Más bajan', 'Más negociadas']) {
+        const table = screen.getByRole('table', { name });
+        expect(table.className).toContain('[&_td]:px-2');
+        expect(table.className).toContain('[&_th]:px-2');
+        for (const cell of within(table).getAllByRole('rowheader')) {
+          // La celda del símbolo absorbe el ancho que sobra; el nombre se corta con puntos suspensivos.
+          expect(cell.className).toContain('w-full');
+          expect(cell.className).toContain('max-w-0');
+          expect(cell.querySelector('.truncate')).not.toBeNull();
+        }
+      }
+    });
+
+    it('la columna de volumen se oculta bajo 640 px y el volumen pasa bajo el nombre', () => {
+      render(<MarketsOverview overview={SAMPLE_OVERVIEW} />);
+
+      const active = within(screen.getByRole('table', { name: 'Más negociadas' }));
+      expect(active.getByRole('columnheader', { name: 'Volumen' }).className).toContain(
+        'hidden sm:table-cell',
+      );
+      const volumeCell = active.getAllByText('51.2 M')[0]?.closest('td');
+      expect(volumeCell?.className).toContain('hidden sm:table-cell');
+      // La línea "Vol." solo se ve en pantallas estrechas y solo en esta tabla.
+      const narrow = active.getAllByText('Vol. 51.2 M');
+      expect(narrow).toHaveLength(1);
+      expect(narrow[0]?.className).toContain('sm:hidden');
+      const gainers = within(screen.getByRole('table', { name: 'Más suben' }));
+      expect(gainers.queryByText(/^Vol\./)).toBeNull();
+    });
+
     it('cada lista vacía muestra "Sin datos ahora"', () => {
       const overview: MarketOverview = {
         ...SAMPLE_OVERVIEW,

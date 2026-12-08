@@ -41,6 +41,22 @@ export function classifyError(error: unknown): ErrorAction {
   return 'retry';
 }
 
+/** `true` si el proveedor rechazó la petición por el límite de frecuencia (`rate_limit`). */
+export function isRateLimit(error: unknown): boolean {
+  return error instanceof MarketDataError && error.code === 'rate_limit';
+}
+
+/**
+ * `true` si el fallo es del símbolo y por tanto cuenta para el freno de reintentos
+ * ({@link HistoryRetryGuard}). No cuentan los que no son culpa del símbolo y se arreglan solos:
+ * `abort` (cupo diario agotado, clave inválida) y `rate_limit` (el límite de frecuencia se alcanzó
+ * por las peticiones de otros símbolos). Si contaran, tres arranques con la cuota justa dejarían sin
+ * datos 24 h a símbolos que ni siquiera se llegaron a pedir.
+ */
+export function blamesSymbol(error: unknown): boolean {
+  return classifyError(error) !== 'abort' && !isRateLimit(error);
+}
+
 /**
  * Texto de un error apto para el log: sin claves ni credenciales de URL. Los `MarketDataError` ya
  * traen un mensaje sin secretos; del resto se limpia el mensaje por si acaso.

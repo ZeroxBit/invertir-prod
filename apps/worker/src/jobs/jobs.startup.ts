@@ -5,6 +5,7 @@ import type { WorkerConfig } from '../config/env.schema';
 import { buildStartupSummary } from '../config/summary';
 import {
   CATALOG_STALE_MS,
+  CATALOG_KIND_STORE,
   CLOCK,
   DAILY_SYNC_MARKER,
   INSTRUMENT_STORE,
@@ -14,7 +15,8 @@ import {
   TRACKING_STATE,
   WORKER_CONFIG,
 } from '../constants';
-import { dataKindOf } from '../data-kind/data-kind';
+import type { CatalogKindStore } from '../data-kind/catalog-kind';
+import { dataKindOf, describeDataKind } from '../data-kind/data-kind';
 import type { InstrumentStore, QuoteStore } from '../db/ports';
 import { startOfUtcDay } from '../market/market-hours';
 import type { TrackingState } from '../tracking/tracking-state';
@@ -29,16 +31,21 @@ import type { JobLogger } from './types';
  *
  * Los de arranque se encolan en este orden, y la cola es FIFO con concurrencia 1:
  *
- * 1. `catalog-sync`, si `instruments` está vacía o el catálogo tiene más de 24 h (`max(updated_at)`).
+ * 1. `catalog-sync`, si `instruments` está vacía, el catálogo tiene más de 24 h (`max(updated_at)`) o
+ *    no consta que su última sincronización terminada bien fuera con el tipo de datos actual (`mock` o
+ *    `real`, ver `CatalogKindStore`): `market-data:reset` no toca `instruments`, y el catálogo
+ *    simulado (31 filas recién actualizadas) se daría por fresco con datos reales. Sin registro
+ *    (instalaciones anteriores) se sincroniza una vez; el catálogo no gasta créditos.
  * 2. `backfill`, siempre (carga el histórico de los seguidos que aún no tengan velas).
  * 3. `daily-sync` de mercados, si el último programado (22:15 UTC, el patrón de `DAILY_SYNC_SCHEDULERS`)
  *    ya pasó y no hay marca de que terminara bien desde entonces: el worker estaba apagado a esa hora
  *    y el job se perdió. Se encola UNO aunque se hayan perdido varios (el job siempre pide las últimas
  *    10 velas). Va después de `backfill` para que este cargue el histórico completo antes de que
  *    `daily-sync` guarde solo las últimas 10 velas.
- * 4. `daily-sync` de ETF irlandeses, si alguno no tiene cotización de hoy (UTC). Aquí no hace falta
- *    la marca: la propia cotización escrita hoy dice si la consulta de las 07:00 UTC ya se hizo, y lo
- *    dice por símbolo (cubre también los ETF recién seguidos).
+ * 4. `daily-sync` de ETF irlandeses, solo de los que no tienen cotización de hoy (UTC). Aquí no hace
+ *    falta la marca: la propia cotización escrita hoy dice si la consulta de las 07:00 UTC ya se hizo,
+ *    y lo dice por símbolo (cubre también los ETF recién seguidos). No pide los que ya tienen: cada
+ *    uno es una de las 25 peticiones diarias de Alpha Vantage. Respeta el freno de reintentos.
  * 5. `quotes-poll` puntual (`staleOnly`), siempre el último: cuando termina la secuencia de arranque
  *    (catálogo e histórico) pide las cotizaciones de los símbolos con el mercado abierto que no
  *    tengan ninguna o la tengan más vieja que `QUOTE_POLL_INTERVAL_SECONDS`. Sin él, el primer
@@ -56,6 +63,7 @@ export class JobsStartup implements OnApplicationBootstrap {
     @Inject(TRACKING_STATE) private readonly state: TrackingState,
     private readonly tracking: TrackingService,
     @Inject(DAILY_SYNC_MARKER) private readonly marker: DailySyncMarker,
+    @Inject(CATALOG_KIND_STORE) private readonly catalogKinds: CatalogKindStore,
   ) {}
 
   private readonly logger: JobLogger = new Logger('Arranque');
@@ -101,30 +109,33 @@ export class JobsStartup implements OnApplicationBootstrap {
 
   private async enqueueStartupJobs(): Promise<void> {
     const now = this.now();
-    const [total, lastUpdate] = await Promise.all([
+    const [total, lastUpdate, catalogKind] = await Promise.all([
       this.instruments.countAll(),
       this.instruments.lastUpdatedAt(),
+      this.catalogKinds.lastKind(),
     ]);
-    const catalogStale =
-      total === 0 || lastUpdate === null || now.getTime() - lastUpdate.getTime() > CATALOG_STALE_MS;
+    const currentKind = dataKindOf(this.config.marketDataProvider);
+    const empty = total === 0 || lastUpdate === null;
+    const tooOld = !empty && now.getTime() - lastUpdate.getTime() > CATALOG_STALE_MS;
+    const otherKind = catalogKind !== currentKind;
+    const catalogStale = empty || tooOld || otherKind;
 
     if (catalogStale) {
-      this.logger.log(
-        total === 0
-          ? 'La tabla de instrumentos está vacía: se sincroniza el catálogo'
-          : 'El catálogo tiene más de 24 h: se sincroniza de nuevo',
-      );
+      const reason = empty
+        ? 'La tabla de instrumentos está vacía'
+        : tooOld
+          ? 'El catálogo tiene más de 24 h'
+          : catalogKind === undefined
+            ? 'No consta con qué tipo de datos se sincronizó el catálogo'
+            : `El catálogo es de datos ${describeDataKind(catalogKind)} y ahora se usan ${describeDataKind(currentKind)}`;
+      this.logger.log(`${reason}: se sincroniza el catálogo`);
       await this.queue.add(JOB_NAMES.catalogSync);
     }
     await this.queue.add(JOB_NAMES.backfill);
     await this.recoverMarketsDailySync(now);
 
     if (this.state.symbols.some(isIrishListed)) {
-      const quotedToday = !catalogStale && (await this.irishQuotedToday(now));
-      if (!quotedToday) {
-        this.logger.log('Los ETF irlandeses no tienen cotización de hoy: se consultan al arrancar');
-        await this.queue.add(JOB_NAMES.dailySync, { scope: 'irish' });
-      }
+      await this.enqueueIrishSync(now, catalogStale);
     }
 
     await this.queue.add(JOB_NAMES.quotesPoll, { staleOnly: true });
@@ -156,17 +167,42 @@ export class JobsStartup implements OnApplicationBootstrap {
     await this.queue.add(JOB_NAMES.dailySync, { scope: 'markets' });
   }
 
-  /** `true` si todos los ETF irlandeses seguidos tienen una cotización escrita hoy (UTC). */
-  private async irishQuotedToday(now: Date): Promise<boolean> {
+  /**
+   * Encola la consulta de los ETF irlandeses: solo los que no tienen cotización de hoy (UTC), no todos,
+   * porque cada uno cuesta una de las 25 peticiones diarias de Alpha Vantage y la caché de series del
+   * proveedor se pierde al reiniciar: pedir los 8 en cada arranque agotaría la cuota en tres. Con el
+   * catálogo recién sincronizado no se sabe aún qué instrumentos existen: se piden todos. En los dos
+   * casos el job respeta el freno de fallos recientes de cada ETF (ver `DailySyncHandler`); solo la
+   * consulta programada de las 07:00 UTC los intenta todos siempre.
+   */
+  private async enqueueIrishSync(now: Date, catalogStale: boolean): Promise<void> {
+    if (catalogStale) {
+      this.logger.log('Catálogo recién sincronizado: se consultan los ETF irlandeses al arrancar');
+      await this.queue.add(JOB_NAMES.dailySync, { scope: 'irish' });
+      return;
+    }
+    const pending = await this.irishWithoutQuoteToday(now);
+    if (pending.length === 0) return;
+    this.logger.log(
+      `Sin cotización de hoy de ${pending.length} ETF irlandés(es) (${pending.join(', ')}): ` +
+        'se consultan al arrancar',
+    );
+    await this.queue.add(JOB_NAMES.dailySync, { scope: 'irish', symbols: pending });
+  }
+
+  /** Los ETF irlandeses seguidos que no tienen una cotización escrita hoy (UTC). */
+  private async irishWithoutQuoteToday(now: Date): Promise<string[]> {
     const irish = (await this.instruments.listTracked()).filter((instrument) =>
       isIrishListed(instrument.symbol),
     );
-    if (irish.length === 0) return true; // nada que consultar
+    if (irish.length === 0) return []; // nada que consultar
     const writtenAt = await this.quotes.writtenAt(irish.map((instrument) => instrument.id));
     const startOfToday = startOfUtcDay(now).getTime();
-    return irish.every((instrument) => {
-      const written = writtenAt.get(instrument.id);
-      return written !== undefined && written.getTime() >= startOfToday;
-    });
+    return irish
+      .filter((instrument) => {
+        const written = writtenAt.get(instrument.id);
+        return written === undefined || written.getTime() < startOfToday;
+      })
+      .map((instrument) => instrument.symbol);
   }
 }

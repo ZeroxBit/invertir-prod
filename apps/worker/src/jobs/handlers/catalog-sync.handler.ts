@@ -2,6 +2,8 @@ import type { MarketDataProvider } from '@invertir/market-data';
 import type { Instrument } from '@invertir/shared';
 
 import { CATALOG_MIN_RATIO, JOB_NAMES } from '../../constants';
+import type { CatalogKindStore } from '../../data-kind/catalog-kind';
+import type { DataKind } from '../../data-kind/data-kind';
 import type { InstrumentStore } from '../../db/ports';
 import { describeError } from '../errors';
 import type { EnqueueJob, HandlerContext, JobHandler, JobSummary } from '../types';
@@ -19,6 +21,10 @@ export interface CatalogSyncDeps extends HandlerContext {
    * seguirse o a cargarse sin esperar al siguiente recálculo periódico.
    */
   recalculateTracking: () => Promise<unknown>;
+  /** Dónde se anota con qué tipo de datos terminó bien la sincronización (el arranque lo consulta). */
+  catalogKind: CatalogKindStore;
+  /** Tipo de datos con el que corre el worker (`mock` o `real`). */
+  dataKind: DataKind;
 }
 
 /**
@@ -33,6 +39,13 @@ export interface CatalogSyncDeps extends HandlerContext {
  *   `backfill`, que carga el histórico de los seguidos que aún no tengan velas. Si el recálculo
  *   falla solo se registra: el catálogo ya está guardado y el siguiente recálculo periódico (5
  *   minutos) lo reintenta; repetir el job volvería a descargar el catálogo entero.
+ * - Lo último, con todo hecho y sin haber lanzado, anota el tipo de datos del catálogo (`mock` o
+ *   `real`): si el job falla (catálogo vacío, error del proveedor o de la BD) no se anota y el
+ *   arranque sigue considerando caducado el catálogo de otro tipo.
+ *
+ * Cambiar de proveedor: con el catálogo real (~19 700) tras el simulado (31) se desactivan los
+ * simulados que el real no trae; a la inversa (real → mock) la protección del 50 % impide desactivar
+ * nada, así que los instrumentos reales siguen activos y solo se reescriben los del mock.
  */
 export class CatalogSyncHandler implements JobHandler {
   constructor(private readonly deps: CatalogSyncDeps) {}
@@ -82,6 +95,7 @@ export class CatalogSyncHandler implements JobHandler {
       );
     }
     await this.deps.enqueue(JOB_NAMES.backfill);
+    await this.deps.catalogKind.record(this.deps.dataKind);
     return { symbols: catalog.length, rows: written, failures: 0, detail };
   }
 }

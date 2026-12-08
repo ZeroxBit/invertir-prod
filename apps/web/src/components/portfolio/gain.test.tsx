@@ -47,6 +47,22 @@ describe('Gain', () => {
     expect(container.textContent).toBe('Sin dato');
   });
 
+  it('con stack pone el porcentaje debajo del importe, sin cambiar el texto', () => {
+    const { container } = render(
+      <Gain value={-124063.59} percent={-0.1036} currency="MXN" stack />,
+    );
+    const root = container.firstElementChild!;
+    expect(root.textContent).toBe(`Baja: -MXN${NBSP}124,063.59 (-10.36%)`);
+    const lines = root.querySelectorAll('.flex-col > span');
+    expect(lines).toHaveLength(2);
+    expect(lines[0]?.textContent).toBe(`-MXN${NBSP}124,063.59`);
+    expect(lines[1]?.textContent).toBe('(-10.36%)');
+    // Cada línea es indivisible y el porcentaje, más pequeño.
+    expect(lines[0]?.className).toContain('whitespace-nowrap');
+    expect(lines[1]?.className).toContain('text-xs');
+    expect(root.querySelector('.flex-col')?.className).toContain('items-end');
+  });
+
   it('con show="amount" no escribe el porcentaje', () => {
     const { container } = render(<Gain value={10} percent={0.2} currency="USD" show="amount" />);
     expect(container.textContent).not.toContain('%');

@@ -3,10 +3,12 @@ import type { Quote } from '@invertir/shared';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { SettingsCatalogKindStore } from '../../src/data-kind/catalog-kind';
 import { PrismaCandleStore } from '../../src/db/candle.store';
 import { PrismaInstrumentStore } from '../../src/db/instrument.store';
 import { PrismaPortfolioStore } from '../../src/db/portfolio.store';
 import { PrismaQuoteStore } from '../../src/db/quote.store';
+import { PrismaSettingsStore } from '../../src/db/settings.store';
 import { HeartbeatService } from '../../src/heartbeat/heartbeat.service';
 import { BackfillHandler } from '../../src/jobs/handlers/backfill.handler';
 import { CatalogSyncHandler } from '../../src/jobs/handlers/catalog-sync.handler';
@@ -54,6 +56,8 @@ function build(tracked: string[] = TRACKED) {
         enqueued.push(name);
       },
       recalculateTracking: async () => undefined,
+      catalogKind: new SettingsCatalogKindStore(new PrismaSettingsStore(prisma), context.logger),
+      dataKind: 'mock',
     }),
     backfill: new BackfillHandler({
       ...context,
@@ -82,6 +86,7 @@ function build(tracked: string[] = TRACKED) {
       getDailyOnlySymbols: () => [],
       marker: new RedisDailySyncMarker(redis, context.logger),
       dataKind: 'mock',
+      retryGuard: new RedisHistoryRetryGuard(redis, context.logger),
     }),
   };
 }
@@ -137,6 +142,23 @@ describe('catalog-sync (BD real)', () => {
     >`SELECT provider_symbol, isin, type::text FROM instruments WHERE symbol = 'CSPX.L'`;
     expect(cspx).toEqual({ provider_symbol: 'CSPX.LON', isin: 'IE00B5BMR087', type: 'etf' });
     expect(enqueued).toEqual(['backfill']);
+  });
+
+  it('al terminar bien anota en app_settings el tipo de datos del catálogo; si falla, no', async () => {
+    const setting = () =>
+      prisma.appSetting.findUnique({ where: { key: 'catalog_data_kind' } }).then((r) => r?.value);
+    const { catalogSync, provider } = build();
+    provider.listInstruments = async () => {
+      throw new Error('proveedor caído');
+    };
+
+    await expect(catalogSync.run()).rejects.toThrow('proveedor caído');
+    expect(await setting()).toBeUndefined();
+
+    await build().catalogSync.run();
+    expect(await setting()).toBe('mock');
+    // Es un registro propio: no pisa el tipo de datos de velas y cotizaciones (market_data_kind).
+    expect(await prisma.appSetting.findUnique({ where: { key: 'market_data_kind' } })).toBeNull();
   });
 
   it('es idempotente: una segunda ejecución no duplica filas y refresca updated_at', async () => {
@@ -306,15 +328,20 @@ describe('quotes-poll (BD y Redis reales)', () => {
     expect(await redis.keys('quote:*')).toEqual([]);
   });
 
-  it('con los mercados cerrados no escribe nada', async () => {
+  it('con los mercados cerrados solo pide la última cotización de lo que no tiene ninguna, una vez', async () => {
     const { catalogSync, quotesPoll } = build(['AAPL', 'EUR/USD']);
     await catalogSync.run();
     now = new Date('2026-11-28T16:00:00Z'); // sábado
 
-    const summary = await quotesPoll.run();
+    // Sin ninguna cotización guardada: pasada final para los dos (1 crédito cada uno).
+    const first = await quotesPoll.run();
+    expect(first).toMatchObject({ symbols: 2, rows: 2 });
+    expect(await count('quotes_latest')).toBe(2);
 
-    expect(summary.symbols).toBe(0);
-    expect(await count('quotes_latest')).toBe(0);
+    // Con la cotización del último cierre ya guardada no vuelve a pedir nada.
+    await redis.flushdb();
+    const second = await quotesPoll.run();
+    expect(second.symbols).toBe(0);
     expect(await redis.keys('quote:*')).toEqual([]);
   });
 });
@@ -500,6 +527,7 @@ describe('daily-sync: recarga por split (BD real)', () => {
       getDailyOnlySymbols: () => [],
       marker: new RedisDailySyncMarker(redis, logger),
       dataKind: 'mock',
+      retryGuard: new RedisHistoryRetryGuard(redis, logger),
     });
     const summary = await handler.run({ scope: 'markets' });
 
@@ -537,6 +565,7 @@ describe('daily-sync: recarga por split (BD real)', () => {
       getDailyOnlySymbols: () => [],
       marker: new RedisDailySyncMarker(redis, logger),
       dataKind: 'mock',
+      retryGuard: new RedisHistoryRetryGuard(redis, logger),
     });
 
     await handler.run({ scope: 'markets' });

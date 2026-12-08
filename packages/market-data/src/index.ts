@@ -39,13 +39,13 @@ export {
   type IrishEtfEntry,
 } from './ireland';
 export { MOCK_CATALOG, MockMarketDataProvider, type MockMarketDataProviderOptions } from './mock';
-export type { GetCandlesOptions, MarketDataProvider } from './provider';
-export {
-  RoutingMarketDataProvider,
-  type ProviderErrorContext,
-  type ProviderErrorHandler,
-  type RoutingMarketDataProviderOptions,
-} from './routing';
+export type {
+  GetCandlesOptions,
+  MarketDataProvider,
+  ProviderErrorContext,
+  ProviderErrorHandler,
+} from './provider';
+export { RoutingMarketDataProvider, type RoutingMarketDataProviderOptions } from './routing';
 export { quoteSessionDate } from './session-date';
 export {
   TWELVE_DATA_BASE_URL,

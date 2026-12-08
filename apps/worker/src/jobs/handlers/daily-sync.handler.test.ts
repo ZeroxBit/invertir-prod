@@ -1,4 +1,4 @@
-import { IRISH_ETFS } from '@invertir/market-data';
+import { IRISH_ETFS, MarketDataError } from '@invertir/market-data';
 import { UnrecoverableError } from 'bullmq';
 import { describe, expect, it } from 'vitest';
 
@@ -25,6 +25,7 @@ async function setup(tracked: string[] = TRACKED) {
     getDailyOnlySymbols: world.getDailyOnlySymbols,
     marker: world.marker,
     dataKind: 'mock',
+    retryGuard: world.retryGuard,
   });
   return { world, handler };
 }
@@ -59,7 +60,8 @@ describe('DailySyncHandler', () => {
 
     const summary = await handler.run({ scope: 'irish' });
 
-    expect(world.provider.calls.getQuotes).toEqual([['CSPX.L', 'SXR8.DE']]);
+    // Una petición por ETF: la cotización de uno y luego la del siguiente, nunca todas juntas.
+    expect(world.provider.calls.getQuotes).toEqual([['CSPX.L'], ['SXR8.DE']]);
     expect(world.provider.calls.getCandles).toEqual([
       { symbol: 'CSPX.L', interval: '1d', opts: { limit: 10 } },
       { symbol: 'SXR8.DE', interval: '1d', opts: { limit: 10 } },
@@ -89,24 +91,31 @@ describe('DailySyncHandler', () => {
     expect(summary.symbols).toBe(0);
   });
 
-  it('irish: si falla la cotización pero las velas salen bien, el job termina y avisa', async () => {
+  it('irish: si la cotización falla no se piden las velas, el job falla para reintentarse y deja UN aviso', async () => {
     const { world, handler } = await setup(['CSPX.L']);
-    world.provider.quotesError = marketError('network');
+    world.provider.quoteErrors.set('CSPX.L', marketError('network'));
 
-    const summary = await handler.run({ scope: 'irish' });
+    await expect(handler.run({ scope: 'irish' })).rejects.toThrow(/network/);
 
-    expect(summary.failures).toBe(1);
-    expect(world.candles.count('1d', 'CSPX.L')).toBeGreaterThan(0);
+    expect(world.provider.calls.getCandles).toEqual([]);
     expect(world.sink.written).toEqual([]);
-    expect(world.logger.text('warn')).toContain('cotizaciones falló');
+    const warnings = world.logger
+      .text('warn')
+      .split('\n')
+      .filter((line) => line.includes('CSPX.L'));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('cotización y velas de CSPX.L falló');
   });
 
-  it('irish: si Alpha Vantage agota su cupo diario (budget_exhausted) para en el acto sin reintentos', async () => {
+  it('irish: si Alpha Vantage agota su cupo diario (budget_exhausted) para en el acto sin reintentos y sin pedir los demás', async () => {
     const { world, handler } = await setup(['CSPX.L', 'SXR8.DE']);
-    world.provider.quotesError = marketError('budget_exhausted');
+    world.provider.quoteErrors.set('CSPX.L', marketError('budget_exhausted'));
 
     await expect(handler.run({ scope: 'irish' })).rejects.toBeInstanceOf(UnrecoverableError);
+
     expect(world.provider.calls.getCandles).toEqual([]);
+    expect(world.provider.calls.getQuotes).toEqual([['CSPX.L']]);
+    expect(world.logger.text('warn')).toContain('no se piden SXR8.DE');
   });
 
   it('irish: usa todos los ETF de la lista curada cuando se siguen todos', async () => {
@@ -115,7 +124,8 @@ describe('DailySyncHandler', () => {
 
     await handler.run({ scope: 'irish' });
 
-    expect(world.provider.calls.getQuotes).toEqual([symbols]);
+    expect(world.provider.calls.getQuotes.every((call) => call.length === 1)).toBe(true);
+    expect(world.provider.calls.getQuotes.flat().sort()).toEqual([...symbols].sort());
     expect(world.provider.calls.getCandles).toHaveLength(symbols.length);
   });
 
@@ -478,6 +488,7 @@ describe('DailySyncHandler: marca de terminado', () => {
       getDailyOnlySymbols: world.getDailyOnlySymbols,
       marker: world.marker,
       dataKind: 'real',
+      retryGuard: world.retryGuard,
     });
 
     await handler.run({ scope: 'markets' });
@@ -582,5 +593,263 @@ describe('DailySyncHandler: marca de terminado', () => {
     await handler.run({ scope: 'markets' });
 
     expect(world.marker.recorded).toEqual([]);
+  });
+});
+
+/**
+ * Cuota de Alpha Vantage (25 peticiones al día para todos los ETF irlandeses): la consulta de arranque
+ * pide solo los ETF indicados y respeta el freno de reintentos; la programada (`force`) pide todos.
+ */
+describe('DailySyncHandler: ETF irlandeses y cuota de Alpha Vantage', () => {
+  const IRISH = ['CSPX.L', 'SXR8.DE', 'IWDA.L', 'VUSA.L'];
+  /** Símbolos pedidos, sin fiarse del orden del catálogo. */
+  const sorted = (symbols: string[]) => [...symbols].sort();
+  const requestedQuotes = (world: Awaited<ReturnType<typeof setup>>['world']) =>
+    sorted(world.provider.calls.getQuotes.flat());
+  const requestedCandles = (world: Awaited<ReturnType<typeof setup>>['world']) =>
+    sorted(world.provider.calls.getCandles.map((call) => call.symbol));
+  const braked = (world: Awaited<ReturnType<typeof setup>>['world'], ...symbols: string[]) => {
+    for (const symbol of symbols) world.retryGuard.failures.set(symbol, 3);
+  };
+
+  /** Fallo transitorio de Alpha Vantage: el `Invalid API call` intermitente (`provider`, reintentable). */
+  const transient = () => new MarketDataError('provider', 'Invalid API call', { retryable: true });
+  /** Líneas de aviso que nombran a un símbolo. */
+  const warningsAbout = (world: Awaited<ReturnType<typeof setup>>['world'], symbol: string) =>
+    world.logger
+      .text('warn')
+      .split('\n')
+      .filter((line) => line.includes(symbol));
+
+  it('con `symbols` pide solo esos ETF (cotización y velas), no todos los seguidos', async () => {
+    const { world, handler } = await setup(IRISH);
+
+    const summary = await handler.run({ scope: 'irish', symbols: ['SXR8.DE', 'VUSA.L'] });
+
+    expect(world.provider.calls.getQuotes).toHaveLength(2); // una petición por ETF
+    expect(requestedQuotes(world)).toEqual(['SXR8.DE', 'VUSA.L']);
+    expect(requestedCandles(world)).toEqual(['SXR8.DE', 'VUSA.L']);
+    expect(summary).toMatchObject({ symbols: 2, failures: 0 });
+  });
+
+  it('sin `symbols` (la programada) pide todos los irlandeses seguidos', async () => {
+    const { world, handler } = await setup(IRISH);
+
+    await handler.run({ scope: 'irish' });
+
+    expect(requestedQuotes(world)).toEqual(sorted(IRISH));
+  });
+
+  it('cada cotización se escribe al llegar, antes de pedir la siguiente', async () => {
+    const { world, handler } = await setup(['CSPX.L', 'SXR8.DE']);
+    const seenWhenAsking: string[][] = [];
+    const original = world.provider.getQuotes.bind(world.provider);
+    world.provider.getQuotes = async (symbols: string[]) => {
+      seenWhenAsking.push([...world.sink.symbols]);
+      return original(symbols);
+    };
+
+    await handler.run({ scope: 'irish' });
+
+    expect(seenWhenAsking).toEqual([[], ['CSPX.L']]);
+  });
+
+  it('un ETF cuya cotización falla (transitorio) deja UN aviso, no pide sus velas y los demás siguen', async () => {
+    const { world, handler } = await setup(IRISH);
+    world.provider.quoteErrors.set('VUSA.L', transient());
+
+    const summary = await handler.run({ scope: 'irish' });
+
+    expect(warningsAbout(world, 'VUSA.L')).toHaveLength(1);
+    expect(warningsAbout(world, 'VUSA.L')[0]).toContain('provider: Invalid API call');
+    expect(requestedCandles(world)).toEqual(['CSPX.L', 'IWDA.L', 'SXR8.DE']);
+    expect(sorted(world.sink.symbols)).toEqual(['CSPX.L', 'IWDA.L', 'SXR8.DE']);
+    expect(summary).toMatchObject({ symbols: 4, failures: 1 });
+  });
+
+  it('el ETF que falla suma un fallo transitorio al freno; los que llegan lo dejan limpio', async () => {
+    const { world, handler } = await setup(IRISH);
+    world.provider.quoteErrors.set('VUSA.L', transient());
+    world.retryGuard.failures.set('CSPX.L', 2); // un fallo previo que el éxito borra
+
+    await handler.run({ scope: 'irish' });
+
+    expect(world.retryGuard.recorded).toEqual([{ symbol: 'VUSA.L', permanent: false }]);
+    expect(world.retryGuard.failures.get('VUSA.L')).toBe(1);
+    expect(world.retryGuard.failures.has('CSPX.L')).toBe(false);
+  });
+
+  it('un fallo transitorio suelto no frena al ETF: hacen falta 3 seguidos', async () => {
+    const { world, handler } = await setup(['VUSA.L']);
+    world.provider.quoteErrors.set('VUSA.L', transient());
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await expect(handler.run({ scope: 'irish', symbols: ['VUSA.L'] })).rejects.toThrow();
+    }
+    expect(await world.retryGuard.isBlocked('VUSA.L')).toBe(false);
+    await expect(handler.run({ scope: 'irish', symbols: ['VUSA.L'] })).rejects.toThrow();
+
+    expect(world.provider.calls.getQuotes).toHaveLength(3);
+    expect(await world.retryGuard.isBlocked('VUSA.L')).toBe(true);
+  });
+
+  it('un éxito entre medias reinicia la cuenta: los fallos tienen que ser seguidos', async () => {
+    const { world, handler } = await setup(['VUSA.L']);
+    const run = () => handler.run({ scope: 'irish', symbols: ['VUSA.L'] });
+
+    world.provider.quoteErrors.set('VUSA.L', transient());
+    await expect(run()).rejects.toThrow();
+    await expect(run()).rejects.toThrow();
+    world.provider.quoteErrors.clear();
+    await run();
+    world.provider.quoteErrors.set('VUSA.L', transient());
+    await expect(run()).rejects.toThrow();
+
+    expect(await world.retryGuard.isBlocked('VUSA.L')).toBe(false);
+    expect(world.retryGuard.failures.get('VUSA.L')).toBe(1);
+  });
+
+  it('un fallo definitivo de la cotización (el símbolo no existe) lo frena de golpe y a la primera', async () => {
+    const { world, handler } = await setup(['CSPX.L', 'VUSA.L']);
+    world.provider.quoteErrors.set('VUSA.L', marketError('not_found'));
+
+    await handler.run({ scope: 'irish' });
+
+    expect(world.retryGuard.recorded).toEqual([{ symbol: 'VUSA.L', permanent: true }]);
+    expect(await world.retryGuard.isBlocked('VUSA.L')).toBe(true);
+    expect(await world.retryGuard.isBlocked('CSPX.L')).toBe(false);
+  });
+
+  it('una respuesta vacía sin error cuenta como fallo definitivo', async () => {
+    const { world, handler } = await setup(['CSPX.L', 'VUSA.L']);
+    world.provider.omittedQuotes.add('VUSA.L');
+
+    const summary = await handler.run({ scope: 'irish' });
+
+    expect(world.retryGuard.recorded).toEqual([{ symbol: 'VUSA.L', permanent: true }]);
+    expect(warningsAbout(world, 'VUSA.L')).toHaveLength(1);
+    expect(requestedCandles(world)).toEqual(['CSPX.L']);
+    expect(summary).toMatchObject({ symbols: 2, failures: 1 });
+  });
+
+  it('un fallo definitivo de las velas (el símbolo no existe) lo frena de golpe', async () => {
+    const { world, handler } = await setup(['CSPX.L', 'VUSA.L']);
+    world.provider.candleErrors.set('VUSA.L', marketError('not_found'));
+
+    await handler.run({ scope: 'irish' });
+
+    expect(world.retryGuard.recorded).toEqual([{ symbol: 'VUSA.L', permanent: true }]);
+    expect(await world.retryGuard.isBlocked('VUSA.L')).toBe(true);
+    expect(await world.retryGuard.isBlocked('CSPX.L')).toBe(false);
+  });
+
+  it('los tres intentos del propio job (BullMQ) con la cotización fallida gastan 3 peticiones y lo frenan', async () => {
+    const { world, handler } = await setup(['VUSA.L']);
+    world.provider.quoteErrors.set('VUSA.L', transient());
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await expect(handler.run({ scope: 'irish', symbols: ['VUSA.L'] })).rejects.toThrow();
+    }
+    // El cuarto (el siguiente arranque) ya no pide nada.
+    const fourth = await handler.run({ scope: 'irish', symbols: ['VUSA.L'] });
+
+    expect(world.provider.calls.getQuotes).toHaveLength(3);
+    expect(world.provider.calls.getCandles).toEqual([]);
+    expect(fourth.detail).toBe('1 en espera tras fallos recientes');
+  });
+
+  describe('cuota o límite agotados a mitad de la consulta', () => {
+    const EIGHT = IRISH_ETFS.map((entry) => entry.instrument.symbol);
+
+    it('budget_exhausted en el quinto ETF: los cuatro primeros quedan escritos y NINGUNO suma al freno', async () => {
+      const { world, handler } = await setup(EIGHT);
+      world.provider.quotesFailAfter = { calls: 4, error: marketError('budget_exhausted') };
+
+      await expect(handler.run({ scope: 'irish' })).rejects.toBeInstanceOf(UnrecoverableError);
+
+      expect(world.sink.symbols).toHaveLength(4);
+      expect(world.provider.calls.getQuotes).toHaveLength(5); // el 5.º recibió el rechazo; los demás ni se pidieron
+      expect(world.retryGuard.recorded).toEqual([]);
+      for (const symbol of EIGHT) expect(await world.retryGuard.isBlocked(symbol)).toBe(false);
+      expect(world.logger.text('warn')).toContain('no se piden');
+      expect(world.marker.recorded).toEqual([]);
+    });
+
+    it('rate_limit a mitad: deja de pedir como con el cupo, no cuenta para ninguno y el job termina bien', async () => {
+      const { world, handler } = await setup(EIGHT);
+      world.provider.quotesFailAfter = { calls: 4, error: marketError('rate_limit') };
+
+      const summary = await handler.run({ scope: 'irish' });
+
+      expect(world.sink.symbols).toHaveLength(4);
+      expect(world.provider.calls.getQuotes).toHaveLength(5);
+      expect(world.retryGuard.recorded).toEqual([]);
+      for (const symbol of EIGHT) expect(await world.retryGuard.isBlocked(symbol)).toBe(false);
+      expect(summary.detail).toBe('3 sin pedir por el límite');
+      expect(world.marker.recorded).toEqual([]);
+    });
+
+    it('rate_limit en el primero: el job falla para reintentarse y nadie suma al freno', async () => {
+      const { world, handler } = await setup(EIGHT);
+      world.provider.quotesFailAfter = { calls: 0, error: marketError('rate_limit') };
+
+      await expect(handler.run({ scope: 'irish' })).rejects.toThrow(/rate_limit/);
+
+      expect(world.provider.calls.getQuotes).toHaveLength(1);
+      expect(world.retryGuard.recorded).toEqual([]);
+    });
+  });
+
+  it('los ETF frenados no se piden en una consulta de arranque, y el aviso lo cuenta', async () => {
+    const { world, handler } = await setup(IRISH);
+    braked(world, 'VUSA.L');
+
+    const summary = await handler.run({ scope: 'irish', symbols: IRISH });
+
+    expect(requestedQuotes(world)).toEqual(['CSPX.L', 'IWDA.L', 'SXR8.DE']);
+    expect(world.logger.text('warn')).toContain('no se piden VUSA.L');
+    expect(summary.detail).toBe('1 en espera tras fallos recientes');
+  });
+
+  it('con todos frenados no llama al proveedor', async () => {
+    const { world, handler } = await setup(['VUSA.L']);
+    braked(world, 'VUSA.L');
+
+    const summary = await handler.run({ scope: 'irish', symbols: ['VUSA.L'] });
+
+    expect(world.provider.calls.getQuotes).toEqual([]);
+    expect(world.provider.calls.getCandles).toEqual([]);
+    expect(summary).toMatchObject({ symbols: 0, failures: 0 });
+  });
+
+  it('la programada (`force`) los intenta aunque estén frenados, y un éxito los deja limpios', async () => {
+    const { world, handler } = await setup(IRISH);
+    braked(world, 'VUSA.L');
+
+    await handler.run({ scope: 'irish', force: true });
+
+    expect(requestedQuotes(world)).toEqual(sorted(IRISH));
+    expect(world.retryGuard.failures.has('VUSA.L')).toBe(false);
+    expect(await world.retryGuard.isBlocked('VUSA.L')).toBe(false);
+  });
+
+  it('la programada con el ETF aún roto lo deja (o lo mantiene) frenado para los arranques', async () => {
+    const { world, handler } = await setup(IRISH);
+    world.provider.quoteErrors.set('VUSA.L', marketError('not_found'));
+    braked(world, 'VUSA.L');
+
+    await handler.run({ scope: 'irish', force: true });
+
+    expect(await world.retryGuard.isBlocked('VUSA.L')).toBe(true);
+  });
+
+  it('los mercados no usan el freno ni piden cotizaciones', async () => {
+    const { world, handler } = await setup(['AAPL', 'VUSA.L']);
+    braked(world, 'AAPL');
+
+    await handler.run({ scope: 'markets' });
+
+    expect(world.provider.calls.getCandles.map((call) => call.symbol)).toEqual(['AAPL']);
+    expect(world.retryGuard.recorded).toEqual([]);
   });
 });

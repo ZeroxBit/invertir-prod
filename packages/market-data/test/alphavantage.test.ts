@@ -1,13 +1,14 @@
 import { inspect } from 'node:util';
 
 import { sessionDateToUnix, type Candle, type Timeframe } from '@invertir/shared';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   AlphaVantageProvider,
   CreditLimiter,
   IRISH_ETFS,
   type AlphaVantageProviderOptions,
+  type ProviderErrorContext,
 } from '../src';
 import {
   TEST_API_KEY,
@@ -24,6 +25,9 @@ type Handler = (call: RecordedCall) => Response | Promise<Response>;
 const DAILY = () => fixture('daily_cspx', 'alphavantage');
 const BURST = () => fixture('err_burst_limit', 'alphavantage');
 const HOUR = 3_600_000;
+/** Respuesta real de Alpha Vantage a VUSA.LON en varios intentos (luego devolvió la serie). */
+const INVALID_API_CALL =
+  'Invalid API call. Please retry or visit the documentation (https://www.alphavantage.co/documentation/) for TIME_SERIES_DAILY.';
 
 /** Proveedor con `fetch`, reloj y espera simulados: no hay red ni esperas reales. */
 function setup(handler: Handler, options: Partial<AlphaVantageProviderOptions> = {}) {
@@ -386,6 +390,341 @@ describe('AlphaVantageProvider.getQuotes: derivada de la serie diaria', () => {
   });
 });
 
+describe('AlphaVantageProvider.getQuotes: un símbolo que falla no deja sin cotización a los demás', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Los 8 ETF de la lista curada, en el orden de `IRISH_ETFS`. */
+  const ALL = IRISH_ETFS.map((e) => e.instrument.symbol);
+  type Reported = ProviderErrorContext & { error: unknown };
+
+  /** Recoge los avisos de fallo parcial en lugar de escribirlos con `console.warn`. */
+  function collector() {
+    const reported: Reported[] = [];
+    return {
+      reported,
+      onError: (error: unknown, context: ProviderErrorContext) => {
+        reported.push({ error, ...context });
+      },
+    };
+  }
+
+  /** Responde con `overrides` según el símbolo de Alpha Vantage (`CSPX.LON`...); el resto, la serie. */
+  function bySymbol(overrides: Record<string, Handler>): Handler {
+    return (call) => overrides[call.param('symbol') ?? '']?.(call) ?? jsonResponse(DAILY());
+  }
+
+  const invalidCall: Handler = () => jsonResponse({ 'Error Message': INVALID_API_CALL });
+  const dailyLimit: Handler = () =>
+    jsonResponse({ Information: 'Our standard API rate limit is 25 requests per day.' });
+  const authError: Handler = () =>
+    jsonResponse({ 'Error Message': 'the parameter apikey is invalid or missing.' });
+
+  it('VUSA.LON con "Invalid API call" (caso real): se omite VUSA.L y llegan las otras 7, en orden', async () => {
+    const { reported, onError } = collector();
+    const { provider, calls } = setup(bySymbol({ 'VUSA.LON': invalidCall }), { onError });
+
+    const quotes = await provider.getQuotes(ALL);
+
+    expect(quotes.map((q) => q.symbol)).toEqual(ALL.filter((s) => s !== 'VUSA.L'));
+    // Una petición por símbolo: el fallo no provoca reintentos que gasten el cupo diario.
+    expect(calls).toHaveLength(8);
+    expect(calls.filter((c) => c.param('symbol') === 'VUSA.LON')).toHaveLength(1);
+    // El fallo se avisa, con el símbolo afectado y un error reintentable.
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).toMatchObject({ provider: 'alphavantage', symbols: ['VUSA.L'] });
+    expect(reported[0]?.error).toMatchObject({ code: 'provider', retryable: true });
+  });
+
+  it('el símbolo fallido no se guarda en la caché: la siguiente llamada solo lo vuelve a pedir a él', async () => {
+    const { reported, onError } = collector();
+    let vusaAttempts = 0;
+    const { provider, calls } = setup(
+      bySymbol({
+        'VUSA.LON': (call) => (vusaAttempts++ === 0 ? invalidCall(call) : serveDaily(call)),
+      }),
+      { onError },
+    );
+
+    expect((await provider.getQuotes(ALL)).map((q) => q.symbol)).toHaveLength(7);
+    expect(calls).toHaveLength(8);
+
+    const second = await provider.getQuotes(ALL);
+    expect(second.map((q) => q.symbol)).toEqual(ALL);
+    expect(calls).toHaveLength(9);
+    expect(calls[8]?.param('symbol')).toBe('VUSA.LON');
+    expect(reported).toHaveLength(1);
+  });
+
+  describe.each([
+    [
+      'un fallo de red',
+      () => {
+        throw new TypeError('fetch failed');
+      },
+      'network',
+    ],
+    ['un HTTP 503', () => new Response('{}', { status: 503 }), 'provider'],
+    [
+      'un tiempo de espera agotado',
+      (call: RecordedCall) =>
+        new Promise<Response>((_resolve, reject) => {
+          call.signal?.addEventListener('abort', () => reject(call.signal?.reason));
+        }),
+      'network',
+    ],
+  ] as const)('con %s en un símbolo', (_name, failing, code) => {
+    it('sigue con los demás y avisa del fallo', async () => {
+      const { reported, onError } = collector();
+      const { provider, calls } = setup(bySymbol({ 'VUAA.LON': failing }), {
+        onError,
+        timeoutMs: 25,
+      });
+      const quotes = await provider.getQuotes(['CSPX.L', 'VUAA.L', 'IWDA.L']);
+      expect(quotes.map((q) => q.symbol)).toEqual(['CSPX.L', 'IWDA.L']);
+      expect(calls).toHaveLength(3);
+      expect(reported).toHaveLength(1);
+      expect(reported[0]).toMatchObject({ symbols: ['VUAA.L'] });
+      expect(reported[0]?.error).toMatchObject({ code, retryable: true });
+    });
+  });
+
+  it.each([
+    ['sin la serie diaria', () => jsonResponse({ 'Meta Data': {} })],
+    ['con la serie con forma inválida', () => jsonResponse({ 'Time Series (Daily)': 'no' })],
+    ['que no es JSON', () => new Response('<html>no soy json</html>', { status: 200 })],
+    ['con un aviso desconocido', () => jsonResponse({ Information: 'Algo inesperado.' })],
+  ])('una respuesta %s en un símbolo lo omite y sigue con los demás', async (_name, failing) => {
+    const { reported, onError } = collector();
+    const { provider, calls } = setup(bySymbol({ 'VUAA.LON': failing }), { onError });
+    const quotes = await provider.getQuotes(['CSPX.L', 'VUAA.L', 'IWDA.L']);
+    expect(quotes.map((q) => q.symbol)).toEqual(['CSPX.L', 'IWDA.L']);
+    expect(calls).toHaveLength(3);
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).toMatchObject({ symbols: ['VUAA.L'] });
+    expect(reported[0]?.error).toMatchObject({ code: 'provider' });
+  });
+
+  it('un error de petición inválida de un símbolo (bad_request) también se salta', async () => {
+    const { reported, onError } = collector();
+    const { provider } = setup(
+      bySymbol({
+        'VUAA.LON': () => jsonResponse({ 'Error Message': 'Something else went wrong.' }),
+      }),
+      { onError },
+    );
+    const quotes = await provider.getQuotes(['CSPX.L', 'VUAA.L', 'IWDA.L']);
+    expect(quotes.map((q) => q.symbol)).toEqual(['CSPX.L', 'IWDA.L']);
+    expect(reported[0]?.error).toMatchObject({ code: 'bad_request' });
+  });
+
+  it('una serie vacía no es un fallo: el símbolo se omite sin avisar', async () => {
+    const { reported, onError } = collector();
+    const { provider } = setup(
+      bySymbol({ 'VUAA.LON': () => jsonResponse({ 'Time Series (Daily)': {} }) }),
+      { onError },
+    );
+    const quotes = await provider.getQuotes(['CSPX.L', 'VUAA.L']);
+    expect(quotes.map((q) => q.symbol)).toEqual(['CSPX.L']);
+    expect(reported).toEqual([]);
+  });
+
+  it('not_found (HTTP 404) se omite sin avisar; si todo es not_found, devuelve []', async () => {
+    const { reported, onError } = collector();
+    const notFound: Handler = () => new Response('{}', { status: 404 });
+    const some = setup(bySymbol({ 'VUAA.LON': notFound }), { onError });
+    expect((await some.provider.getQuotes(['CSPX.L', 'VUAA.L'])).map((q) => q.symbol)).toEqual([
+      'CSPX.L',
+    ]);
+
+    const all = setup(notFound, { onError });
+    await expect(all.provider.getQuotes(['CSPX.L', 'VUAA.L'])).resolves.toEqual([]);
+    expect(all.calls).toHaveLength(2);
+    expect(reported).toEqual([]);
+  });
+
+  describe.each([
+    ['el cupo diario (budget_exhausted)', dailyLimit, 'budget_exhausted', 1],
+    ['una clave inválida (auth)', authError, 'auth', 1],
+    [
+      'el límite por segundo que persiste (rate_limit)',
+      () => jsonResponse(BURST()),
+      'rate_limit',
+      2,
+    ],
+  ] as const)('con %s', (_name, failing, code, requestsForFailingSymbol) => {
+    it('deja de pedir, devuelve lo ya obtenido y avisa con los símbolos que faltan', async () => {
+      const { reported, onError } = collector();
+      const { provider, calls } = setup(bySymbol({ 'VUSA.LON': failing }), { onError });
+
+      const quotes = await provider.getQuotes(['CSPX.L', 'VUAA.L', 'VUSA.L', 'IWDA.L', 'EQQQ.L']);
+
+      expect(quotes.map((q) => q.symbol)).toEqual(['CSPX.L', 'VUAA.L']);
+      // Dos símbolos buenos y el que corta (con su único reintento, si es rate_limit): ni uno más.
+      expect(calls).toHaveLength(2 + requestsForFailingSymbol);
+      expect(calls.map((c) => c.param('symbol'))).not.toContain('IWDA.LON');
+      expect(calls.map((c) => c.param('symbol'))).not.toContain('EQQQ.LON');
+      expect(reported).toHaveLength(1);
+      expect(reported[0]).toMatchObject({
+        provider: 'alphavantage',
+        symbols: ['VUSA.L', 'IWDA.L', 'EQQQ.L'],
+      });
+      expect(reported[0]?.error).toMatchObject({ code });
+    });
+  });
+
+  it('tras cortar por el cupo, los símbolos en caché se devuelven igual y no gastan petición', async () => {
+    const { reported, onError } = collector();
+    // Cupo de 3 peticiones: dos para llenar la caché, una para CSPX.L; VUAA.L ya no tiene cupo.
+    const { provider, calls } = setup(serveDaily, { requestsPerDay: 3, onError });
+    await provider.getQuotes(['SXR8.DE', 'IWDA.L']);
+    expect(calls).toHaveLength(2);
+
+    const quotes = await provider.getQuotes(['CSPX.L', 'VUAA.L', 'SXR8.DE', 'IWDA.L']);
+
+    // Orden pedido; SXR8.DE y IWDA.L salen de la caché aunque el corte ocurrió antes que ellos.
+    expect(quotes.map((q) => q.symbol)).toEqual(['CSPX.L', 'SXR8.DE', 'IWDA.L']);
+    expect(calls).toHaveLength(3);
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).toMatchObject({ symbols: ['VUAA.L'] });
+    expect(reported[0]?.error).toMatchObject({ code: 'budget_exhausted', retryable: false });
+
+    // Con el cupo agotado, un símbolo en caché sigue sin gastar ni una petición.
+    await expect(provider.getQuotes(['SXR8.DE'])).resolves.toHaveLength(1);
+    expect(calls).toHaveLength(3);
+  });
+
+  it('con el cupo agotado y todo en caché, no hay error ni aviso', async () => {
+    const { reported, onError } = collector();
+    const { provider } = setup(serveDaily, { requestsPerDay: 1, onError });
+    await provider.getQuotes(['CSPX.L']);
+    await expect(provider.getQuotes(['CSPX.L'])).resolves.toHaveLength(1);
+    expect(reported).toEqual([]);
+  });
+
+  describe('si no se consiguió ninguna cotización', () => {
+    it('lanza el error del símbolo (todos transitorios: el primero) y avisa de los demás', async () => {
+      const { reported, onError } = collector();
+      const { provider, calls } = setup(
+        bySymbol({
+          'CSPX.LON': () => new Response('{}', { status: 503 }),
+          'VUAA.LON': () => {
+            throw new TypeError('fetch failed');
+          },
+        }),
+        { onError },
+      );
+      const error = await failureOf(() => provider.getQuotes(['CSPX.L', 'VUAA.L']));
+      expect(error).toMatchObject({ code: 'provider', status: 503, retryable: true });
+      expect(calls).toHaveLength(2);
+      expect(reported).toHaveLength(1);
+      expect(reported[0]).toMatchObject({ symbols: ['VUAA.L'] });
+      expect(reported[0]?.error).toMatchObject({ code: 'network' });
+    });
+
+    it('los errores que cortan van antes que los transitorios', async () => {
+      const { reported, onError } = collector();
+      const { provider, calls } = setup(
+        bySymbol({
+          'CSPX.LON': () => new Response('{}', { status: 503 }),
+          'VUAA.LON': dailyLimit,
+        }),
+        { onError },
+      );
+      const error = await failureOf(() => provider.getQuotes(['CSPX.L', 'VUAA.L', 'IWDA.L']));
+      expect(error).toMatchObject({ code: 'budget_exhausted' });
+      expect(calls).toHaveLength(2); // IWDA.L ya no se pidió
+      expect(reported).toHaveLength(1);
+      expect(reported[0]).toMatchObject({ symbols: ['CSPX.L'] });
+      expect(reported[0]?.error).toMatchObject({ code: 'provider' });
+    });
+
+    it('not_found no cuenta como fallo: lanza el otro error', async () => {
+      const { provider } = setup(
+        bySymbol({
+          'CSPX.LON': () => new Response('{}', { status: 404 }),
+          'VUAA.LON': invalidCall,
+        }),
+      );
+      const error = await failureOf(() => provider.getQuotes(['CSPX.L', 'VUAA.L']));
+      expect(error).toMatchObject({ code: 'provider', retryable: true });
+    });
+
+    it('un solo símbolo que falla lanza su error, sin aviso aparte', async () => {
+      const { reported, onError } = collector();
+      const { provider } = setup(invalidCall, { onError });
+      const error = await failureOf(() => provider.getQuotes(['VUSA.L']));
+      expect(error).toMatchObject({ code: 'provider', retryable: true });
+      expect(reported).toEqual([]);
+    });
+  });
+
+  it('un onError que lanza una excepción no rompe las cotizaciones obtenidas', async () => {
+    const { provider } = setup(bySymbol({ 'VUAA.LON': invalidCall }), {
+      onError: () => {
+        throw new Error('manejador defectuoso');
+      },
+    });
+    const quotes = await provider.getQuotes(['CSPX.L', 'VUAA.L']);
+    expect(quotes.map((q) => q.symbol)).toEqual(['CSPX.L']);
+  });
+
+  it('sin onError, avisa con console.warn: proveedor, símbolos y código, sin la clave', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const secret = 'av+key/with=chars&more';
+    const { provider } = setup(
+      bySymbol({
+        'VUAA.LON': () =>
+          jsonResponse({
+            'Error Message': `Invalid API call para ${secret} (codificada: ${encodeURIComponent(secret)})`,
+          }),
+      }),
+      { apiKey: secret },
+    );
+    const quotes = await provider.getQuotes(['CSPX.L', 'VUAA.L']);
+    expect(quotes.map((q) => q.symbol)).toEqual(['CSPX.L']);
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    const message = String(warn.mock.calls[0]?.[0]);
+    expect(message).toContain('alphavantage');
+    expect(message).toContain('VUAA.L');
+    expect(message).toContain('provider:');
+    for (const text of [message, ...warn.mock.calls.flat().map(String)]) {
+      expect(text).not.toContain(secret);
+      expect(text).not.toContain(encodeURIComponent(secret));
+      expect(text).not.toMatch(/apikey=(?!\[oculta\])/i);
+    }
+  });
+
+  it('el error que recibe onError tampoco contiene la clave', async () => {
+    const { reported, onError } = collector();
+    const { provider } = setup(
+      bySymbol({
+        'VUAA.LON': () =>
+          jsonResponse({
+            'Error Message': `Invalid API call apikey=${TEST_API_KEY} ${TEST_API_KEY}`,
+          }),
+      }),
+      { onError },
+    );
+    await provider.getQuotes(['CSPX.L', 'VUAA.L']);
+    const error = reported[0]?.error as Error;
+    expect(error.message).not.toContain(TEST_API_KEY);
+    expect(String(error)).not.toContain('SECRET');
+    expect(JSON.stringify(reported)).not.toContain(TEST_API_KEY);
+  });
+
+  it('getCandles no cambia: sigue lanzando el error del símbolo', async () => {
+    const { provider } = setup(bySymbol({ 'VUAA.LON': invalidCall }));
+    await expect(provider.getCandles('CSPX.L', '1d')).resolves.toHaveLength(100);
+    expect(await failureOf(() => provider.getCandles('VUAA.L', '1d'))).toMatchObject({
+      code: 'provider',
+      retryable: true,
+    });
+  });
+});
+
 describe('AlphaVantageProvider: caché de la serie diaria', () => {
   it('quote + velas 1d, 1w y 1M del mismo símbolo cuestan una sola petición', async () => {
     const { provider, calls } = setup(serveDaily);
@@ -445,7 +784,7 @@ describe('AlphaVantageProvider: caché de la serie diaria', () => {
         ? jsonResponse({ 'Error Message': 'Invalid API call. Please retry' })
         : jsonResponse(DAILY()),
     );
-    await expect(provider.getCandles('CSPX.L', '1d')).rejects.toMatchObject({ code: 'not_found' });
+    await expect(provider.getCandles('CSPX.L', '1d')).rejects.toMatchObject({ code: 'provider' });
     await expect(provider.getCandles('CSPX.L', '1d')).resolves.toHaveLength(100);
     expect(calls).toHaveLength(2);
   });
@@ -640,18 +979,48 @@ describe('AlphaVantageProvider: errores', () => {
   });
 
   it.each([
-    [
-      'Invalid API call. Please retry or visit the documentation (https://www.alphavantage.co/documentation/) for TIME_SERIES_DAILY.',
-      'not_found',
-    ],
-    ['the parameter apikey is invalid or missing. Please claim your free API key.', 'auth'],
-    ['Something else went wrong with the parameters.', 'bad_request'],
-  ] as const)('Error Message "%s" → %s', async (message, code) => {
+    [INVALID_API_CALL, 'provider', true],
+    ['the parameter apikey is invalid or missing. Please claim your free API key.', 'auth', false],
+    ['Something else went wrong with the parameters.', 'bad_request', false],
+  ] as const)('Error Message "%s" → %s (retryable: %s)', async (message, code, retryable) => {
     const { provider } = setup(() => jsonResponse({ 'Error Message': message }));
     expect(await failureOf(() => provider.getCandles('CSPX.L', '1d'))).toMatchObject({
       code,
+      retryable,
+    });
+  });
+
+  it('"Invalid API call" de un símbolo de la lista curada es provider reintentable, no not_found', async () => {
+    const { provider } = setup(() => jsonResponse({ 'Error Message': INVALID_API_CALL }));
+    const error = await failureOf(() => provider.getCandles('VUSA.L', '1d'));
+    expect(error).toMatchObject({ code: 'provider', retryable: true });
+    expect(error.code).not.toBe('not_found');
+    // El mensaje deja claro que es probablemente transitorio y conserva el texto del proveedor.
+    expect(error.message).toMatch(/transitorio/);
+    expect(error.message).toContain('Invalid API call');
+  });
+
+  it('"Invalid API call" no dispara reintentos dentro del adaptador: una petición por llamada', async () => {
+    const { provider, calls } = setup(() => jsonResponse({ 'Error Message': INVALID_API_CALL }));
+    await failureOf(() => provider.getCandles('VUSA.L', '1d'));
+    expect(calls).toHaveLength(1);
+    await failureOf(() => provider.getQuotes(['VUSA.L']));
+    expect(calls).toHaveLength(2);
+    // Tampoco con outputSize full: solo el plan premium provoca el recurso a compact.
+    const full = setup(() => jsonResponse({ 'Error Message': INVALID_API_CALL }), {
+      outputSize: 'full',
+    });
+    await failureOf(() => full.provider.getCandles('VUSA.L', '1d'));
+    expect(full.calls).toHaveLength(1);
+  });
+
+  it('not_found sigue reservado a lo que no es de la lista curada y a un HTTP 404', async () => {
+    const { provider, calls } = setup(serveDaily);
+    expect(await failureOf(() => provider.getCandles('AAPL', '1d'))).toMatchObject({
+      code: 'not_found',
       retryable: false,
     });
+    expect(calls).toHaveLength(0);
   });
 
   it('un Information desconocido es provider', async () => {

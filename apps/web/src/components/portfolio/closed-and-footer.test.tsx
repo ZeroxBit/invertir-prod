@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ClosedPositionsSection } from './closed-positions';
 import { PortfolioFooterNotes, describeFxRate, describeQuoteInterval } from './footer-notes';
 import { MockDataNotice, PortfolioEmpty, PortfolioError, WarningsNotice } from './notices';
+import type { PortfolioWarning } from '@invertir/shared';
+import { NO_DATA } from '@/lib/portfolio/format';
 import { BTC, makeClosed, makePortfolio } from './test-fixtures';
 import { fireEvent } from '@testing-library/react';
 import { vi } from 'vitest';
@@ -146,19 +148,116 @@ describe('avisos y estados', () => {
     expect(screen.queryByTestId('mock-notice')).toBeNull();
   });
 
-  it('los avisos de datos que faltan dicen el motivo en lenguaje llano', () => {
-    render(
-      <WarningsNotice
-        warnings={[
-          { code: 'missing_price', symbol: 'SAP' },
-          { code: 'missing_fx_rate', symbol: 'EUR/USD', date: '2026-12-01' },
-        ]}
-      />,
-    );
-    const notice = screen.getByTestId('warnings-notice');
-    expect(notice.textContent).toContain('Sin cotización de SAP');
-    expect(notice.textContent).toContain('Falta el tipo de cambio EUR/USD del 1 dic 2026');
-    expect(notice.textContent).toContain('no se inventa ni se cuenta como cero');
+  describe('avisos de datos que faltan: una viñeta por tipo, sin repetir el encabezado', () => {
+    const items = () => [...screen.getByTestId('warnings-notice').querySelectorAll('li')];
+    const price = (symbol: string): PortfolioWarning => ({ code: 'missing_price', symbol });
+
+    it('con un solo símbolo, en singular', () => {
+      render(<WarningsNotice warnings={[price('SAP')]} />);
+
+      expect(items()).toHaveLength(1);
+      expect(items()[0]?.textContent).toBe(
+        'Sin cotización: SAP. No se puede calcular su valor ni sus ganancias.',
+      );
+    });
+
+    it('con dos símbolos los une con "y" y habla en plural', () => {
+      render(<WarningsNotice warnings={[price('AAPL'), price('CSPX.L')]} />);
+
+      expect(items()).toHaveLength(1);
+      expect(items()[0]?.textContent).toBe(
+        'Sin cotización: AAPL y CSPX.L. No se pueden calcular sus valores ni sus ganancias.',
+      );
+    });
+
+    it('cuatro posiciones sin cotización son UNA viñeta, sin repetir el encabezado', () => {
+      render(
+        <WarningsNotice
+          warnings={[price('AAPL'), price('CSPX.L'), price('EQQQ.L'), price('SXR8.DE')]}
+        />,
+      );
+
+      expect(items()).toHaveLength(1);
+      const text = items()[0]?.textContent ?? '';
+      expect(text).toBe(
+        'Sin cotización: AAPL, CSPX.L, EQQQ.L y SXR8.DE. No se pueden calcular sus valores ni sus ganancias.',
+      );
+      expect(text.match(/Sin cotización/g)).toHaveLength(1);
+      // Solo el encabezado va en negritas.
+      expect(items()[0]?.querySelector('.font-medium')?.textContent).toBe('Sin cotización:');
+    });
+
+    it('con códigos mezclados hay una viñeta por tipo, en el mismo orden siempre', () => {
+      render(
+        <WarningsNotice
+          warnings={[
+            { code: 'missing_history', symbol: 'SAP' },
+            { code: 'missing_fx_rate', symbol: 'EUR/USD', date: '2026-12-01' },
+            price('AAPL'),
+            { code: 'missing_fx_rate', symbol: 'GBP/USD', date: '2026-12-02' },
+            price('SAP'),
+          ]}
+        />,
+      );
+
+      expect(items().map((item) => item.getAttribute('data-code'))).toEqual([
+        'missing_price',
+        'missing_fx_rate',
+        'missing_history',
+      ]);
+      expect(items().map((item) => item.textContent)).toEqual([
+        'Sin cotización: AAPL y SAP. No se pueden calcular sus valores ni sus ganancias.',
+        `Sin tipo de cambio: EUR/USD del 1 dic 2026 y GBP/USD del 2 dic 2026. Lo que depende de ellos aparece como «${NO_DATA}».`,
+        'Sin historial: SAP. El gráfico puede tener huecos.',
+      ]);
+    });
+
+    it('no pierde el par ni la fecha: un par con varias fechas las junta', () => {
+      render(
+        <WarningsNotice
+          warnings={[
+            { code: 'missing_fx_rate', symbol: 'EUR/USD', date: '2026-12-05' },
+            { code: 'missing_fx_rate', symbol: 'EUR/USD', date: '2026-12-01' },
+            { code: 'missing_fx_rate', symbol: 'EUR/USD', date: '2026-12-05' },
+            { code: 'missing_history', symbol: 'SAP', date: '2026-11-03' },
+            { code: 'missing_history', symbol: 'SAP', date: '2026-11-04' },
+            { code: 'missing_history', symbol: 'SAP', date: '2026-11-09' },
+          ]}
+        />,
+      );
+
+      expect(items().map((item) => item.textContent)).toEqual([
+        `Sin tipo de cambio: EUR/USD del 1 dic 2026 y del 5 dic 2026. Lo que depende de él aparece como «${NO_DATA}».`,
+        'Sin historial: SAP (3 fechas, del 3 nov 2026 al 9 nov 2026). El gráfico puede tener huecos.',
+      ]);
+    });
+
+    it('un tipo de cambio sin fecha o un símbolo sin fecha se escriben sin ella', () => {
+      render(<WarningsNotice warnings={[{ code: 'missing_fx_rate', symbol: 'USD/MXN' }]} />);
+      expect(items()[0]?.textContent).toContain(
+        'Sin tipo de cambio: USD/MXN. Lo que depende de él',
+      );
+    });
+
+    it('con 30 símbolos sigue siendo una viñeta y cada símbolo es indivisible para que la línea parta entre ellos', () => {
+      const symbols = Array.from({ length: 30 }, (_, index) => `SYM${index + 1}.L`);
+      render(<WarningsNotice warnings={symbols.map(price)} />);
+
+      expect(items()).toHaveLength(1);
+      const item = items()[0]!;
+      expect(item.textContent).toContain('SYM1.L, SYM2.L, SYM3.L');
+      expect(item.textContent).toContain('SYM29.L y SYM30.L. No se pueden calcular');
+      const nowrap = [...item.querySelectorAll('.whitespace-nowrap')].map((el) => el.textContent);
+      expect(nowrap).toEqual(symbols);
+      expect(item.className).toContain('break-words');
+    });
+
+    it('mantiene la explicación general de que "Sin dato" no es un cero', () => {
+      render(<WarningsNotice warnings={[price('SAP')]} />);
+      expect(screen.getByTestId('warnings-notice').textContent).toContain(
+        'no se inventa ni se cuenta como cero',
+      );
+    });
   });
 
   it('sin avisos no pinta nada', () => {

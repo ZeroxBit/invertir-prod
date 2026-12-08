@@ -273,7 +273,7 @@ export function ValueChart({
         <div
           role="radiogroup"
           aria-label="Rango del gráfico"
-          className="inline-flex gap-1 rounded-lg border bg-surface-muted p-1"
+          className="inline-flex max-w-full flex-wrap gap-1 rounded-lg border bg-surface-muted p-1"
         >
           {PORTFOLIO_RANGES.map((option) => (
             <label

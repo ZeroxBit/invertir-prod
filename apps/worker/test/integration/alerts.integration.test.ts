@@ -15,6 +15,7 @@ import { PrismaInstrumentStore } from '../../src/db/instrument.store';
 import type { AlertEvaluationStore } from '../../src/db/ports';
 import { PrismaQuoteStore } from '../../src/db/quote.store';
 import { RedisDailySyncMarker } from '../../src/jobs/daily-sync-marker';
+import { RedisHistoryRetryGuard } from '../../src/jobs/history-retry-guard';
 import { DailySyncHandler } from '../../src/jobs/handlers/daily-sync.handler';
 import { QuotesPollHandler } from '../../src/jobs/handlers/quotes-poll.handler';
 import { RedisQuoteSink } from '../../src/jobs/quote-sink';
@@ -33,6 +34,8 @@ import { createPrisma, createRedis, resetDatabase, resetRedis, waitFor } from '.
  */
 const T1 = new Date('2031-03-03T16:00:00.000Z');
 const minutes = (count: number) => new Date(T1.getTime() + count * 60_000);
+/** `last_evaluated_at` de una alerta ya observada al crearla: anterior a cualquier cotización del test, también la de cierre de Londres. */
+const OBSERVED_BEFORE = new Date('2031-01-01T00:00:00.000Z');
 const NOW = new Date('2031-03-03T16:05:00.000Z');
 
 let prisma: PrismaService;
@@ -68,6 +71,8 @@ async function createAlert(
     period?: number | null;
     armed?: boolean;
     armedAfterSession?: Date | null;
+    /** Por defecto ya observada (como la deja la API si al crearla había cotización); `null`: nunca. */
+    lastEvaluatedAt?: Date | null;
   } = {},
 ) {
   const kind = data.kind ?? 'price';
@@ -80,6 +85,7 @@ async function createAlert(
       period: data.period ?? null,
       armed: data.armed ?? true,
       armedAfterSession: data.armedAfterSession ?? null,
+      lastEvaluatedAt: data.lastEvaluatedAt === undefined ? OBSERVED_BEFORE : data.lastEvaluatedAt,
     },
   });
 }
@@ -286,8 +292,9 @@ describe('disparo único (BD y Redis reales)', () => {
         status: 'active',
         armed: true,
         armedAfterSession: null,
-        lastValue: null,
-        lastEvaluatedAt: null,
+        lastValue: 150,
+        // La API la reactiva con la última cotización observada (por debajo del umbral).
+        lastEvaluatedAt: minutes(1),
         triggeredAt: null,
         triggeredValue: null,
       },
@@ -349,6 +356,67 @@ describe('alerta en espera', () => {
   });
 });
 
+describe('primera observación de una alerta nunca observada (BD y Redis reales)', () => {
+  it('ya cumplida: queda en espera en UNA escritura (valor, hora y armado) y no dispara ni publica', async () => {
+    const alert = await createAlert('AAPL', { threshold: '300', lastEvaluatedAt: null });
+    const spy = vi.spyOn(prisma.alert, 'updateMany');
+
+    const report = await evaluatorWith().evaluate([quote('AAPL', 349, T1)], await ids('AAPL'));
+
+    expect(report).toEqual({ evaluated: 1, triggered: 0, skipped: 0, failed: 0 });
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+    expect(await alertRow(alert.id)).toMatchObject({
+      status: 'active',
+      armed: false,
+      armedAfterSession: null,
+      lastValue: 349,
+      lastEvaluatedAt: T1,
+      triggeredAt: null,
+    });
+    expect(await notificationCount()).toBe(0);
+    expect(await published(alert.id)).toEqual([]);
+  });
+
+  it('sin cumplir: queda armada con su valor y hora, y la segunda cotización que cruza sí dispara', async () => {
+    const alert = await createAlert('AAPL', { threshold: '300', lastEvaluatedAt: null });
+    const evaluator = evaluatorWith();
+    const map = await ids('AAPL');
+
+    await evaluator.evaluate([quote('AAPL', 290, T1)], map);
+    expect(await alertRow(alert.id)).toMatchObject({
+      status: 'active',
+      armed: true,
+      lastValue: 290,
+      lastEvaluatedAt: T1,
+    });
+
+    await evaluator.evaluate([quote('AAPL', 305, minutes(1))], map);
+    expect((await alertRow(alert.id)).status).toBe('triggered');
+    expect(await published(alert.id)).toHaveLength(1);
+  });
+
+  it('cambio %: ya cumplida queda en espera con la sesión de esa cotización y dispara en la siguiente', async () => {
+    const alert = await createAlert('AAPL', {
+      kind: 'change_percent',
+      threshold: '3',
+      lastEvaluatedAt: null,
+    });
+    const evaluator = evaluatorWith();
+    const map = await ids('AAPL');
+
+    await evaluator.evaluate([quote('AAPL', 210, T1, 4.1)], map);
+    const waiting = await alertRow(alert.id);
+    expect(waiting).toMatchObject({ status: 'active', armed: false, lastValue: 4.1 });
+    expect(waiting.armedAfterSession?.toISOString().slice(0, 10)).toBe('2031-03-03');
+    expect(await notificationCount()).toBe(0);
+
+    await evaluator.evaluate([quote('AAPL', 212, new Date('2031-03-04T16:00:00Z'), 3.5)], map);
+    expect(await alertRow(alert.id)).toMatchObject({ status: 'triggered', armed: true });
+    expect(await published(alert.id)).toHaveLength(1);
+  });
+});
+
 describe('alerta tocada a mitad de la evaluación', () => {
   /** Un almacén que ejecuta `action` justo después de leer las alertas (el usuario actúa entonces). */
   function interrupted(action: () => Promise<void>): AlertEvaluationStore {
@@ -392,7 +460,10 @@ describe('alerta tocada a mitad de la evaluación', () => {
     const map = await ids('AAPL');
 
     await evaluatorWith({ store: interrupted(edit) }).evaluate([quote('AAPL', 201, T1)], map);
-    expect(await alertRow(alert.id)).toMatchObject({ status: 'active', lastEvaluatedAt: null });
+    expect(await alertRow(alert.id)).toMatchObject({
+      status: 'active',
+      lastEvaluatedAt: OBSERVED_BEFORE,
+    });
     expect(await notificationCount()).toBe(0);
 
     const evaluator = evaluatorWith();
@@ -614,7 +685,7 @@ describe('fallos', () => {
       status: 'active',
       armed: true,
       triggeredAt: null,
-      lastEvaluatedAt: null,
+      lastEvaluatedAt: OBSERVED_BEFORE,
     });
     expect(await notificationCount()).toBe(0);
 
@@ -758,6 +829,7 @@ describe('un solo punto de evaluación: tras escribir las cotizaciones del sink'
       getDailyOnlySymbols: () => [],
       marker: new RedisDailySyncMarker(redis, context.logger),
       dataKind: 'mock',
+      retryGuard: new RedisHistoryRetryGuard(redis, context.logger),
     });
 
     await handler.run({ scope: 'irish' });

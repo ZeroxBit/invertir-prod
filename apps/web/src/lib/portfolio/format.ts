@@ -83,6 +83,86 @@ export const WARNING_TITLES: Readonly<Record<PortfolioWarningCode, string>> = {
   missing_history: 'Sin historial',
 };
 
+/** Orden de los grupos en el aviso (de lo más grave a lo menos). */
+const WARNING_ORDER: readonly PortfolioWarningCode[] = [
+  'missing_price',
+  'missing_fx_rate',
+  'missing_history',
+];
+
+/** Un tipo de aviso con todo lo que le falta, listo para escribirse una sola vez. */
+export interface WarningGroup {
+  code: PortfolioWarningCode;
+  /** Encabezado del grupo (`Sin cotización`). */
+  title: string;
+  /** Qué falta, uno por símbolo o par: `AAPL`, `EUR/USD del 5 dic 2026`. */
+  items: string[];
+  /** Lo que implica, en singular o plural según haya uno o varios (`No se puede calcular…`). */
+  consequence: string;
+}
+
+/** Cuántas fechas de un mismo símbolo se escriben una por una; con más se da el rango. */
+const MAX_LISTED_DATES = 2;
+
+function describeItem(symbol: string, dates: readonly string[]): string {
+  if (dates.length === 0) return symbol;
+  const [first = '', second = ''] = dates;
+  if (dates.length === 1) return `${symbol} del ${formatIsoDate(first)}`;
+  if (dates.length <= MAX_LISTED_DATES) {
+    return `${symbol} del ${formatIsoDate(first)} y del ${formatIsoDate(second)}`;
+  }
+  const last = dates[dates.length - 1] ?? first;
+  return `${symbol} (${dates.length} fechas, del ${formatIsoDate(first)} al ${formatIsoDate(last)})`;
+}
+
+function consequenceOf(code: PortfolioWarningCode, plural: boolean): string {
+  switch (code) {
+    case 'missing_price':
+      return plural
+        ? 'No se pueden calcular sus valores ni sus ganancias.'
+        : 'No se puede calcular su valor ni sus ganancias.';
+    case 'missing_fx_rate':
+      return `Lo que depende ${plural ? 'de ellos' : 'de él'} aparece como «${NO_DATA}».`;
+    case 'missing_history':
+      return 'El gráfico puede tener huecos.';
+  }
+}
+
+/**
+ * Agrupa los avisos por tipo: UNA entrada por tipo con todos sus símbolos (o pares), en vez de una
+ * por símbolo. Un símbolo repetido se junta con sus fechas (las del par de divisas, por ejemplo) y
+ * no se pierde ni el par ni la fecha que cada aviso traía.
+ */
+export function groupWarnings(warnings: readonly PortfolioWarning[]): WarningGroup[] {
+  const groups: WarningGroup[] = [];
+  for (const code of WARNING_ORDER) {
+    const dates = new Map<string, Set<string>>();
+    for (const warning of warnings) {
+      if (warning.code !== code) continue;
+      const known = dates.get(warning.symbol) ?? new Set<string>();
+      if (warning.date) known.add(warning.date);
+      dates.set(warning.symbol, known);
+    }
+    if (dates.size === 0) continue;
+    const items = [...dates].map(([symbol, set]) => describeItem(symbol, [...set].sort()));
+    groups.push({
+      code,
+      title: WARNING_TITLES[code],
+      items,
+      consequence: consequenceOf(code, items.length > 1),
+    });
+  }
+  return groups;
+}
+
+/** Une los nombres con "y" ("AAPL, CSPX.L y SXR8.DE"), devolviendo las partes para pintarlas. */
+export function listParts(items: readonly string[]): Array<{ text: string; item: boolean }> {
+  const formatter = new Intl.ListFormat(LOCALE, { style: 'long', type: 'conjunction' });
+  return formatter
+    .formatToParts([...items])
+    .map((part) => ({ text: part.value, item: part.type === 'element' }));
+}
+
 const dateFormat = new Intl.DateTimeFormat(LOCALE, {
   timeZone: 'UTC',
   day: 'numeric',

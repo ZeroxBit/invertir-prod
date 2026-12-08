@@ -11,21 +11,31 @@ export const HISTORY_RETRY_WINDOW_SECONDS = 24 * 60 * 60;
 export const HISTORY_RETRY_KEY_PREFIX = 'backfill:history-failures:';
 
 /**
- * Freno de los reintentos de la carga ÚNICA del histórico de los instrumentos con operaciones
- * pasadas (`TrackingState.historyOnly`). Sin él, un símbolo que el proveedor no sirve (o sin datos)
- * seguiría sin velas y cada `backfill` (al arrancar, tras `catalog-sync` a las 06:00 o al aparecer
- * otro símbolo) volvería a gastarle un crédito.
+ * Freno de los reintentos de las peticiones que el worker decide por su cuenta para un símbolo:
+ *
+ * - la carga ÚNICA del histórico de los instrumentos con operaciones pasadas
+ *   (`TrackingState.historyOnly`) y la reparación de huecos: sin él, un símbolo que el proveedor no
+ *   sirve (o sin datos) seguiría sin velas y cada `backfill` (al arrancar, tras `catalog-sync` a las
+ *   06:00 o al aparecer otro símbolo) volvería a gastarle un crédito;
+ * - los ETF irlandeses (Alpha Vantage, 25 peticiones al día para todos): su carga inicial en
+ *   `backfill` y su consulta de arranque en `daily-sync`. Es UN solo contador por símbolo para los
+ *   dos jobs, así que un ETF roto no gasta más de {@link HISTORY_RETRY_MAX_FAILURES} peticiones entre
+ *   los dos antes de que actúe el freno. La consulta programada de las 07:00 UTC lo ignora (una vez
+ *   al día) y un éxito lo deja limpio.
  *
  * Criterio: tras {@link HISTORY_RETRY_MAX_FAILURES} fallos seguidos (los tres intentos del propio
  * job), o tras uno solo si es definitivo (el símbolo no existe o el plan no lo incluye, o el
  * proveedor no tiene velas), no se vuelve a intentar hasta pasadas 24 h desde el último fallo. Un
- * éxito no necesita marca: el símbolo ya tiene velas y `backfill` no lo vuelve a pedir.
+ * fallo transitorio suelto no frena nada. En las cargas únicas un éxito no necesita marca (el símbolo
+ * ya tiene velas y `backfill` no lo vuelve a pedir); en las repetidas, `recordSuccess` borra la cuenta.
  */
 export interface HistoryRetryGuard {
   /** `true` si el símbolo agotó sus intentos y todavía no pasó la espera. */
   isBlocked(symbol: string): Promise<boolean>;
   /** Anota un fallo; `permanent` agota los intentos de golpe. */
   recordFailure(symbol: string, permanent: boolean): Promise<void>;
+  /** Anota un éxito: borra los fallos y la espera del símbolo. */
+  recordSuccess(symbol: string): Promise<void>;
 }
 
 /** Parte de ioredis que usa {@link RedisHistoryRetryGuard}. */
@@ -34,6 +44,7 @@ export interface HistoryRetryRedis {
   set(key: string, value: string, mode: 'EX', seconds: number): Promise<unknown>;
   incr(key: string): Promise<number>;
   expire(key: string, seconds: number): Promise<unknown>;
+  del(key: string): Promise<unknown>;
 }
 
 /**
@@ -77,6 +88,16 @@ export class RedisHistoryRetryGuard implements HistoryRetryGuard {
     } catch (error) {
       this.logger.warn(
         `backfill: no se pudo anotar el fallo de ${symbol}: ${describeError(error)}`,
+      );
+    }
+  }
+
+  async recordSuccess(symbol: string): Promise<void> {
+    try {
+      await this.redis.del(keyOf(symbol));
+    } catch (error) {
+      this.logger.warn(
+        `backfill: no se pudo borrar los fallos previos de ${symbol}: ${describeError(error)}`,
       );
     }
   }

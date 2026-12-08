@@ -26,14 +26,17 @@ export interface QuotesPollDeps extends HandlerContext {
 }
 
 /**
- * `quotes-poll`: cotizaciones de los símbolos seguidos cuyo mercado está abierto, más una última
- * pasada tras el cierre de la sesión de EE.UU. (ver `needsFinalQuotePass`).
+ * `quotes-poll`: cotizaciones de los símbolos seguidos cuyo mercado está abierto, más una pasada con
+ * el mercado cerrado (ver `needsFinalQuotePass`).
  *
  * - Acciones y ETF de EE.UU. en sesión regular NYSE, divisas de lunes a viernes (UTC) y cripto
  *   siempre.
- * - Tras el cierre, UNA pasada de las acciones y ETF seguidos, para que la última cotización
- *   guardada sea la de cierre. Va en la misma llamada que el resto (el proveedor agrupa los
- *   símbolos) y cuesta 1 crédito por símbolo y día.
+ * - Con el mercado cerrado, UNA pasada por cierre: de las acciones y ETF seguidos cuya última
+ *   cotización es anterior al cierre (para que la guardada sea la de cierre) y de los seguidos sin
+ *   ninguna cotización guardada, sean acciones, ETF o divisas (un símbolo recién seguido, o tras
+ *   `market-data:reset`, con la bolsa cerrada: sin ella no tendría precio hasta la apertura). Va en la
+ *   misma llamada que el resto (el proveedor agrupa los símbolos) y cuesta 1 crédito por símbolo y
+ *   cierre; no se repite en cada sondeo aunque el proveedor no devuelva la cotización.
  * - Los ETF irlandeses NUNCA entran aquí: van por Alpha Vantage (25 peticiones al día) y se
  *   consultan una vez al día en `daily-sync`.
  * - Una sola llamada `getQuotes` con todos los símbolos (el proveedor los agrupa), y cada
@@ -44,7 +47,7 @@ export interface QuotesPollDeps extends HandlerContext {
  *   proveedor real), y los reinicios seguidos (`--watch`) no gastan créditos de más.
  */
 export class QuotesPollHandler implements JobHandler {
-  /** Cierre (ms Unix) para el que ya se hizo la pasada final de cada símbolo. */
+  /** Cierre (ms Unix) para el que ya se hizo la pasada final de cada símbolo (en memoria). */
   private readonly finalPassDone = new Map<string, number>();
 
   constructor(private readonly deps: QuotesPollDeps) {}
@@ -115,21 +118,25 @@ export class QuotesPollHandler implements JobHandler {
     });
   }
 
-  /** Acciones y ETF seguidos a los que les toca la pasada final (mercado cerrado y sin cierre). */
+  /** Los seguidos a los que les toca la pasada final (mercado cerrado y sin pasada para este cierre). */
   private async dueForFinalPass(
     tracked: readonly TrackedInstrument[],
     at: Date,
   ): Promise<TrackedInstrument[]> {
-    const candidates = tracked.filter((instrument) => marketKindOf(instrument.type) === 'equity');
-    // Con el mercado abierto no hay pasada final: se evita consultar la BD en cada sondeo.
-    if (candidates.length === 0 || isMarketOpen('equity', at)) return [];
+    // Con el mercado abierto (o sin cierre, la cripto) no hay pasada final: se evita consultar la BD en
+    // cada sondeo.
+    const candidates = tracked.filter((instrument) => {
+      const kind = marketKindOf(instrument.type);
+      return kind !== 'crypto' && !isMarketOpen(kind, at);
+    });
+    if (candidates.length === 0) return [];
 
     const lastWritten = await this.deps.quotes.writtenAt(
       candidates.map((instrument) => instrument.id),
     );
     return candidates.filter((instrument) =>
       needsFinalQuotePass({
-        kind: 'equity',
+        kind: marketKindOf(instrument.type),
         lastWritten: lastWritten.get(instrument.id) ?? null,
         at,
         finalPassDoneFor: this.finalPassDone.get(instrument.symbol),
@@ -138,16 +145,15 @@ export class QuotesPollHandler implements JobHandler {
   }
 
   /**
-   * Marca la pasada final como hecha para el cierre vigente, aunque el proveedor no devolviera
+   * Marca la pasada final como hecha para el cierre vigente de cada símbolo (el de su mercado), aunque el proveedor no devolviera
    * alguna cotización: es UNA pasada, no se repite en cada sondeo gastando créditos (el aviso de
    * las que faltan ya queda en el log). Si el proveedor falla del todo, `getQuotes` lanza antes de
    * llegar aquí y la pasada se reintenta en el siguiente sondeo.
    */
   private markFinalPassDone(finalPass: readonly TrackedInstrument[], at: Date): void {
-    const close = lastMarketClose('equity', at);
-    if (close === undefined) return;
     for (const instrument of finalPass) {
-      this.finalPassDone.set(instrument.symbol, close.getTime());
+      const close = lastMarketClose(marketKindOf(instrument.type), at);
+      if (close !== undefined) this.finalPassDone.set(instrument.symbol, close.getTime());
     }
   }
 }

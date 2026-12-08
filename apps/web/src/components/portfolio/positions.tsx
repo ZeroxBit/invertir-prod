@@ -188,7 +188,9 @@ function PositionRow({
           >
             {instrument.symbol}
           </Link>
-          <p className="max-w-48 truncate text-xs text-muted-foreground">{instrument.name}</p>
+          <p className="max-w-48 truncate text-xs text-muted-foreground" title={instrument.name}>
+            {instrument.name}
+          </p>
         </div>
       </Td>
       <Td numeric>{formatDecimalText(position.quantity)}</Td>
@@ -200,13 +202,19 @@ function PositionRow({
         <ValueText position={position} currency={currency} />
       </Td>
       <Td numeric>
-        <Gain value={position.dayGain.base} percent={position.dayGainPercent} currency={currency} />
+        <Gain
+          value={position.dayGain.base}
+          percent={position.dayGainPercent}
+          currency={currency}
+          stack
+        />
       </Td>
       <Td numeric>
         <Gain
           value={position.unrealizedGain.base}
           percent={position.unrealizedGainPercent}
           currency={currency}
+          stack
         />
       </Td>
       <Td numeric>{formatFractionPercent(position.weight, { decimals: 1 })}</Td>
@@ -223,10 +231,15 @@ function PositionCard({
 }) {
   const { instrument } = position;
   return (
-    <Card as="li" padding="sm" className="space-y-2" data-symbol={instrument.symbol}>
+    <Card
+      as="li"
+      padding="sm"
+      className="@container min-w-0 space-y-2"
+      data-symbol={instrument.symbol}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex items-center gap-2">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <Link
               href={instrumentHref(instrument.symbol)}
               className="font-semibold text-accent hover:underline"
@@ -248,8 +261,12 @@ function PositionCard({
           </p>
         </div>
       </div>
-      {/* Las ganancias (importe y porcentaje) ocupan más: una columna en el móvil, dos desde 480 px. */}
-      <dl className="grid grid-cols-1 gap-y-1.5 text-sm min-[480px]:grid-cols-2 min-[480px]:gap-x-4">
+      {/*
+        Las ganancias (importe y porcentaje) ocupan más: una columna si la tarjeta es estrecha y
+        dos desde 416 px de ancho de la tarjeta (no de la pantalla: con dos tarjetas por fila, una
+        pantalla de 640 px da tarjetas de solo 290 px).
+      */}
+      <dl className="grid grid-cols-1 gap-y-1.5 text-sm @min-[26rem]:grid-cols-2 @min-[26rem]:gap-x-4">
         <div className="min-w-0">
           <dt className="text-xs text-muted-foreground">Ganancia del día</dt>
           <dd>
@@ -302,9 +319,16 @@ function PositionCard({
 }
 
 /**
- * Posiciones abiertas, ordenables. Con 768 px o más es una tabla; en el móvil, una lista de tarjetas
- * (con un selector para ordenar), sin desbordar la página. Precio y costo promedio van en la divisa
- * del instrumento y el resto en la base.
+ * Posiciones abiertas, ordenables. Desde 1200 px de pantalla es una tabla; por debajo, una lista de
+ * tarjetas (una por fila en el móvil, dos desde 640 px, en el mismo orden de lectura que la
+ * ordenación) con un selector para ordenar. Precio y costo promedio van en la divisa del
+ * instrumento y el resto en la base.
+ *
+ * Por qué 1200 px y no los 768 px de `md`: la tabla necesita unos 1,110 px con los importes más
+ * anchos (por ejemplo `-MXN 124,063.59` y `49,724.00 GBX`, con la ganancia y su porcentaje apilados)
+ * y el contenido de la página mide la pantalla menos 48 px (y 1,232 px como mucho). Con menos
+ * ancho, las columnas de ganancias, las más importantes, quedaban fuera de la vista. Si cambian las
+ * columnas o su relleno, hay que volver a medir y mover el punto de cambio de los tres sitios.
  */
 export function PositionsSection({
   positions,
@@ -339,8 +363,8 @@ export function PositionsSection({
   const header = { sort, onSort: handleSort };
   return (
     <div className="space-y-3">
-      {/* Móvil: se ordena con un selector. */}
-      <div className="flex items-center gap-2 md:hidden">
+      {/* Con tarjetas (por debajo de 1200 px): se ordena con un selector. */}
+      <div className="flex items-center gap-2 min-[1200px]:hidden">
         <label htmlFor={selectId} className="text-sm text-muted-foreground">
           Ordenar por
         </label>
@@ -373,14 +397,17 @@ export function PositionsSection({
         </button>
       </div>
 
-      <ul className="space-y-3 md:hidden" aria-label="Posiciones">
+      <ul
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[1200px]:hidden"
+        aria-label="Posiciones"
+      >
         {sorted.map((position) => (
           <PositionCard key={position.instrument.symbol} position={position} currency={currency} />
         ))}
       </ul>
 
-      <Card padding="none" className="hidden md:block">
-        <Table caption="Posiciones abiertas">
+      <Card padding="none" className="hidden min-[1200px]:block">
+        <Table caption="Posiciones abiertas" className="[&_td]:px-2.5 [&_th]:px-2.5">
           <THead>
             <Tr>
               <SortHeader column="symbol" numeric={false} {...header}>

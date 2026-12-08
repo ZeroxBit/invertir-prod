@@ -654,5 +654,73 @@ describe('BackfillHandler: histórico diario atrasado', () => {
 
       expect(world.candles.count('1d', 'AAPL')).toBeGreaterThan(0);
     });
+
+    describe('carga inicial de un ETF irlandés (cuota de Alpha Vantage: 25 peticiones al día)', () => {
+      const dailyOf = (world: World, symbol: string) =>
+        world.provider.calls.getCandles.filter((c) => c.symbol === symbol && c.interval === '1d');
+
+      it('sí pasa por el freno: con fallos recientes no se pide', async () => {
+        const { world, handler } = await setup(['CSPX.L', 'AAPL']);
+        world.retryGuard.failures.set('CSPX.L', 3);
+
+        const summary = await handler.run();
+
+        expect(dailyOf(world, 'CSPX.L')).toEqual([]);
+        expect(world.candles.count('1d', 'AAPL')).toBeGreaterThan(0); // los demás cargan
+        expect(summary.detail).toBe('1 en espera tras fallos recientes');
+      });
+
+      it('un fallo transitorio gasta 3 peticiones (los 3 intentos del job) y luego se frena 24 h', async () => {
+        const { world, handler } = await setup(['VUSA.L']);
+        world.provider.candleErrors.set('VUSA.L', marketError('network'));
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+          await expect(handler.run()).rejects.toThrow(/network/);
+        }
+        const fourth = await handler.run();
+
+        expect(dailyOf(world, 'VUSA.L')).toHaveLength(3);
+        expect(fourth.detail).toBe('1 en espera tras fallos recientes');
+        expect(await world.retryGuard.isBlocked('VUSA.L')).toBe(true);
+      });
+
+      it('un fallo transitorio suelto no lo frena: el siguiente intento lo vuelve a pedir', async () => {
+        const { world, handler } = await setup(['VUSA.L']);
+        world.provider.candleErrors.set('VUSA.L', marketError('network'));
+        await expect(handler.run()).rejects.toThrow(/network/);
+        world.provider.candleErrors.clear();
+
+        await handler.run();
+
+        expect(dailyOf(world, 'VUSA.L')).toHaveLength(2);
+        expect(world.candles.count('1d', 'VUSA.L')).toBeGreaterThan(0);
+        expect(await world.retryGuard.isBlocked('VUSA.L')).toBe(false);
+      });
+
+      it('rate_limit (el límite de frecuencia) y budget_exhausted no suman al freno: no es culpa del ETF', async () => {
+        const { world, handler } = await setup(['VUSA.L']);
+
+        world.provider.candleErrors.set('VUSA.L', marketError('rate_limit'));
+        for (let attempt = 0; attempt < 4; attempt++) {
+          await expect(handler.run()).rejects.toThrow(/rate_limit/);
+        }
+        world.provider.candleErrors.set('VUSA.L', marketError('budget_exhausted'));
+        await expect(handler.run()).rejects.toBeInstanceOf(UnrecoverableError);
+
+        expect(world.retryGuard.recorded).toEqual([]);
+        expect(await world.retryGuard.isBlocked('VUSA.L')).toBe(false);
+      });
+
+      it('un fallo definitivo (not_found) gasta UNA petición y lo frena de golpe', async () => {
+        const { world, handler } = await setup(['VUSA.L']);
+        world.provider.candleErrors.set('VUSA.L', marketError('not_found'));
+
+        await expect(handler.run()).rejects.toThrow();
+        await handler.run();
+
+        expect(dailyOf(world, 'VUSA.L')).toHaveLength(1);
+        expect(world.retryGuard.recorded).toEqual([{ symbol: 'VUSA.L', permanent: true }]);
+      });
+    });
   });
 });

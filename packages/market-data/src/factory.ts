@@ -7,8 +7,8 @@ import {
 } from './alphavantage';
 import { CreditLimiter, type Clock, type Sleep } from './credit-limiter';
 import { MockMarketDataProvider } from './mock';
-import type { MarketDataProvider } from './provider';
-import { RoutingMarketDataProvider, type ProviderErrorHandler } from './routing';
+import type { MarketDataProvider, ProviderErrorHandler } from './provider';
+import { RoutingMarketDataProvider } from './routing';
 import { TwelveDataProvider } from './twelvedata';
 
 /** Variables de entorno que lee la fábrica (por ejemplo, `process.env`). */
@@ -25,9 +25,14 @@ export interface MarketDataFactoryDeps {
   /** Destino de los avisos de configuración; por defecto, `console.warn`. */
   warn?: (message: string) => void;
   /**
-   * Solo en `live`: se llama cuando un proveedor falla al pedir cotizaciones y el otro responde
-   * (por ejemplo, Alpha Vantage sin cupo diario mientras Twelve Data sigue funcionando). Por
-   * defecto, un `console.warn` sin datos sensibles.
+   * Se llama cuando `getQuotes` devuelve cotizaciones incompletas por un fallo (con `twelvedata` y
+   * `live`; el mock no falla). Recibe el error y en `context` el proveedor y los símbolos que
+   * faltan por ese fallo:
+   * - un lote de Twelve Data o un símbolo de Alpha Vantage que falla mientras los demás responden
+   *   (`context.provider` es `twelvedata` o `alphavantage`);
+   * - con `live`, un proveedor que falla del todo mientras el otro responde (por ejemplo, Alpha
+   *   Vantage sin cupo diario mientras Twelve Data sigue funcionando).
+   * Por defecto, un `console.warn` sin datos sensibles.
    */
   onProviderError?: ProviderErrorHandler;
 }
@@ -118,6 +123,7 @@ function createTwelveData(
     apiKey,
     limiter,
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
+    ...(deps.onProviderError ? { onError: deps.onProviderError } : {}),
   });
 }
 
@@ -180,6 +186,7 @@ export function createMarketDataProvider(
       ...(deps.fetch ? { fetch: deps.fetch } : {}),
       ...(deps.now ? { now: deps.now } : {}),
       ...(deps.sleep ? { sleep: deps.sleep } : {}),
+      ...onError,
     });
     return new RoutingMarketDataProvider({ primary, irish, ...onError });
   }

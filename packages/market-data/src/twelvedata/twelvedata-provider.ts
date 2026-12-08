@@ -15,7 +15,13 @@ import {
 import { CreditLimiter } from '../credit-limiter';
 import { MarketDataError } from '../errors';
 import { codeForStatus, isRecord, isTimeoutError, parseJson, toNumber } from '../internal/http';
-import type { GetCandlesOptions, MarketDataProvider } from '../provider';
+import {
+  settleQuoteFailures,
+  stopsRequests,
+  warnQuoteFailure,
+  type QuoteFailure,
+} from '../partial-failures';
+import type { GetCandlesOptions, MarketDataProvider, ProviderErrorHandler } from '../provider';
 import {
   INTERVAL_MAP,
   dedupeBySymbol,
@@ -65,6 +71,12 @@ export interface TwelveDataProviderOptions {
   limiter?: CreditLimiter;
   /** Tiempo de espera de cada petición en ms; por defecto 15 000. */
   timeoutMs?: number;
+  /**
+   * Se llama cuando `getQuotes` no puede obtener algunos lotes pero sí otros (se devuelven los
+   * obtenidos): recibe el error y los símbolos del lote afectado. Por defecto, un `console.warn`
+   * sin datos sensibles. Si lanza una excepción, se ignora.
+   */
+  onError?: ProviderErrorHandler;
 }
 
 type Params = Record<string, string | number | undefined>;
@@ -109,6 +121,7 @@ export class TwelveDataProvider implements MarketDataProvider {
   readonly #fetch: typeof fetch;
   readonly #limiter: CreditLimiter;
   readonly #timeoutMs: number;
+  readonly #onError: ProviderErrorHandler;
 
   constructor(options: TwelveDataProviderOptions) {
     const apiKey = typeof options.apiKey === 'string' ? options.apiKey.trim() : '';
@@ -122,6 +135,7 @@ export class TwelveDataProvider implements MarketDataProvider {
       options.limiter ??
       new CreditLimiter({ perMinute: FREE_PLAN_PER_MINUTE, perDay: FREE_PLAN_PER_DAY });
     this.#timeoutMs = options.timeoutMs ?? TWELVE_DATA_DEFAULT_TIMEOUT_MS;
+    this.#onError = options.onError ?? warnQuoteFailure;
   }
 
   /**
@@ -181,18 +195,39 @@ export class TwelveDataProvider implements MarketDataProvider {
    * Cotizaciones con `/quote`, en el orden pedido. Pide hasta 50 símbolos por llamada (menos si el
    * límite por minuto es menor) y gasta 1 crédito por símbolo. Omite los símbolos inexistentes o
    * con formato inválido.
+   *
+   * Un lote que falla no deja sin cotización a los demás: se siguen pidiendo los lotes restantes
+   * y se devuelven los obtenidos, avisando del fallo con `onError`. Tras `budget_exhausted`, `auth`
+   * o `rate_limit` no se piden más lotes (los siguientes fallarían igual y gastarían créditos). Si
+   * no se obtuvo ninguna cotización y algún lote falló, lanza el error (el que cortó, si lo hubo;
+   * si no, el primero).
    */
   async getQuotes(symbols: string[]): Promise<Quote[]> {
     const requested = [...new Set(symbols.map(normalizeSymbol).filter(isValidSymbol))];
     // Una llamada cuesta tantos créditos como símbolos: nunca puede superar el límite por minuto.
     const batchSize = Math.max(1, Math.min(MAX_SYMBOLS_PER_REQUEST, this.#limiter.perMinute));
     const found = new Map<string, Quote>();
+    const failures: QuoteFailure[] = [];
     for (let i = 0; i < requested.length; i += batchSize) {
-      for (const quote of await this.fetchQuoteBatch(requested.slice(i, i + batchSize))) {
-        found.set(quote.symbol, quote);
+      const batch = requested.slice(i, i + batchSize);
+      try {
+        for (const quote of await this.fetchQuoteBatch(batch)) found.set(quote.symbol, quote);
+      } catch (error) {
+        // Lo que no es un `MarketDataError` es un fallo del programa: no se disfraza de dato que falta.
+        if (!(error instanceof MarketDataError)) throw error;
+        // Con varios símbolos el error es de toda la llamada (los inexistentes ya se omiten dentro
+        // del lote): `not_found` tampoco significa aquí «el símbolo no existe».
+        const stopped = stopsRequests(error);
+        failures.push({
+          error,
+          symbols: stopped ? requested.slice(i) : batch,
+        });
+        if (stopped) break;
       }
     }
-    return requested.flatMap((symbol) => found.get(symbol) ?? []);
+    const quotes = requested.flatMap((symbol) => found.get(symbol) ?? []);
+    settleQuoteFailures(this.name, failures, quotes.length, this.#onError);
+    return quotes;
   }
 
   /**

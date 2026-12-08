@@ -2,7 +2,13 @@ import { IRISH_ETFS, MockMarketDataProvider } from '@invertir/market-data';
 import type { Instrument } from '@invertir/shared';
 import { describe, expect, it } from 'vitest';
 
-import { FakeInstrumentStore, recordingLogger, SpyProvider } from '../../../test/helpers/fakes';
+import {
+  FakeCatalogKindStore,
+  FakeInstrumentStore,
+  recordingLogger,
+  SpyProvider,
+} from '../../../test/helpers/fakes';
+import type { DataKind } from '../../data-kind/data-kind';
 import { CatalogSyncHandler } from './catalog-sync.handler';
 
 const NOW = new Date('2026-11-30T16:00:00Z');
@@ -20,8 +26,13 @@ function setup(
     tracked?: string[];
     /** Qué hace el recálculo del seguimiento (por defecto, nada). */
     recalculate?: () => Promise<void>;
+    /** Tipo de datos con el que corre el worker (por defecto, `mock`). */
+    dataKind?: DataKind;
+    /** Error al encolar jobs (por defecto, ninguno). */
+    enqueueError?: Error;
   } = {},
 ) {
+  const catalogKind = new FakeCatalogKindStore();
   const provider = new SpyProvider(new MockMarketDataProvider({ now: () => NOW }));
   if (options.catalog) provider.listInstruments = async () => options.catalog as Instrument[];
   const instruments = new FakeInstrumentStore();
@@ -34,6 +45,7 @@ function setup(
     instruments,
     getTrackedSymbols: () => options.tracked ?? ['AAPL', 'EUR/USD'],
     enqueue: async (name) => {
+      if (options.enqueueError) throw options.enqueueError;
       enqueued.push(name);
       order.push(`encolar:${name}`);
     },
@@ -41,11 +53,13 @@ function setup(
       order.push('recalcular');
       await options.recalculate?.();
     },
+    catalogKind,
+    dataKind: options.dataKind ?? 'mock',
     logger,
     now: () => NOW,
     isStopping: () => false,
   });
-  return { handler, instruments, logger, enqueued, order, provider };
+  return { handler, instruments, logger, enqueued, order, provider, catalogKind };
 }
 
 describe('CatalogSyncHandler', () => {
@@ -202,5 +216,117 @@ describe('CatalogSyncHandler', () => {
 
     expect(instruments.rows.get('AAPL')?.isTracked).toBe(false);
     expect(instruments.rows.get('MSFT')?.isTracked).toBe(true);
+  });
+});
+
+/**
+ * El registro de con qué tipo de datos (`mock` o `real`) terminó bien la última sincronización, que el
+ * arranque usa para no dar por fresco un catálogo del otro tipo.
+ */
+describe('CatalogSyncHandler: tipo de datos del catálogo', () => {
+  it('al terminar bien anota el tipo de datos con el que corre el worker', async () => {
+    const mock = setup();
+    const real = setup({ dataKind: 'real' });
+
+    await mock.handler.run();
+    await real.handler.run();
+
+    expect(mock.catalogKind.recorded).toEqual(['mock']);
+    expect(real.catalogKind.recorded).toEqual(['real']);
+  });
+
+  it('lo anota lo último, después de recalcular el seguimiento y de encolar backfill', async () => {
+    const { handler, catalogKind, order } = setup();
+    const record = catalogKind.record.bind(catalogKind);
+    catalogKind.record = async (kind) => {
+      order.push(`anotar:${kind}`);
+      await record(kind);
+    };
+
+    await handler.run();
+
+    expect(order).toEqual(['recalcular', 'encolar:backfill', 'anotar:mock']);
+  });
+
+  it('un catálogo vacío falla y no anota nada', async () => {
+    const { handler, catalogKind } = setup({ catalog: [] });
+
+    await expect(handler.run()).rejects.toThrow('catálogo vacío');
+
+    expect(catalogKind.recorded).toEqual([]);
+  });
+
+  it('si el proveedor falla no anota nada', async () => {
+    const { handler, provider, catalogKind } = setup();
+    provider.listInstruments = async () => {
+      throw new Error('Twelve Data no responde');
+    };
+
+    await expect(handler.run()).rejects.toThrow('no responde');
+
+    expect(catalogKind.recorded).toEqual([]);
+  });
+
+  it('si falla al volcar el catálogo en la BD no anota nada', async () => {
+    const { handler, instruments, catalogKind } = setup();
+    instruments.upsertCatalog = async () => {
+      throw new Error('conexión con PostgreSQL perdida');
+    };
+
+    await expect(handler.run()).rejects.toThrow('PostgreSQL');
+
+    expect(catalogKind.recorded).toEqual([]);
+  });
+
+  it('si falla el encolado de backfill el job lanza (se reintenta) y no anota nada', async () => {
+    const { handler, catalogKind } = setup({ enqueueError: new Error('Redis caído') });
+
+    await expect(handler.run()).rejects.toThrow('Redis caído');
+
+    expect(catalogKind.recorded).toEqual([]);
+  });
+
+  it('un fallo del recálculo (solo se registra en el log) no impide anotarlo: el catálogo ya está guardado', async () => {
+    const { handler, catalogKind } = setup({
+      recalculate: async () => {
+        throw new Error('Redis caído');
+      },
+    });
+
+    await handler.run();
+
+    expect(catalogKind.recorded).toEqual(['mock']);
+  });
+
+  it('real a mock: la protección del 50 % impide desactivar los ~19 700 reales; solo se reescriben los del mock', async () => {
+    const { handler, instruments, logger, catalogKind, provider } = setup({ tracked: [] });
+    const mockSize = (await provider.listInstruments()).length;
+    instruments.seed(Array.from({ length: 19_700 }, (_, i) => ({ symbol: `REAL${i}` })));
+
+    const summary = await handler.run();
+
+    expect(summary.detail).toBe('sin desactivar nada');
+    expect(logger.text('warn')).toContain('respuesta parcial');
+    // Los reales siguen activos (más los del mock que no existían).
+    expect(instruments.rows.get('REAL0')?.isActive).toBe(true);
+    expect(await instruments.countActive()).toBe(19_700 + mockSize);
+    expect(catalogKind.recorded).toEqual(['mock']);
+  });
+
+  it('mock a real: el catálogo real (más del 50 %) desactiva los instrumentos que solo existían en el mock', async () => {
+    const { handler, instruments, catalogKind } = setup({
+      catalog: Array.from({ length: 100 }, (_, i) => stock(`REAL${i}`)),
+      dataKind: 'real',
+      tracked: [],
+    });
+    instruments.seed(Array.from({ length: 31 }, (_, i) => ({ symbol: `MOCK${i}` })));
+
+    const summary = await handler.run();
+
+    expect(summary.detail).toBe('31 desactivados');
+    expect(instruments.rows.get('MOCK0')?.isActive).toBe(false);
+    expect(instruments.rows.get('REAL0')?.isActive).toBe(true);
+    expect(await instruments.countActive()).toBe(100);
+    expect(catalogKind.recorded).toEqual(['real']);
   });
 });

@@ -5,12 +5,14 @@ import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { parseWorkerConfig } from '../../src/config/env.schema';
+import { SettingsCatalogKindStore } from '../../src/data-kind/catalog-kind';
 import { PrismaCandleStore } from '../../src/db/candle.store';
 import { PrismaAlertStore } from '../../src/db/alert.store';
 import { PrismaFavoriteStore } from '../../src/db/favorite.store';
 import { PrismaInstrumentStore } from '../../src/db/instrument.store';
 import { PrismaPortfolioStore } from '../../src/db/portfolio.store';
 import { PrismaQuoteStore } from '../../src/db/quote.store';
+import { PrismaSettingsStore } from '../../src/db/settings.store';
 import { JOB_NAMES } from '../../src/constants';
 import { BackfillHandler } from '../../src/jobs/handlers/backfill.handler';
 import { CatalogSyncHandler } from '../../src/jobs/handlers/catalog-sync.handler';
@@ -124,6 +126,8 @@ beforeAll(async () => {
         getTrackedSymbols: () => state.symbols,
         enqueue: (name, data) => port.add(name, data),
         recalculateTracking: () => service.recalculate('catalog-sync'),
+        catalogKind: new SettingsCatalogKindStore(new PrismaSettingsStore(prisma), logger),
+        dataKind: 'mock',
       }),
       [JOB_NAMES.backfill]: new BackfillHandler({
         ...context,
@@ -157,6 +161,7 @@ beforeAll(async () => {
         getDailyOnlySymbols: () => state.dailyOnly,
         marker: new RedisDailySyncMarker(redis, logger),
         dataKind: 'mock',
+        retryGuard: new RedisHistoryRetryGuard(redis, logger),
       }),
     },
     logger,

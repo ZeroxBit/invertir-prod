@@ -383,7 +383,7 @@ Decidido con el usuario el 2026-12-07: primero lo útil para un uso local de una
 **Decisiones de las alertas**:
 - **Condiciones** (por encima o por debajo): precio, cambio % del día, RSI(14) diario y precio frente a su media de 20, 50, 100 o 200 sesiones. Para acciones, ETF, divisas y cripto. Máximo 50.
 - **Se evalúan con cada cotización nueva**, en un solo punto del worker. Los indicadores diarios usan las velas guardadas más la cotización como vela en curso. La web dice cada cuánto se comprueban (unos 15 minutos o más; una vez al día los ETF irlandeses): un cruce que se deshace entre dos cotizaciones no se ve.
-- **Se disparan al cruzar, una sola vez**; después se pueden reactivar. Si al crearla o reactivarla la condición ya se cumple, queda "en espera" hasta que deje de cumplirse, y la web lo explica antes de guardar. Las de cambio % se rearman solas en la siguiente sesión.
+- **Se disparan al cruzar, una sola vez**; después se pueden reactivar. Si al crearla o reactivarla la condición ya se cumple, queda "en espera" hasta que deje de cumplirse, y la web lo explica antes de guardar. Si al crearla aún no había datos, su primera cotización decide lo mismo y nunca la dispara. Las de cambio % se rearman solas en la siguiente sesión.
 - **Avisos**: campana en la cabecera con contador, en vivo por WebSocket, y notificación del navegador si se da permiso. El correo queda para más adelante. Un aviso disparado con precios simulados lo dice.
 
 **Seguimiento automático** (amplía la regla de los favoritos):
@@ -395,6 +395,9 @@ Decidido con el usuario el 2026-12-07: primero lo útil para un uso local de una
 **Histórico diario sin huecos** (la app corre en una laptop que no siempre está encendida):
 - Al arrancar, el worker recupera la sincronización diaria de las 22:15 UTC si se perdió: una sola pasada, aunque falten varios días, y sin repetirla en cada reinicio.
 - Si la última vela diaria va más de 7 días atrasada, se pide el tramo completo en una petición y se comprueba si hubo un split. Tras 3 fallos seguidos, o uno definitivo, espera 24 h.
+- Un valor que se empieza a seguir con la bolsa cerrada recibe enseguida la cotización del último cierre (1 crédito).
+- Los ETF irlandeses se piden de uno en uno: si Alpha Vantage rechaza uno (a veces responde «Invalid API call» durante unos minutos), los demás conservan su precio. Al arrancar solo se piden los que no tienen cotización de hoy.
+- Al pasar de datos simulados a reales, o al revés, el catálogo se vuelve a sincronizar en el primer arranque.
 - Las velas de 1 minuto no se rellenan hacia atrás más allá de las 5,000 más recientes: costaría un crédito por tramo.
 
 | ID | Subtarea | Archivos | Terminado cuando |
@@ -404,6 +407,8 @@ Decidido con el usuario el 2026-12-07: primero lo útil para un uso local de una
 | F5.3 ⇄ | Worker: seguimiento ampliado, pares solo diarios, evaluador de alertas y avisos | `apps/worker/**` | Una alerta se dispara una sola vez, también con reinicios y cotizaciones repetidas |
 | F5.4 ⇄ | API: `/portfolio`, `/portfolio/history`, `/portfolio/transactions`, `/alerts` y `/notifications`; evento en vivo | `apps/api/**` | Tests unitarios y de integración |
 | F5.5 | Web: página Portafolio, formulario de operaciones, página Alertas, crear alerta y operación desde la ficha, campana | `apps/web/**` | Flujo completo en el navegador; los totales cuadran con las tablas |
+
+**Probada con datos reales el 2026-12-07**: cierres de 12 acciones y ETF de EE.UU. iguales a los de Finnhub, totales del portafolio iguales a un cálculo independiente en USD y MXN, y alertas de BTC/USD disparadas una sola vez. La prueba destapó fallos que los datos simulados no mostraban, ya corregidos (catálogo simulado, ETF irlandeses sin precio y valores nuevos sin cotización de noche).
 
 ### Fase 5B — Cuentas de usuario (pendiente; solo hace falta si la app deja de ser local)
 | ID | Subtarea | Archivos | Terminado cuando |

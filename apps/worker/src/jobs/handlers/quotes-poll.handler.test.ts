@@ -52,30 +52,56 @@ describe('QuotesPollHandler', () => {
     expect(summary.symbols).toBe(0);
   });
 
-  it('el fin de semana solo consulta la cripto', async () => {
+  it('el fin de semana, sin ninguna cotización guardada, pide UNA vez la del último cierre y después solo la cripto', async () => {
     const { world, handler } = await setup(TRACKED, new Date('2026-11-28T16:00:00Z'));
 
     await handler.run();
+    await handler.run();
 
-    expect(world.provider.calls.getQuotes).toEqual([['BTC/USD']]);
+    expect(world.provider.calls.getQuotes).toEqual([
+      ['AAPL', 'SPY', 'EUR/USD', 'BTC/USD'],
+      ['BTC/USD'],
+    ]);
   });
 
-  it('antes de la apertura de EE.UU. consulta divisas y cripto pero no acciones', async () => {
+  it('antes de la apertura de EE.UU. consulta divisas y cripto; las acciones sin cotización, solo la pasada del cierre', async () => {
     // lunes 12:00 UTC = 7:00 en Nueva York
     const { world, handler } = await setup(TRACKED, new Date('2026-11-30T12:00:00Z'));
 
     await handler.run();
+    await handler.run();
 
-    expect(world.provider.calls.getQuotes).toEqual([['EUR/USD', 'BTC/USD']]);
+    expect(world.provider.calls.getQuotes).toEqual([
+      ['AAPL', 'SPY', 'EUR/USD', 'BTC/USD'],
+      ['EUR/USD', 'BTC/USD'],
+    ]);
   });
 
-  it('con el mercado cerrado y sin cripto no hace ninguna llamada', async () => {
+  it('con el mercado cerrado y sin cripto, sin cotizaciones guardadas, hace una pasada y después no llama', async () => {
     const { world, handler } = await setup(['AAPL', 'EUR/USD'], new Date('2026-11-28T16:00:00Z'));
 
+    const first = await handler.run();
+    const second = await handler.run();
+
+    expect(world.provider.calls.getQuotes).toEqual([['AAPL', 'EUR/USD']]);
+    expect(first).toMatchObject({
+      symbols: 2,
+      rows: 2,
+      detail: 'pasada final tras el cierre de 2 símbolo(s)',
+    });
+    expect(second).toMatchObject({ symbols: 0, rows: 0, detail: 'ningún mercado abierto' });
+  });
+
+  it('las divisas con cotización guardada del viernes no hacen pasada el fin de semana', async () => {
+    const { world, handler } = await setup(['EUR/USD'], new Date('2026-11-27T12:00:00Z'));
+    await handler.run(); // viernes, mercado abierto: queda guardada
+    world.provider.calls.getQuotes.length = 0;
+
+    world.setNow(new Date('2026-11-28T16:00:00Z'));
     const summary = await handler.run();
 
     expect(world.provider.calls.getQuotes).toEqual([]);
-    expect(summary).toMatchObject({ symbols: 0, rows: 0, detail: 'ningún mercado abierto' });
+    expect(summary.detail).toBe('ningún mercado abierto');
   });
 
   it('respeta el cambio de hora: a las 13:30 UTC de un lunes de marzo (EDT) ya hay sesión', async () => {
@@ -283,13 +309,73 @@ describe('QuotesPollHandler: pasada final tras el cierre', () => {
     expect(world.provider.calls.getQuotes).toEqual([['AAPL']]);
   });
 
-  it('si un símbolo nunca tuvo cotización no hay pasada final: lo hará el primer sondeo en sesión', async () => {
+  it('si un símbolo nunca tuvo cotización, con el mercado cerrado recibe la del último cierre (1 crédito)', async () => {
     const { world, handler } = await setup(['AAPL'], new Date('2026-11-30T23:00:00Z'));
 
     const summary = await handler.run();
 
-    expect(world.provider.calls.getQuotes).toEqual([]);
-    expect(summary.symbols).toBe(0);
+    expect(world.provider.calls.getQuotes).toEqual([['AAPL']]);
+    expect(summary).toMatchObject({ symbols: 1, rows: 1 });
+    expect(world.sink.symbols).toEqual(['AAPL']);
+  });
+
+  it('de madrugada (antes de la apertura) también: es la del cierre de ayer', async () => {
+    // martes 03:00 UTC = 22:00 del lunes en Lima: la bolsa lleva horas cerrada
+    const { world, handler } = await setup(['AAPL', 'MSFT'], new Date('2026-12-01T03:00:00Z'));
+
+    await handler.run();
+
+    expect(world.provider.calls.getQuotes).toEqual([['AAPL', 'MSFT']]);
+  });
+
+  it('sin cotización guardada la pasada sigue siendo UNA por cierre: no se repite aunque el proveedor no la devuelva', async () => {
+    const { world, handler } = await setup(['AAPL', 'MSFT'], new Date('2026-12-01T03:00:00Z'));
+    world.provider.getQuotes = async (symbols: string[]) => {
+      world.provider.calls.getQuotes.push([...symbols]);
+      return []; // el proveedor no devuelve ninguna
+    };
+
+    await handler.run();
+    await handler.run();
+    await handler.run({ staleOnly: true });
+
+    expect(world.provider.calls.getQuotes).toEqual([['AAPL', 'MSFT']]);
+    expect(world.logger.text('warn')).toContain('no devolvió 2 de 2 cotizaciones');
+  });
+
+  it('al día siguiente, tras otro cierre, vuelve a pedirla si seguía sin cotización', async () => {
+    const { world, handler } = await setup(['AAPL'], new Date('2026-12-01T03:00:00Z'));
+    world.provider.getQuotes = async (symbols: string[]) => {
+      world.provider.calls.getQuotes.push([...symbols]);
+      return [];
+    };
+
+    await handler.run();
+    world.setNow(new Date('2026-12-02T03:00:00Z'));
+    await handler.run();
+
+    expect(world.provider.calls.getQuotes).toEqual([['AAPL'], ['AAPL']]);
+  });
+
+  it('un ETF de EE.UU. y un par de divisas sin cotización, en fin de semana, también reciben la del cierre', async () => {
+    const { world, handler } = await setup(['SPY', 'USD/MXN'], new Date('2026-12-05T10:00:00Z'));
+
+    await handler.run();
+
+    expect(world.provider.calls.getQuotes).toEqual([['SPY', 'USD/MXN']]);
+  });
+
+  it('con la pasada de un símbolo recién seguido no se piden los que ya tienen la cotización del cierre', async () => {
+    const { world, handler } = await afterLastSessionPoll(['AAPL']);
+    world.setNow(new Date('2026-11-30T21:05:00Z'));
+    await handler.run(); // pasada final de AAPL
+    world.provider.calls.getQuotes.length = 0;
+    // MSFT pasa a seguirse con la bolsa cerrada: solo se pide ella.
+    world.instruments.seed([{ symbol: 'MSFT', isTracked: true }]);
+
+    await handler.run({ staleOnly: true });
+
+    expect(world.provider.calls.getQuotes).toEqual([['MSFT']]);
   });
 
   it('solo incluye los símbolos que la necesitan: los que ya tienen la de cierre se saltan', async () => {
@@ -449,16 +535,17 @@ describe('QuotesPollHandler con staleOnly (sondeo puntual del arranque)', () => 
     expect(summary).toMatchObject({ symbols: 0, rows: 0, detail: 'las cotizaciones están al día' });
   });
 
-  it('solo cuenta los símbolos con el mercado abierto: fuera de sesión no pide acciones sin cotización', async () => {
-    // sábado: solo la cripto está abierta
+  it('con el mercado cerrado también pide los que no tienen ninguna cotización (la del último cierre), una sola vez', async () => {
+    // sábado: solo la cripto está abierta, pero acciones y divisas sin cotización reciben la del viernes
     const { world, handler } = await setup(
       ['AAPL', 'EUR/USD', 'BTC/USD'],
       new Date('2026-11-28T16:00:00Z'),
     );
 
     await handler.run({ staleOnly: true });
+    await handler.run({ staleOnly: true });
 
-    expect(world.provider.calls.getQuotes).toEqual([['BTC/USD']]);
+    expect(world.provider.calls.getQuotes).toEqual([['AAPL', 'EUR/USD', 'BTC/USD']]);
   });
 
   it('nunca pide los ETF irlandeses, aunque no tengan cotización', async () => {

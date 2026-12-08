@@ -237,7 +237,9 @@ describe('PortfolioView: datos que faltan y precios simulados', () => {
 
     expect(screen.getByTestId('total-value').textContent).toContain('Sin dato');
     expect(screen.getByTestId('total-gain').textContent).toContain('Sin dato');
-    expect(screen.getByTestId('warnings-notice').textContent).toContain('Sin cotización de SAP');
+    expect(screen.getByTestId('warnings-notice').textContent).toContain(
+      'Sin cotización: SAP. No se puede calcular su valor ni sus ganancias.',
+    );
     const row = within(screen.getByRole('table', { name: 'Posiciones abiertas' }))
       .getAllByRole('row')
       .find((item) => item.getAttribute('data-symbol') === 'SAP')!;

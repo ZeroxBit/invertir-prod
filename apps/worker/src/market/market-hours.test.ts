@@ -241,10 +241,27 @@ describe('needsFinalQuotePass', () => {
     ).toBe(true);
   });
 
-  it('no toca si nunca se guardó ninguna cotización (lo hará el primer sondeo en sesión)', () => {
+  it('con el mercado cerrado y ninguna cotización guardada toca: recibe la del último cierre', () => {
+    // Un símbolo recién seguido, o tras `market-data:reset`, por la noche o en fin de semana.
+    for (const now of ['2026-11-30T22:00:00Z', '2026-12-01T03:00:00Z', '2026-12-05T12:00:00Z']) {
+      expect(needsFinalQuotePass({ kind: 'equity', lastWritten: null, at: at(now) })).toBe(true);
+    }
+  });
+
+  it('sin cotización guardada, la pasada sigue siendo UNA por cierre', () => {
+    const base = { kind: 'equity', lastWritten: null } as const;
+
     expect(
-      needsFinalQuotePass({ kind: 'equity', lastWritten: null, at: at('2026-11-30T22:00:00Z') }),
+      needsFinalQuotePass({ ...base, at: at('2026-12-01T03:00:00Z'), finalPassDoneFor: closeMs }),
     ).toBe(false);
+    // El cierre siguiente (martes 21:00 UTC) vuelve a pedirla si seguía sin cotización.
+    expect(
+      needsFinalQuotePass({
+        ...base,
+        at: at('2026-12-01T22:00:00Z'),
+        finalPassDoneFor: closeMs,
+      }),
+    ).toBe(true);
   });
 
   it('no toca si la última cotización guardada es del cierre o posterior', () => {
@@ -298,11 +315,37 @@ describe('needsFinalQuotePass', () => {
     ).toBe(false);
   });
 
-  it('las divisas y la cripto no tienen pasada final', () => {
-    for (const kind of ['forex', 'crypto'] as const) {
-      expect(needsFinalQuotePass({ kind, lastWritten: null, at: at('2026-11-28T12:00:00Z') })).toBe(
-        false,
-      );
-    }
+  it('las divisas solo la tienen si no hay ninguna cotización guardada y el mercado está cerrado', () => {
+    const weekend = at('2026-11-28T12:00:00Z'); // sábado
+    const saturdayCloseMs = Date.parse('2026-11-28T00:00:00Z');
+
+    expect(needsFinalQuotePass({ kind: 'forex', lastWritten: null, at: weekend })).toBe(true);
+    // Con una guardada (la del viernes) no hace falta, aunque sea anterior al cierre.
+    expect(
+      needsFinalQuotePass({
+        kind: 'forex',
+        lastWritten: at('2026-11-27T23:50:00Z'),
+        at: weekend,
+      }),
+    ).toBe(false);
+    // Una sola por cierre.
+    expect(
+      needsFinalQuotePass({
+        kind: 'forex',
+        lastWritten: null,
+        at: weekend,
+        finalPassDoneFor: saturdayCloseMs,
+      }),
+    ).toBe(false);
+    // Entre semana el mercado está abierto: el sondeo normal la da.
+    expect(
+      needsFinalQuotePass({ kind: 'forex', lastWritten: null, at: at('2026-11-30T12:00:00Z') }),
+    ).toBe(false);
+  });
+
+  it('la cripto no cierra nunca: no hay pasada final', () => {
+    expect(
+      needsFinalQuotePass({ kind: 'crypto', lastWritten: null, at: at('2026-11-28T12:00:00Z') }),
+    ).toBe(false);
   });
 });

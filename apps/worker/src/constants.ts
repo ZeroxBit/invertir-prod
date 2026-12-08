@@ -25,6 +25,17 @@ export interface JobData {
    * que `QUOTE_POLL_INTERVAL_SECONDS`. Es el sondeo puntual del arranque.
    */
   staleOnly?: boolean;
+  /**
+   * Solo en `daily-sync` de irlandeses: pide únicamente estos símbolos (el arranque y los símbolos
+   * recién seguidos piden los que no tienen cotización de hoy; sin lista, todos los seguidos).
+   */
+  symbols?: string[];
+  /**
+   * Solo en `daily-sync` de irlandeses: intenta también los ETF a los que `HistoryRetryGuard` frena
+   * tras fallos recientes. Solo la ejecución programada de las 07:00 UTC lo lleva: un ETF que falla
+   * se reintenta una vez al día, no en cada arranque (Alpha Vantage da 25 peticiones diarias).
+   */
+  force?: boolean;
 }
 
 /** Clave de Redis con el último latido del worker (ISO 8601). La API la leerá más adelante. */
@@ -33,6 +44,9 @@ export const HEARTBEAT_KEY = 'worker:heartbeat';
 export const HEARTBEAT_INTERVAL_MS = 30_000;
 /** Vida del latido en Redis: si el worker muere, la clave caduca a los 2 minutos. */
 export const HEARTBEAT_TTL_SECONDS = 120;
+
+/** Cuánto espera como máximo el apagado a borrar el latido: con Redis caído no se retrasa. */
+export const HEARTBEAT_CLEANUP_TIMEOUT_MS = 1_000;
 
 /** Vida de `quote:<símbolo>` en Redis (2 días). */
 export const QUOTE_TTL_SECONDS = 172_800;
@@ -72,6 +86,7 @@ export const ALERT_STORE = Symbol('ALERT_STORE');
 export const ALERT_EVALUATOR = Symbol('ALERT_EVALUATOR');
 export const TRACKING_STATE = Symbol('TRACKING_STATE');
 export const DAILY_SYNC_MARKER = Symbol('DAILY_SYNC_MARKER');
+export const CATALOG_KIND_STORE = Symbol('CATALOG_KIND_STORE');
 
 // ---------------------------------------------------------------------------------------------
 // Fundamentales (Fase 4)

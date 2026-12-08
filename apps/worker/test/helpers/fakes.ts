@@ -33,6 +33,7 @@ import type {
 } from '../../src/db/ports';
 import { toCandleRows, type CandleInterval } from '../../src/db/sql';
 import type { DailySyncScope, JobData, JobName } from '../../src/constants';
+import type { CatalogKindStore } from '../../src/data-kind/catalog-kind';
 import type { DataKind } from '../../src/data-kind/data-kind';
 import type { DailySyncMarker } from '../../src/jobs/daily-sync-marker';
 import type { JobQueuePort } from '../../src/jobs/queue-port';
@@ -367,6 +368,18 @@ export class SpyProvider implements MarketDataProvider {
   emptyCandles = new Set<string>();
   /** Error que lanzará `getQuotes` (todos los símbolos). */
   quotesError: Error | undefined;
+  /** Símbolos que `getQuotes` omite en lo que devuelve (el proveedor falló para ellos y siguió con el resto). */
+  omittedQuotes = new Set<string>();
+  /**
+   * Error de `getQuotes` por símbolo, como el adaptador de Alpha Vantage: si TODOS los símbolos pedidos
+   * fallan lanza el error del primero (con uno solo, el suyo); si fallan algunos, los omite.
+   */
+  quoteErrors = new Map<string, Error>();
+  /**
+   * Tras `calls` llamadas a `getQuotes` (contando las que ya hizo), las siguientes lanzan `error`: el
+   * cupo diario o el límite de frecuencia que se acaban a mitad de una consulta.
+   */
+  quotesFailAfter: { calls: number; error: Error } | undefined;
 
   constructor(
     private readonly inner: MarketDataProvider | MockMarketDataProvider,
@@ -386,7 +399,17 @@ export class SpyProvider implements MarketDataProvider {
   async getQuotes(symbols: string[]): Promise<Quote[]> {
     this.calls.getQuotes.push([...symbols]);
     if (this.quotesError) throw this.quotesError;
-    return this.inner.getQuotes(symbols);
+    if (this.quotesFailAfter && this.calls.getQuotes.length > this.quotesFailAfter.calls) {
+      throw this.quotesFailAfter.error;
+    }
+    const failing = symbols.filter((symbol) => this.quoteErrors.has(symbol));
+    if (failing.length > 0 && failing.length === symbols.length) {
+      throw this.quoteErrors.get(failing[0] as string);
+    }
+    const quotes = await this.inner.getQuotes(
+      symbols.filter((symbol) => !failing.includes(symbol)),
+    );
+    return quotes.filter((quote) => !this.omittedQuotes.has(quote.symbol));
   }
 
   async getCandles(
@@ -512,6 +535,10 @@ export class FakeHistoryRetryGuard implements HistoryRetryGuard {
     );
   }
 
+  async recordSuccess(symbol: string): Promise<void> {
+    this.failures.delete(symbol);
+  }
+
   /** Pasan las 24 h: se olvidan los fallos. */
   expire(): void {
     this.failures.clear();
@@ -538,6 +565,22 @@ export class FakeDailySyncMarker implements DailySyncMarker {
   }
 }
 
+/** `CatalogKindStore` en memoria: con qué tipo de datos terminó bien la última sincronización de catálogo. */
+export class FakeCatalogKindStore implements CatalogKindStore {
+  constructor(public kind: DataKind | undefined = undefined) {}
+  /** Cada llamada a `record`, en orden. */
+  readonly recorded: DataKind[] = [];
+
+  async lastKind(): Promise<DataKind | undefined> {
+    return this.kind;
+  }
+
+  async record(kind: DataKind): Promise<void> {
+    this.recorded.push(kind);
+    this.kind = kind;
+  }
+}
+
 /** `AlertStore` en memoria: los símbolos con alerta activa que se le asignen. */
 export class FakeAlertStore implements AlertStore {
   symbols: string[] = [];
@@ -548,6 +591,9 @@ export class FakeAlertStore implements AlertStore {
     return [...this.symbols];
   }
 }
+
+/** Última evaluación de una alerta ya observada: anterior a cualquier cotización de los tests. */
+export const OBSERVED_EARLIER = new Date('2026-11-27T00:00:00.000Z');
 
 /** Una alerta del almacén falso, con sus campos de estado. */
 export interface FakeAlertRow {
@@ -594,7 +640,12 @@ export class FakeAlertEvaluationStore implements AlertEvaluationStore {
 
   constructor(private readonly instruments: FakeInstrumentStore) {}
 
-  /** Añade una alerta activa y armada (salvo que se diga otra cosa) y devuelve su id. */
+  /**
+   * Añade una alerta activa y armada (salvo que se diga otra cosa) y devuelve su id. Por defecto ya
+   * se observó antes (`lastEvaluatedAt` = {@link OBSERVED_EARLIER}, como la deja la API si al crearla
+   * había cotización), así que dispara con la primera cotización nueva que cumpla. Para una alerta
+   * que nunca se ha observado, pasar `lastEvaluatedAt: null`.
+   */
   add(
     symbol: string,
     condition: AlertCondition,
@@ -608,7 +659,7 @@ export class FakeAlertEvaluationStore implements AlertEvaluationStore {
       status: 'active',
       armed: true,
       armedAfterSession: null,
-      lastEvaluatedAt: null,
+      lastEvaluatedAt: OBSERVED_EARLIER,
       lastValue: null,
       triggeredAt: null,
       triggeredValue: null,

@@ -185,6 +185,49 @@ describe('arranque completo del worker', () => {
     }
   });
 
+  it('anota en app_settings con qué datos se sincronizó el catálogo: mismo tipo no lo repite; otro tipo, sí', async () => {
+    const setting = async () =>
+      (await prisma.appSetting.findUnique({ where: { key: 'catalog_data_kind' } }))?.value;
+    expect(await waitFor('catalog_data_kind', async () => (await setting()) ?? undefined)).toBe(
+      'mock',
+    );
+    const startup = app.get(JobsStartup, { strict: false });
+    const queue = app.get<JobQueuePort>(JOB_QUEUE_PORT, { strict: false });
+    const add = vi.spyOn(queue, 'add');
+    const catalogJobs = () => add.mock.calls.filter(([name]) => name === 'catalog-sync');
+    try {
+      await startup.run();
+      expect(catalogJobs()).toHaveLength(0); // catálogo reciente y del mismo tipo
+
+      // Un catálogo de datos reales con el worker en modo mock (o a la inversa) se da por caducado.
+      await prisma.appSetting.update({
+        where: { key: 'catalog_data_kind' },
+        data: { value: 'real' },
+      });
+      await startup.run();
+      expect(catalogJobs()).toHaveLength(1);
+      // El job encolado lo ejecuta el worker y deja el registro en el tipo actual.
+      expect(
+        await waitFor('catalog_data_kind', async () => {
+          const value = await setting();
+          return value === 'mock' ? value : undefined;
+        }),
+      ).toBe('mock');
+
+      // Sin registro (instalación anterior): se sincroniza una vez.
+      add.mockClear();
+      await prisma.appSetting.delete({ where: { key: 'catalog_data_kind' } });
+      await startup.run();
+      expect(catalogJobs()).toHaveLength(1);
+      await waitFor('catalog_data_kind', async () => (await setting()) ?? undefined);
+      add.mockClear();
+      await startup.run();
+      expect(catalogJobs()).toHaveLength(0);
+    } finally {
+      add.mockRestore();
+    }
+  });
+
   it('se apaga limpiamente: cierra Redis y no deja el job en curso a medias', async () => {
     const client = app.get<Redis>(REDIS_CLIENT, { strict: false });
     expect(client.status).toBe('ready');
@@ -194,6 +237,11 @@ describe('arranque completo del worker', () => {
 
     expect(Date.now() - started).toBeLessThan(20_000);
     expect(client.status).toBe('end');
+    // El latido se borra al apagar (si no, `market-data:reset` creería que el worker sigue en marcha) y
+    // nada lo vuelve a escribir.
+    expect(await redis.exists('worker:heartbeat', 'worker:quote-interval-seconds')).toBe(0);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(await redis.exists('worker:heartbeat', 'worker:quote-interval-seconds')).toBe(0);
     const active = await count(`SELECT count(*)::int AS n FROM instruments`);
     expect(active).toBeGreaterThan(0);
   });

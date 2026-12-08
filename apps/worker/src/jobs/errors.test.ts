@@ -2,7 +2,7 @@ import { MarketDataError, type MarketDataErrorCode } from '@invertir/market-data
 import { UnrecoverableError } from 'bullmq';
 import { describe, expect, it } from 'vitest';
 
-import { classifyError, describeError, toJobError } from './errors';
+import { blamesSymbol, classifyError, describeError, isRateLimit, toJobError } from './errors';
 
 const error = (code: MarketDataErrorCode, options?: { retryable?: boolean }) =>
   new MarketDataError(code, `fallo ${code}`, options);
@@ -100,5 +100,23 @@ describe('describeError', () => {
 
   it('no revela nada de un valor desconocido', () => {
     expect(describeError({ apiKey: 'ABC' })).toBe('error desconocido');
+  });
+});
+
+describe('blamesSymbol e isRateLimit (qué fallos suman al freno de reintentos)', () => {
+  it('rate_limit, budget_exhausted y auth no son culpa del símbolo', () => {
+    for (const code of ['rate_limit', 'budget_exhausted', 'auth'] as const) {
+      expect(blamesSymbol(error(code))).toBe(false);
+    }
+    expect(isRateLimit(error('rate_limit'))).toBe(true);
+    expect(isRateLimit(error('network'))).toBe(false);
+  });
+
+  it('los fallos propios del símbolo y los transitorios sí cuentan', () => {
+    for (const code of ['not_found', 'plan', 'bad_request', 'network'] as const) {
+      expect(blamesSymbol(error(code))).toBe(true);
+    }
+    expect(blamesSymbol(error('provider', { retryable: true }))).toBe(true);
+    expect(blamesSymbol(new Error('caída de la BD'))).toBe(true);
   });
 });

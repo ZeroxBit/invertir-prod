@@ -6,6 +6,12 @@ import type { AlertArming, AlertObservation } from './types';
 export interface AlertEvaluationInput extends AlertArming {
   /** Condición de la alerta. */
   condition: AlertCondition;
+  /**
+   * `true` si la alerta nunca se ha observado (al crearla o reactivarla no había datos): su primera
+   * observación decide el estado inicial, igual que al crearla, y no puede dispararla. Si se omite,
+   * es `false`.
+   */
+  neverObserved?: boolean;
 }
 
 /** Resultado de evaluar una alerta: su nuevo estado de armado y si se dispara. */
@@ -39,6 +45,10 @@ export function initialArming(
  * Evalúa una alerta con una observación nueva (la máquina de estados):
  *
  * - Sin observación: nada cambia.
+ * - Alerta que nunca se había observado (`neverObserved`): su primera observación fija el estado
+ *   inicial con {@link initialArming} (armada si no se cumple, en espera si ya se cumple) y NUNCA
+ *   dispara: la alerta avisa al cruzarse la condición, no por estar ya cumplida cuando llegan los
+ *   primeros datos. Desde la segunda observación rige lo de abajo.
  * - Armada y la condición se cumple: se dispara (`trigger`). El estado de armado no cambia: la alerta
  *   pasa a `triggered` y no se vuelve a evaluar hasta que se reactive.
  * - Armada y no se cumple: nada cambia.
@@ -55,6 +65,10 @@ export function evaluateAlert(
 ): AlertEvaluation {
   const { condition, armed, armedAfterSession } = alert;
   if (observation === null) return { armed, armedAfterSession, trigger: false };
+
+  if (alert.neverObserved === true) {
+    return { ...initialArming(condition, observation, sessionDate), trigger: false };
+  }
 
   if (armed) {
     return { armed, armedAfterSession, trigger: observation.met };
