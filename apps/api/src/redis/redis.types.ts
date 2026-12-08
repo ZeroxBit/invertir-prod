@@ -9,6 +9,9 @@ export interface RedisCommands {
   mget(...keys: string[]): Promise<Array<string | null>>;
 }
 
+/** Da el nombre real de un canal pub/sub en la base de datos de la conexión (ver `REDIS_CHANNEL_NAME`). */
+export type ChannelName = (channel: string) => string;
+
 /** Parte de ioredis que usa la suscripción a canales. */
 export interface RedisSubscriber {
   subscribe(...channels: string[]): Promise<unknown>;

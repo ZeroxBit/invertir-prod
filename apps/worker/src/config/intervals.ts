@@ -38,6 +38,8 @@ export function readCreditLimits(env: Readonly<Record<string, string | undefined
 export interface ChooseIntervalsInput extends CreditLimits {
   /** Símbolos seguidos (los ETF irlandeses no cuentan: no gastan créditos de Twelve Data). */
   symbols: readonly string[];
+  /** Pares de divisas solo con vela diaria: 1 crédito al día cada uno, sin depender de los intervalos. */
+  dailyOnlySymbols?: readonly string[];
   /** Intervalo mínimo de cotizaciones: `QUOTE_POLL_INTERVAL_SECONDS` o 900 por defecto. */
   minQuoteSeconds: number;
   /** Intervalo mínimo del intradía: `INTRADAY_SYNC_INTERVAL_SECONDS` o 3600 por defecto. */
@@ -82,6 +84,7 @@ export function chooseIntervals(input: ChooseIntervalsInput): ChosenIntervals {
   const estimate = (quoteSeconds: number, intradaySeconds: number) =>
     estimateTwelveDataBudget({
       symbols: input.symbols,
+      dailyOnlySymbols: input.dailyOnlySymbols ?? [],
       quotePollIntervalSeconds: quoteSeconds,
       intradaySyncIntervalSeconds: intradaySeconds,
       creditsPerMinute: input.creditsPerMinute,

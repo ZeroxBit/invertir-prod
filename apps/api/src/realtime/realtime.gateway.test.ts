@@ -1,4 +1,9 @@
-import { MAX_SYMBOLS_PER_REQUEST, MAX_WS_SUBSCRIPTIONS, type Quote } from '@invertir/shared';
+import {
+  MAX_SYMBOLS_PER_REQUEST,
+  MAX_WS_SUBSCRIPTIONS,
+  type NotificationItem,
+  type Quote,
+} from '@invertir/shared';
 import { Logger } from '@nestjs/common';
 import type { Socket } from 'socket.io';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -325,5 +330,43 @@ describe('RealtimeGateway.broadcastQuote', () => {
     const gateway = new RealtimeGateway({ status: 'ready' } as RedisCommands);
 
     expect(() => gateway.broadcastQuote(quote('AAPL'))).not.toThrow();
+  });
+});
+
+describe('RealtimeGateway.broadcastNotification', () => {
+  const notification: NotificationItem = {
+    id: 5,
+    alertId: 2,
+    data: {
+      condition: { kind: 'price', direction: 'above', threshold: '200' },
+      symbol: 'AAPL',
+      name: 'Apple Inc.',
+      currency: 'USD',
+      value: 201.5,
+      reference: null,
+      price: 201.5,
+      quotedAt: '2026-12-01T15:00:00.000Z',
+    },
+    simulated: false,
+    createdAt: '2026-12-01T15:00:01.000Z',
+    readAt: null,
+  };
+
+  it('emite el aviso a TODOS los clientes conectados, no a una sala', () => {
+    const { gateway, to } = createGateway();
+    const emit = vi.fn();
+    gateway.server = { emit, to } as never;
+
+    gateway.broadcastNotification(notification);
+
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith('notification', notification);
+    expect(to).not.toHaveBeenCalled();
+  });
+
+  it('no falla si el servidor de Socket.IO todavía no está listo', () => {
+    const gateway = new RealtimeGateway({ status: 'ready' } as RedisCommands);
+
+    expect(() => gateway.broadcastNotification(notification)).not.toThrow();
   });
 });

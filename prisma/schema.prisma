@@ -68,6 +68,12 @@ model Instrument {
   analystRecommendations AnalystRecommendation[]
   fundamentalsStatus     FundamentalsStatus?
 
+  // Portafolio y alertas (Fase 5), sin usuario. Las operaciones PROTEGEN al instrumento: no se puede
+  // borrar uno que tenga operaciones (`onDelete: Restrict` en `Transaction`).
+  transactions  Transaction[]
+  alerts        Alert[]
+  notifications Notification[]
+
   // Búsqueda por similitud (pg_trgm) en `GET /instruments/search`.
   @@index([symbol(ops: raw("gin_trgm_ops"))], type: Gin, map: "instruments_symbol_trgm_idx")
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "instruments_name_trgm_idx")
@@ -285,4 +291,148 @@ model FundamentalsStatus {
   instrument       Instrument        @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
 
   @@map("fundamentals_status")
+}
+
+/// Tipo de operación del portafolio. Debe coincidir con `TRANSACTION_TYPES` de `@invertir/shared`.
+enum TransactionType {
+  buy
+  sell
+  dividend
+  split
+
+  @@map("transaction_type")
+}
+
+/// Qué mide una alerta. Debe coincidir con `ALERT_KINDS` de `@invertir/shared`.
+enum AlertKind {
+  price
+  change_percent
+  rsi
+  sma
+
+  @@map("alert_kind")
+}
+
+/// Dirección de una alerta: se dispara al pasar por encima o por debajo del umbral.
+enum AlertDirection {
+  above
+  below
+
+  @@map("alert_direction")
+}
+
+/// Estado de una alerta. Debe coincidir con `ALERT_STATUSES` de `@invertir/shared`.
+enum AlertStatus {
+  active
+  paused
+  triggered
+
+  @@map("alert_status")
+}
+
+/// Operación del portafolio (compra, venta, dividendo o split). Es la fuente de verdad: las posiciones
+/// y las ganancias se calculan siempre a partir de ellas y nunca se guardan. Sin usuario (proyecto
+/// local y de un solo usuario; con la autenticación se asociarán a la cuenta).
+///
+/// Qué campos lleva cada tipo lo garantizan los CHECK de la migración `portfolio_alerts`:
+/// - `buy` y `sell`: `quantity` > 0 y `price` >= 0; sin `amount` ni split.
+/// - `dividend`: `amount` > 0; sin `quantity`, `price` ni split.
+/// - `split`: `splitFrom` y `splitTo` > 0 y distintos; sin `quantity`, `price` ni `amount`, y `fee` = 0.
+model Transaction {
+  id           Int             @id @default(autoincrement())
+  /// Borrar un instrumento no puede llevarse operaciones del usuario: `Restrict`.
+  instrumentId Int             @map("instrument_id")
+  type         TransactionType
+  /// Fecha de la operación (día de calendario, sin hora; no puede ser futura).
+  tradeDate    DateTime        @map("trade_date") @db.Date
+  /// Número de acciones, ETF o monedas (compra y venta).
+  quantity     Decimal?        @db.Decimal(24, 10)
+  /// Precio por unidad, en la divisa del instrumento (compra y venta).
+  price        Decimal?        @db.Decimal(20, 8)
+  /// Dividendo: total bruto recibido, en la divisa del instrumento.
+  amount       Decimal?        @db.Decimal(20, 8)
+  /// Comisión (compra y venta) o retención (dividendo), en la divisa del instrumento.
+  fee          Decimal         @default(0) @db.Decimal(20, 8)
+  /// Split de `splitFrom` a `splitTo` acciones (por ejemplo, 1 a 4: `splitFrom` 1 y `splitTo` 4).
+  splitFrom    Int?            @map("split_from")
+  splitTo      Int?            @map("split_to")
+  /// Dólares por 1 unidad de la divisa PRINCIPAL del instrumento (por 1 GBP aunque cotice en GBX).
+  /// `null` = automático (cierre diario del par en la fecha de la operación).
+  fxRate       Decimal?        @map("fx_rate") @db.Decimal(20, 10)
+  note         String?         @db.VarChar(500)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  instrument   Instrument      @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+
+  @@index([instrumentId, tradeDate])
+  @@index([tradeDate])
+  @@map("transactions")
+}
+
+/// Alerta sobre un instrumento. Se evalúa con cada cotización nueva (en el worker), se dispara al
+/// cruzar el umbral y una sola vez; después se puede reactivar.
+///
+/// Los CHECK de la migración `portfolio_alerts` garantizan la coherencia de `kind`, `threshold` y
+/// `period`:
+/// - `price`: `threshold` > 0, sin `period`.
+/// - `change_percent`: `threshold` con signo (`above` > 0 y `below` < 0), sin `period`.
+/// - `rsi`: `threshold` entre 0 y 100 (exclusivos) y `period` 14.
+/// - `sma`: sin `threshold` y `period` de 20, 50, 100 o 200.
+model Alert {
+  id                Int            @id @default(autoincrement())
+  instrumentId      Int            @map("instrument_id")
+  kind              AlertKind
+  direction         AlertDirection
+  /// Precio, porcentaje (con signo) o nivel de RSI. Nulo en `sma`.
+  threshold         Decimal?       @db.Decimal(20, 8)
+  /// Periodo del indicador: 20, 50, 100 o 200 sesiones (`sma`) o 14 (`rsi`). Nulo en el resto.
+  period            Int?
+  status            AlertStatus    @default(active)
+  /// `false` si la condición ya se cumplía al crear o reactivar la alerta: espera a que deje de
+  /// cumplirse y solo entonces se arma.
+  armed             Boolean        @default(true)
+  /// Solo `change_percent` sin armar: se rearma con una cotización de una sesión POSTERIOR a esta
+  /// fecha (día de calendario de la sesión).
+  armedAfterSession DateTime?      @map("armed_after_session") @db.Date
+  note              String?        @db.VarChar(200)
+  /// Último valor observado de la condición (precio, % del día, RSI o precio de la media...).
+  lastValue         Float?         @map("last_value")
+  /// Hora (`updatedAt`) de la última COTIZACIÓN observada, no la del reloj en que se evaluó; es null si
+  /// aún no se ha observado ninguna. Se fija siempre junto con `lastValue`. El worker descarta toda
+  /// cotización con `updatedAt` menor o igual a este valor.
+  lastEvaluatedAt   DateTime?      @map("last_evaluated_at") @db.Timestamptz(3)
+  triggeredAt       DateTime?      @map("triggered_at") @db.Timestamptz(3)
+  /// Valor observado en el momento del disparo.
+  triggeredValue    Float?         @map("triggered_value")
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  instrument        Instrument     @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  notifications Notification[]
+
+  @@index([instrumentId, status])
+  @@map("alerts")
+}
+
+/// Aviso generado por el disparo de una alerta (la campana de la cabecera).
+model Notification {
+  id           Int        @id @default(autoincrement())
+  /// La alerta que lo generó; se conserva el aviso si la alerta se borra (`SetNull`).
+  alertId      Int?       @map("alert_id")
+  instrumentId Int        @map("instrument_id")
+  /// Instantánea del disparo (forma `AlertNotificationData` de `@invertir/shared`): la condición,
+  /// el valor y el precio en ese momento, para que el aviso no dependa de la alerta.
+  data         Json
+  /// `true` si el precio era simulado (datos del mock): las cifras no son reales.
+  simulated    Boolean    @default(false)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt       DateTime?  @map("read_at") @db.Timestamptz(3)
+  alert        Alert?     @relation(fields: [alertId], references: [id], onDelete: SetNull)
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  // Contar y marcar las no leídas. Un índice parcial (`WHERE read_at IS NULL`) sería lo ideal, pero
+  // Prisma 6 lo ve como deriva en cada `migrate dev`; este es normal.
+  @@index([readAt])
+  @@map("notifications")
 }

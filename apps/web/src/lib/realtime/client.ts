@@ -4,12 +4,14 @@ import {
   WS_NAMESPACE,
   isValidSymbol,
   normalizeSymbol,
+  type NotificationItem,
   type Quote,
   type SubscribePayload,
   type WsErrorPayload,
 } from '@invertir/shared';
 import { io } from 'socket.io-client';
 import { getApiBaseUrl } from '../api/client';
+import { isNotificationItem } from './notifications';
 import { isQuote, shouldReplaceQuote } from './quotes';
 
 /**
@@ -69,7 +71,8 @@ function sameQuotes(
 }
 
 /**
- * Cliente de tiempo real: UNA conexión Socket.IO para toda la web, con las cotizaciones recibidas.
+ * Cliente de tiempo real: UNA conexión Socket.IO para toda la web, con las cotizaciones recibidas y
+ * los avisos de alertas (`notification`, que el servidor envía a todos sin suscripción previa).
  *
  * - **Perezoso**: no abre el socket hasta la primera suscripción (o hasta que alguien mira el
  *   estado), y nunca en el servidor.
@@ -94,6 +97,7 @@ export class RealtimeClient {
   private readonly serverSubscribed = new Set<string>();
   private readonly quoteListeners = new Set<() => void>();
   private readonly statusListeners = new Set<() => void>();
+  private readonly notificationListeners = new Set<(item: NotificationItem) => void>();
   private syncScheduled = false;
 
   constructor(private readonly options: RealtimeClientOptions) {}
@@ -110,6 +114,19 @@ export class RealtimeClient {
     this.statusListeners.add(listener);
     return () => {
       this.statusListeners.delete(listener);
+    };
+  };
+
+  /**
+   * Avisa de cada aviso de alerta (`notification`) que llega por el WebSocket. No hace falta
+   * suscribirse a nada en el servidor. Abre la conexión si aún no estaba abierta y devuelve la
+   * función que deja de escuchar.
+   */
+  subscribeNotifications = (listener: (item: NotificationItem) => void): (() => void) => {
+    this.connect();
+    this.notificationListeners.add(listener);
+    return () => {
+      this.notificationListeners.delete(listener);
     };
   };
 
@@ -135,6 +152,7 @@ export class RealtimeClient {
     });
     socket.on('connect_error', () => this.setStatus('offline'));
     socket.on(WS_EVENTS.quote, (quote) => this.ingestQuote(quote));
+    socket.on(WS_EVENTS.notification, (item) => this.ingestNotification(item));
     socket.on(WS_EVENTS.error, (error) => {
       console.warn('Tiempo real: el servidor rechazó un mensaje', error);
     });
@@ -205,6 +223,12 @@ export class RealtimeClient {
     for (const listener of [...this.quoteListeners]) listener();
   }
 
+  /** Procesa un aviso recibido y lo reparte a los oyentes; ignora lo que no tiene su forma. */
+  ingestNotification(value: unknown): void {
+    if (!isNotificationItem(value)) return;
+    for (const listener of [...this.notificationListeners]) listener(value);
+  }
+
   /** Cierra la conexión y olvida suscripciones y cotizaciones (para tests y limpieza). */
   dispose(): void {
     this.socket?.disconnect();
@@ -216,6 +240,7 @@ export class RealtimeClient {
     this.status = 'connecting';
     this.quoteListeners.clear();
     this.statusListeners.clear();
+    this.notificationListeners.clear();
   }
 
   private setStatus(status: RealtimeStatus): void {

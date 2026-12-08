@@ -97,7 +97,7 @@ interface Period {
 /**
  * Proveedor de datos sintético para desarrollar y probar sin gastar créditos de API.
  *
- * - **Catálogo fijo** de 22 instrumentos de EE.UU. (acciones, ETF, dos pares de divisas y dos
+ * - **Catálogo fijo** de 23 instrumentos de EE.UU. (acciones, ETF, tres pares de divisas y dos
  *   criptomonedas).
  * - **Determinista**: el mismo (símbolo, instante) da siempre el mismo precio. Ver
  *   {@link PriceModel}.

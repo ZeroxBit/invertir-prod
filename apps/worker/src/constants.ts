@@ -57,6 +57,7 @@ export const CATALOG_MIN_RATIO = 0.5;
 /** Tokens de inyección de dependencias. */
 export const WORKER_CONFIG = Symbol('WORKER_CONFIG');
 export const REDIS_CLIENT = Symbol('REDIS_CLIENT');
+export const REDIS_CHANNELS = Symbol('REDIS_CHANNELS');
 export const MARKET_DATA_PROVIDER = Symbol('MARKET_DATA_PROVIDER');
 export const JOB_RUNNER = Symbol('JOB_RUNNER');
 export const JOB_QUEUE_PORT = Symbol('JOB_QUEUE_PORT');
@@ -66,7 +67,11 @@ export const INSTRUMENT_STORE = Symbol('INSTRUMENT_STORE');
 export const CANDLE_STORE = Symbol('CANDLE_STORE');
 export const QUOTE_STORE = Symbol('QUOTE_STORE');
 export const FAVORITE_STORE = Symbol('FAVORITE_STORE');
+export const PORTFOLIO_STORE = Symbol('PORTFOLIO_STORE');
+export const ALERT_STORE = Symbol('ALERT_STORE');
+export const ALERT_EVALUATOR = Symbol('ALERT_EVALUATOR');
 export const TRACKING_STATE = Symbol('TRACKING_STATE');
+export const DAILY_SYNC_MARKER = Symbol('DAILY_SYNC_MARKER');
 
 // ---------------------------------------------------------------------------------------------
 // Fundamentales (Fase 4)

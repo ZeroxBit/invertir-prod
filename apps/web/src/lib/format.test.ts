@@ -22,11 +22,11 @@ describe('formatPrice', () => {
     expect(formatPrice(1234.5, 'MXN')).toBe('$1,234.50');
   });
 
-  it('muestra GBX (peniques) como número y " GBp", sin pasar por Intl', () => {
+  it('muestra GBX (peniques) como número y " GBX", sin pasar por Intl', () => {
     expect(formatPrice(61531.5, 'GBX', { type: 'etf', symbol: 'CSPX.L' })).toBe(
-      `61,531.50${NBSP}GBp`,
+      `61,531.50${NBSP}GBX`,
     );
-    expect(formatPrice(54.2, 'GBp')).toBe(`54.20${NBSP}GBp`);
+    expect(formatPrice(54.2, 'GBp')).toBe(`54.20${NBSP}GBX`);
   });
 
   it('muestra las divisas sin divisa y con 5 decimales por debajo de 10 y 4 desde 10', () => {
@@ -154,20 +154,30 @@ describe('fechas', () => {
     expect(formatSessionDate('2026-11-30T00:00:00Z')).toBe('30 nov 2026');
   });
 
-  it('formatDateTime usa por defecto la hora de Ciudad de México, en 24 horas', () => {
-    expect(formatDateTime('2026-11-30T20:35:00Z')).toBe('30 nov 2026, 14:35');
-  });
-
-  it('formatDateTime admite otra zona y mostrarla', () => {
-    expect(formatDateTime('2026-11-30T20:35:00Z', { timeZone: 'UTC' })).toBe('30 nov 2026, 20:35');
-    expect(formatDateTime('2026-11-30T20:35:00Z', { timeZone: 'UTC', showTimeZone: true })).toBe(
+  it('formatDateTime usa por defecto UTC (no una zona "local" fija), en 24 horas', () => {
+    expect(formatDateTime('2026-11-30T20:35:00Z')).toBe('30 nov 2026, 20:35');
+    expect(formatDateTime('2026-11-30T20:35:00Z', { showTimeZone: true })).toBe(
       '30 nov 2026, 20:35 UTC',
     );
   });
 
+  it('formatDateTime admite otra zona y mostrarla', () => {
+    expect(formatDateTime('2026-11-30T20:35:00Z', { timeZone: 'America/Mexico_City' })).toBe(
+      '30 nov 2026, 14:35',
+    );
+    expect(
+      formatDateTime('2026-11-30T20:35:00Z', {
+        timeZone: 'America/Mexico_City',
+        showTimeZone: true,
+      }),
+    ).toBe('30 nov 2026, 14:35 GMT-6');
+  });
+
   it('formatTime muestra solo la hora', () => {
-    expect(formatTime('2026-11-30T20:35:00Z')).toBe('14:35');
-    expect(formatTime(Date.UTC(2026, 10, 30, 20, 35) / 1000, { timeZone: 'UTC' })).toBe('20:35');
+    expect(formatTime('2026-11-30T20:35:00Z')).toBe('20:35');
+    expect(
+      formatTime(Date.UTC(2026, 10, 30, 20, 35) / 1000, { timeZone: 'America/Mexico_City' }),
+    ).toBe('14:35');
   });
 
   it('una fecha inválida muestra una raya', () => {

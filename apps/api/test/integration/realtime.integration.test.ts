@@ -21,6 +21,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { testChannel } from './harness';
 import { assertTestDatabase } from './seed';
 import { TEST_REDIS_DB, TEST_REDIS_URL } from './test-db';
 
@@ -101,7 +102,7 @@ describe('Tiempo real (integración: API real + Socket.IO + Redis)', () => {
     client.socket.emitWithAck(WS_EVENTS.unsubscribe, { symbols }) as Promise<
       SubscribePayload | WsErrorPayload
     >;
-  const publish = (message: string) => redis.publish(QUOTES_CHANNEL, message);
+  const publish = (message: string) => redis.publish(testChannel(QUOTES_CHANNEL), message);
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();

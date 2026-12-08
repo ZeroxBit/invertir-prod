@@ -2,7 +2,8 @@ import { QUOTES_CHANNEL, type Quote } from '@invertir/shared';
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { RedisSubscriber } from '../redis/redis.types';
+import { createChannelNamer } from '../redis/redis-channel';
+import type { ChannelName, RedisSubscriber } from '../redis/redis.types';
 import { QuoteFeedService } from './quote-feed.service';
 import type { RealtimeGateway } from './realtime.gateway';
 
@@ -18,7 +19,15 @@ const QUOTE: Quote = {
   updatedAt: '2026-12-01T15:00:00.000Z',
 };
 
-function setup(subscribe: () => Promise<unknown> = () => Promise.resolve(1)) {
+/** Nombre de canales en el índice 0 (el de desarrollo): los nombres de siempre. */
+const DB_0 = createChannelNamer({});
+/** Nombre de canales en el índice 2 (el de los tests de integración de la API). */
+const DB_2 = createChannelNamer({ options: { db: 2 } });
+
+function setup(
+  subscribe: () => Promise<unknown> = () => Promise.resolve(1),
+  channelName: ChannelName = DB_0,
+) {
   const listeners: Array<(channel: string, message: string) => void> = [];
   const subscriber: RedisSubscriber = {
     subscribe: vi.fn(subscribe),
@@ -27,9 +36,11 @@ function setup(subscribe: () => Promise<unknown> = () => Promise.resolve(1)) {
     }),
   };
   const broadcastQuote = vi.fn();
-  const service = new QuoteFeedService(subscriber, {
-    broadcastQuote,
-  } as unknown as RealtimeGateway);
+  const service = new QuoteFeedService(
+    subscriber,
+    { broadcastQuote } as unknown as RealtimeGateway,
+    channelName,
+  );
   const emit = (channel: string, message: string) => {
     for (const listener of listeners) listener(channel, message);
   };
@@ -56,6 +67,41 @@ describe('QuoteFeedService', () => {
     expect(subscriber.subscribe).toHaveBeenCalledWith(QUOTES_CHANNEL);
     expect(QUOTES_CHANNEL).toBe('quotes');
     expect(subscriber.on).toHaveBeenCalledWith('message', expect.any(Function));
+  });
+
+  describe('en otro índice de base de datos (el 2, el de los tests de integración)', () => {
+    it('se suscribe al canal con su sufijo y no al de siempre', () => {
+      const { service, subscriber } = setup(undefined, DB_2);
+
+      service.onApplicationBootstrap();
+
+      expect(subscriber.subscribe).toHaveBeenCalledTimes(1);
+      expect(subscriber.subscribe).toHaveBeenCalledWith('quotes:db2');
+    });
+
+    it('difunde lo del canal con sufijo e ignora el del canal sin sufijo (el de otra base de datos)', () => {
+      const { service, broadcastQuote, emit } = setup(undefined, DB_2);
+      service.onApplicationBootstrap();
+
+      emit(QUOTES_CHANNEL, JSON.stringify(QUOTE));
+      expect(broadcastQuote).not.toHaveBeenCalled();
+      emit('quotes:db1', JSON.stringify(QUOTE));
+      expect(broadcastQuote).not.toHaveBeenCalled();
+
+      emit('quotes:db2', JSON.stringify(QUOTE));
+      expect(broadcastQuote).toHaveBeenCalledTimes(1);
+      expect(broadcastQuote).toHaveBeenCalledWith(QUOTE);
+    });
+
+    it('los mensajes de log nombran el canal con sufijo', async () => {
+      const { service, emit } = setup(() => Promise.reject(new Error('rechazado')), DB_2);
+      service.onApplicationBootstrap();
+      await vi.waitFor(() => expect(error).toHaveBeenCalled());
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('"quotes:db2"'));
+
+      emit('quotes:db2', 'basura');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('"quotes:db2"'));
+    });
   });
 
   it('no espera a Redis: arranca aunque el SUBSCRIBE no se complete (Redis caído)', () => {

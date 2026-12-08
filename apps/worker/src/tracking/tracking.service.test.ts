@@ -2,8 +2,10 @@ import { IRISH_ETFS } from '@invertir/market-data';
 import { describe, expect, it } from 'vitest';
 
 import {
+  FakeAlertStore,
   FakeFavoriteStore,
   FakeInstrumentStore,
+  FakePortfolioStore,
   FakeQueue,
   FakeSetRedis,
   recordingLogger,
@@ -23,35 +25,62 @@ const baseEnv = {
 const CATALOG = [
   'AAPL',
   'EUR/USD',
+  'GBP/USD',
+  'USD/MXN',
   'AMD',
   'KO',
   'DIS',
   'JPM',
   'XOM',
   'NFLX',
+  'MSFT',
+  'NVDA',
   ...IRISH_ETFS.map((entry) => entry.instrument.symbol),
 ];
 
 function setup(env: Record<string, string> = {}) {
   const config = parseWorkerConfig({ ...baseEnv, ...env });
   const favorites = new FakeFavoriteStore();
+  const portfolio = new FakePortfolioStore();
+  const alerts = new FakeAlertStore();
   const instruments = new FakeInstrumentStore();
   instruments.seed(
     CATALOG.map((symbol) => ({
       symbol,
-      type: symbol === 'EUR/USD' ? ('forex' as const) : ('stock' as const),
+      type: symbol.includes('/') ? ('forex' as const) : ('stock' as const),
     })),
   );
   const queue = new FakeQueue();
   const redis = new FakeSetRedis();
   const state = new TrackingState(config);
-  const service = new TrackingService(config, state, favorites, instruments, queue, redis);
+  const service = new TrackingService(
+    config,
+    state,
+    favorites,
+    portfolio,
+    alerts,
+    instruments,
+    queue,
+    redis,
+  );
   const logger = recordingLogger();
   service.logger = logger;
   service.env = { TWELVE_DATA_API_KEY: 'x', ...env };
   const tracked = () =>
     [...instruments.rows.values()].filter((row) => row.isTracked).map((row) => row.symbol);
-  return { service, config, favorites, instruments, queue, redis, state, logger, tracked };
+  return {
+    service,
+    config,
+    favorites,
+    portfolio,
+    alerts,
+    instruments,
+    queue,
+    redis,
+    state,
+    logger,
+    tracked,
+  };
 }
 
 /** Favoritos inventados que existen en el catálogo falso. */
@@ -205,7 +234,15 @@ describe('TrackingService: jobs al cambiar los seguidos', () => {
 
     const change = await service.recalculate('periódico');
 
-    expect(change).toEqual({ added: [], removed: [], intervalsChanged: false });
+    expect(change).toEqual({
+      added: [],
+      removed: [],
+      dailyOnlyAdded: [],
+      dailyOnlyRemoved: [],
+      historyOnlyAdded: [],
+      historyOnlyRemoved: [],
+      intervalsChanged: false,
+    });
     expect(queue.added).toEqual([]);
     expect(queue.schedulers).toEqual([]);
     expect(published).toBeGreaterThan(0);
@@ -431,7 +468,8 @@ describe('TrackingService: resumen en el log', () => {
 
     const text = logger.text('log');
     expect(text).toContain(
-      'Seguimiento (favorito añadido): 3 símbolos seguidos (1 favoritos, 0 ETF irlandeses)',
+      'Seguimiento (favorito añadido): 3 símbolos seguidos (1 favorito, 0 posiciones abiertas, ' +
+        '0 con alerta activa, 0 ETF irlandeses)',
     );
     expect(text).toContain('cambios: +AMD');
     expect(text).toContain('cotizaciones cada 900 s e intradía cada 3600 s');
@@ -457,5 +495,475 @@ describe('TrackingService: resumen en el log', () => {
     await service.recalculate('arranque');
 
     expect(logger.text('log')).not.toContain('créditos');
+  });
+});
+
+describe('TrackingService: posiciones abiertas y alertas', () => {
+  it('las posiciones abiertas y los instrumentos con alerta activa entran en el seguimiento', async () => {
+    const { service, portfolio, alerts, tracked, state } = setup();
+    portfolio.openPositions = ['MSFT'];
+    alerts.symbols = ['NVDA'];
+
+    await service.recalculate('arranque', { enqueue: false });
+
+    expect(tracked().sort()).toEqual(['AAPL', 'EUR/USD', 'MSFT', 'NVDA']);
+    expect(state.positions).toEqual(['MSFT']);
+    expect(state.alerts).toEqual(['NVDA']);
+    expect(state.symbols).toEqual(['AAPL', 'EUR/USD', 'MSFT', 'NVDA']);
+  });
+
+  it('un símbolo en varios orígenes se sigue una vez y solo deja de seguirse sin ninguno', async () => {
+    const { service, favorites, portfolio, alerts, tracked } = setup();
+    favorites.favorites = ['AMD'];
+    portfolio.openPositions = ['AMD'];
+    alerts.symbols = ['AMD'];
+    await service.recalculate('arranque', { enqueue: false });
+    expect(tracked().filter((symbol) => symbol === 'AMD')).toHaveLength(1);
+
+    favorites.favorites = [];
+    await service.recalculate('favorito quitado');
+    expect(tracked()).toContain('AMD');
+
+    portfolio.openPositions = [];
+    await service.recalculate('operaciones del portafolio');
+    expect(tracked()).toContain('AMD');
+
+    alerts.symbols = [];
+    const change = await service.recalculate('alertas');
+    expect(change.removed).toEqual(['AMD']);
+    expect(tracked()).not.toContain('AMD');
+  });
+
+  it('una posición cerrada deja de seguirse sin encolar nada', async () => {
+    const { service, portfolio, queue, tracked } = setup();
+    portfolio.openPositions = ['MSFT'];
+    await service.recalculate('arranque', { enqueue: false });
+    expect(tracked()).toContain('MSFT');
+
+    portfolio.openPositions = [];
+    const change = await service.recalculate('operaciones del portafolio');
+
+    expect(change.removed).toEqual(['MSFT']);
+    expect(tracked()).not.toContain('MSFT');
+    expect(queue.added).toEqual([]);
+  });
+
+  it('una alerta que se pausa o se borra deja de seguirse; una nueva encola backfill y un sondeo puntual', async () => {
+    const { service, alerts, queue, tracked } = setup();
+    await service.recalculate('arranque', { enqueue: false });
+
+    alerts.symbols = ['NVDA'];
+    await service.recalculate('alertas');
+    expect(queue.added).toEqual([
+      { name: 'backfill', data: undefined },
+      { name: 'quotes-poll', data: { staleOnly: true } },
+    ]);
+    expect(tracked()).toContain('NVDA');
+
+    alerts.symbols = [];
+    await service.recalculate('alertas');
+    expect(tracked()).not.toContain('NVDA');
+  });
+
+  it('solo se siguen las primeras 30 posiciones abiertas y los primeros 50 instrumentos con alerta, con aviso', async () => {
+    const { service, portfolio, alerts, instruments, state, logger } = setup();
+    portfolio.openPositions = await addInstruments(instruments, 35, 'POS');
+    alerts.symbols = await addInstruments(instruments, 55, 'ALR');
+
+    await service.recalculate('arranque', { enqueue: false });
+
+    expect(state.positions).toHaveLength(30);
+    expect(state.alerts).toHaveLength(50);
+    const warnings = logger.text('warn');
+    expect(warnings).toContain('Hay 35 posiciones abiertas y el máximo es 30');
+    expect(warnings).toContain('Hay 55 instrumentos con alerta activa y el máximo es 50');
+  });
+
+  it('con twelvedata los ETF irlandeses con posición o alerta no se siguen y se avisa una sola vez', async () => {
+    const { service, portfolio, alerts, tracked, logger } = setup({
+      MARKET_DATA_PROVIDER: 'twelvedata',
+    });
+    portfolio.openPositions = ['CSPX.L', 'MSFT'];
+    alerts.symbols = ['VUSA.L'];
+
+    await service.recalculate('arranque', { enqueue: false });
+    await service.recalculate('periódico');
+
+    expect(tracked()).toContain('MSFT');
+    expect(tracked()).not.toContain('CSPX.L');
+    expect(tracked()).not.toContain('VUSA.L');
+    const warnings = logger.messages.filter((m) => m.level === 'warn');
+    expect(warnings.filter((m) => m.message.includes('CSPX.L (posición abierta)'))).toHaveLength(1);
+    expect(warnings.filter((m) => m.message.includes('VUSA.L (alerta activa)'))).toHaveLength(1);
+  });
+
+  it('si la BD falla al leer las posiciones o las alertas, el error se propaga y el estado no cambia', async () => {
+    const { service, portfolio, alerts, state } = setup();
+    await service.recalculate('arranque', { enqueue: false });
+    const before = [...state.symbols];
+
+    portfolio.failWith = new Error('conexión perdida');
+    await expect(service.recalculate('periódico')).rejects.toThrow('conexión perdida');
+    portfolio.failWith = undefined;
+    alerts.failWith = new Error('conexión perdida');
+    await expect(service.recalculate('periódico')).rejects.toThrow('conexión perdida');
+
+    expect(state.symbols).toEqual(before);
+  });
+
+  it('el intervalo se adapta al presupuesto también con las posiciones y las alertas', async () => {
+    const { service, portfolio, alerts, instruments, state } = setup({
+      MARKET_DATA_PROVIDER: 'live',
+      TRACKED_SYMBOLS: 'AAPL,EUR/USD,BTC/USD,MSFT,NVDA,AMZN,GOOGL,META,TSLA,SPY,QQQ,DIA,IWM',
+    });
+    await service.recalculate('arranque', { enqueue: false, reschedule: false });
+    expect(state.quoteIntervalSeconds).toBe(900);
+
+    portfolio.openPositions = await addInstruments(instruments, 15, 'POS');
+    alerts.symbols = await addInstruments(instruments, 15, 'ALR');
+    await service.recalculate('operaciones del portafolio');
+
+    expect(state.quoteIntervalSeconds).toBeGreaterThan(900);
+  });
+});
+
+describe('TrackingService: pares de divisas solo con vela diaria', () => {
+  it('sin operaciones no hace falta ningún par', async () => {
+    const { service, state } = setup();
+
+    await service.recalculate('arranque', { enqueue: false });
+
+    expect(state.dailyOnly).toEqual([]);
+  });
+
+  it('con operaciones en USD hace falta USD/MXN, que NO es is_tracked ni entra en los seguidos', async () => {
+    const { service, portfolio, state, tracked } = setup();
+    portfolio.currencies = ['USD'];
+
+    await service.recalculate('arranque', { enqueue: false });
+
+    expect(state.dailyOnly).toEqual(['USD/MXN']);
+    expect(state.symbols).not.toContain('USD/MXN');
+    expect(tracked()).not.toContain('USD/MXN');
+  });
+
+  it('EUR añade EUR/USD y GBX o GBP, GBP/USD; los que ya se siguen del todo no son solo diarios', async () => {
+    const { service, portfolio, state, tracked } = setup();
+    portfolio.currencies = ['USD', 'EUR', 'GBX'];
+
+    await service.recalculate('arranque', { enqueue: false });
+
+    // EUR/USD ya está en TRACKED_SYMBOLS: se sigue del todo.
+    expect(state.dailyOnly).toEqual(['GBP/USD', 'USD/MXN']);
+    expect(tracked()).toContain('EUR/USD');
+    expect(tracked()).not.toContain('GBP/USD');
+  });
+
+  it('un par nuevo encola backfill al momento, sin sondeo de cotizaciones', async () => {
+    const { service, portfolio, queue } = setup();
+    await service.recalculate('arranque', { enqueue: false });
+
+    portfolio.currencies = ['USD'];
+    const change = await service.recalculate('operaciones del portafolio');
+
+    expect(change.dailyOnlyAdded).toEqual(['USD/MXN']);
+    expect(change.added).toEqual([]);
+    expect(queue.added).toEqual([{ name: 'backfill', data: undefined }]);
+  });
+
+  it('si no hay pares nuevos, un recálculo no encola nada', async () => {
+    const { service, portfolio, queue } = setup();
+    portfolio.currencies = ['USD'];
+    await service.recalculate('arranque', { enqueue: false });
+
+    const change = await service.recalculate('periódico');
+
+    expect(change.dailyOnlyAdded).toEqual([]);
+    expect(queue.added).toEqual([]);
+  });
+
+  it('al borrar las operaciones el par deja de cargarse (no se encola nada)', async () => {
+    const { service, portfolio, queue, state } = setup();
+    portfolio.currencies = ['USD'];
+    await service.recalculate('arranque', { enqueue: false });
+
+    portfolio.currencies = [];
+    const change = await service.recalculate('operaciones del portafolio');
+
+    expect(change.dailyOnlyRemoved).toEqual(['USD/MXN']);
+    expect(state.dailyOnly).toEqual([]);
+    expect(queue.added).toEqual([]);
+  });
+
+  it('un par que pasa de favorito a solo diario se desmarca de is_tracked', async () => {
+    const { service, favorites, portfolio, state, tracked } = setup();
+    favorites.favorites = ['USD/MXN'];
+    portfolio.currencies = ['USD'];
+    await service.recalculate('arranque', { enqueue: false });
+    expect(tracked()).toContain('USD/MXN');
+    expect(state.dailyOnly).toEqual([]);
+
+    favorites.favorites = [];
+    const change = await service.recalculate('favorito quitado');
+
+    expect(change.removed).toEqual(['USD/MXN']);
+    expect(change.dailyOnlyAdded).toEqual(['USD/MXN']);
+    expect(tracked()).not.toContain('USD/MXN');
+    expect(state.dailyOnly).toEqual(['USD/MXN']);
+  });
+
+  it('un par que no está en el catálogo se avisa una sola vez y no entra', async () => {
+    const { service, portfolio, instruments, state, logger } = setup();
+    instruments.rows.delete('USD/MXN');
+    portfolio.currencies = ['USD'];
+
+    await service.recalculate('arranque', { enqueue: false });
+    await service.recalculate('periódico');
+
+    expect(state.dailyOnly).toEqual([]);
+    const warnings = logger.messages.filter(
+      (m) => m.level === 'warn' && m.message.includes('USD/MXN'),
+    );
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]?.message).toContain('no están en el catálogo');
+  });
+
+  it('con un proveedor real cada par cuenta 1 crédito al día, sin gastar en sondeos', async () => {
+    const withoutPairs = setup({ MARKET_DATA_PROVIDER: 'live' });
+    await withoutPairs.service.recalculate('arranque', { enqueue: false });
+    const base = /diarias (\d+)/.exec(withoutPairs.logger.text('log'));
+
+    const { service, portfolio, logger } = setup({ MARKET_DATA_PROVIDER: 'live' });
+    portfolio.currencies = ['USD', 'GBP'];
+    await service.recalculate('arranque', { enqueue: false });
+
+    const text = logger.text('log');
+    const withPairs = /créditos al día .*diarias (\d+) \(2 de pares de divisas\)/.exec(text);
+    expect(Number(withPairs?.[1])).toBe(Number(base?.[1]) + 2);
+    expect(text).toContain('pares de divisas solo con vela diaria: GBP/USD, USD/MXN');
+  });
+});
+
+describe('TrackingService: histórico de operaciones pasadas', () => {
+  it('un instrumento con operaciones y la posición cerrada se carga solo con histórico: ni se sigue ni es is_tracked', async () => {
+    const { service, portfolio, state, tracked } = setup();
+    portfolio.transactionSymbols = ['KO'];
+
+    const change = await service.recalculate('arranque', { enqueue: false });
+
+    expect(change.historyOnlyAdded).toEqual(['KO']);
+    expect(state.historyOnly).toEqual(['KO']);
+    expect(state.symbols).not.toContain('KO');
+    expect(tracked()).not.toContain('KO');
+  });
+
+  it('al aparecer uno nuevo encola backfill al momento, sin cotizaciones ni daily-sync', async () => {
+    const { service, portfolio, queue } = setup();
+    await service.recalculate('arranque', { enqueue: false });
+
+    portfolio.transactionSymbols = ['KO'];
+    const change = await service.recalculate('operaciones del portafolio');
+
+    expect(change.historyOnlyAdded).toEqual(['KO']);
+    expect(change.added).toEqual([]);
+    expect(queue.added).toEqual([{ name: 'backfill', data: undefined }]);
+  });
+
+  it('no se repite en cada recálculo: sin cambios no se encola nada', async () => {
+    const { service, portfolio, queue } = setup();
+    portfolio.transactionSymbols = ['KO'];
+    await service.recalculate('operaciones del portafolio');
+    expect(queue.added).toHaveLength(1);
+
+    for (const reason of ['periódico', 'periódico', 'reconexión']) {
+      const change = await service.recalculate(reason);
+      expect(change.historyOnlyAdded).toEqual([]);
+    }
+
+    expect(queue.added).toHaveLength(1);
+  });
+
+  it('una posición abierta se sigue como siempre y no entra en el histórico, aunque no cambie', async () => {
+    const { service, portfolio, queue, state, tracked } = setup();
+    portfolio.openPositions = ['MSFT'];
+    portfolio.transactionSymbols = ['MSFT'];
+    await service.recalculate('arranque', { enqueue: false });
+    expect(state.historyOnly).toEqual([]);
+    expect(tracked()).toContain('MSFT');
+
+    const change = await service.recalculate('periódico');
+
+    expect(change).toMatchObject({ added: [], removed: [], historyOnlyAdded: [] });
+    expect(state.historyOnly).toEqual([]);
+    expect(queue.added).toEqual([]);
+  });
+
+  it('un seguido de la configuración con la posición cerrada tampoco es solo histórico', async () => {
+    const { service, portfolio, state } = setup();
+    portfolio.transactionSymbols = ['AAPL'];
+
+    await service.recalculate('arranque', { enqueue: false });
+
+    expect(state.symbols).toContain('AAPL');
+    expect(state.historyOnly).toEqual([]);
+  });
+
+  it('al vender una posición deja de seguirse y pasa a solo histórico; al volver a comprarla, al revés', async () => {
+    const { service, portfolio, queue, state, tracked } = setup();
+    portfolio.openPositions = ['MSFT'];
+    portfolio.transactionSymbols = ['MSFT'];
+    await service.recalculate('arranque', { enqueue: false });
+
+    portfolio.openPositions = [];
+    const sold = await service.recalculate('operaciones del portafolio');
+
+    expect(sold).toMatchObject({ removed: ['MSFT'], historyOnlyAdded: ['MSFT'] });
+    expect(state.historyOnly).toEqual(['MSFT']);
+    expect(tracked()).not.toContain('MSFT');
+    // El backfill encolado no gasta nada: el instrumento ya tiene velas de cuando se seguía.
+    expect(queue.added).toEqual([{ name: 'backfill', data: undefined }]);
+
+    portfolio.openPositions = ['MSFT'];
+    const bought = await service.recalculate('operaciones del portafolio');
+
+    expect(bought).toMatchObject({ added: ['MSFT'], historyOnlyRemoved: ['MSFT'] });
+    expect(state.historyOnly).toEqual([]);
+    expect(tracked()).toContain('MSFT');
+  });
+
+  it('al borrar las operaciones deja de ser solo histórico y no se encola nada', async () => {
+    const { service, portfolio, queue, state } = setup();
+    portfolio.transactionSymbols = ['KO'];
+    await service.recalculate('arranque', { enqueue: false });
+
+    portfolio.transactionSymbols = [];
+    const change = await service.recalculate('operaciones del portafolio');
+
+    expect(change.historyOnlyRemoved).toEqual(['KO']);
+    expect(state.historyOnly).toEqual([]);
+    expect(queue.added).toEqual([]);
+  });
+
+  it('un par de divisas solo diario con operaciones no se duplica en el histórico', async () => {
+    const { service, portfolio, state } = setup();
+    portfolio.currencies = ['USD'];
+    portfolio.transactionSymbols = ['USD/MXN', 'KO'];
+
+    await service.recalculate('arranque', { enqueue: false });
+
+    expect(state.dailyOnly).toEqual(['USD/MXN']);
+    expect(state.historyOnly).toEqual(['KO']);
+  });
+
+  it('un instrumento repetido o fuera del catálogo activo no entra dos veces', async () => {
+    const { service, portfolio, state } = setup();
+    portfolio.transactionSymbols = ['KO', 'KO', 'DIS'];
+
+    await service.recalculate('arranque', { enqueue: false });
+
+    expect(state.historyOnly).toEqual(['KO', 'DIS']);
+  });
+
+  it('con twelvedata un ETF irlandés con operaciones pasadas no se carga y se avisa una sola vez', async () => {
+    const irish = IRISH_ETFS[0]!.instrument.symbol;
+    const { service, portfolio, state, logger } = setup({ MARKET_DATA_PROVIDER: 'twelvedata' });
+    portfolio.transactionSymbols = [irish, 'KO'];
+
+    await service.recalculate('arranque', { enqueue: false });
+    await service.recalculate('periódico');
+
+    expect(state.historyOnly).toEqual(['KO']);
+    const warnings = logger.messages.filter((m) => m.level === 'warn' && m.message.includes(irish));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]?.message).toContain('operaciones pasadas');
+  });
+
+  it('con el mock (o live) un ETF irlandés con operaciones pasadas sí se carga', async () => {
+    const irish = IRISH_ETFS[0]!.instrument.symbol;
+    const { service, portfolio, state } = setup();
+    portfolio.transactionSymbols = [irish];
+
+    await service.recalculate('arranque', { enqueue: false });
+
+    expect(state.historyOnly).toEqual([irish]);
+  });
+
+  it('es una carga única: no suma a los créditos diarios del presupuesto', async () => {
+    const without = setup({ MARKET_DATA_PROVIDER: 'live' });
+    await without.service.recalculate('arranque', { enqueue: false });
+    const base = /créditos al día .*diarias (\d+)/.exec(without.logger.text('log'));
+
+    const { service, portfolio, logger, state } = setup({ MARKET_DATA_PROVIDER: 'live' });
+    portfolio.transactionSymbols = ['KO', 'DIS', 'JPM'];
+    await service.recalculate('arranque', { enqueue: false });
+
+    expect(state.historyOnly).toEqual(['KO', 'DIS', 'JPM']);
+    const text = logger.text('log');
+    expect(/créditos al día .*diarias (\d+)/.exec(text)?.[1]).toBe(base?.[1]);
+  });
+
+  it('el resumen del log lo cuenta y no repite el aviso cuando no hay cambios', async () => {
+    const { service, portfolio, logger } = setup();
+    portfolio.transactionSymbols = ['KO'];
+
+    await service.recalculate('arranque', { enqueue: false });
+    await service.recalculate('periódico');
+
+    const lines = logger.messages.filter((m) => m.level === 'log').map((m) => m.message);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('histórico diario de operaciones pasadas (una sola carga): KO');
+  });
+
+  it('si Redis falla al encolar, el estado no avanza y el siguiente recálculo lo reintenta', async () => {
+    const { service, portfolio, queue, state } = setup();
+    portfolio.transactionSymbols = ['KO'];
+    const add = queue.add.bind(queue);
+    let failing = true;
+    queue.add = async (...args) => {
+      if (failing) throw new Error('Redis caído');
+      return add(...args);
+    };
+
+    await expect(service.recalculate('operaciones del portafolio')).rejects.toThrow('Redis caído');
+    expect(state.historyOnly).toEqual([]);
+
+    failing = false;
+    await service.recalculate('periódico');
+
+    expect(state.historyOnly).toEqual(['KO']);
+    expect(queue.added).toEqual([{ name: 'backfill', data: undefined }]);
+  });
+
+  it('si la BD falla al leer las operaciones, el error se propaga y el estado no cambia', async () => {
+    const { service, portfolio, state } = setup();
+    portfolio.transactionSymbols = ['KO'];
+    portfolio.failWith = new Error('BD caída');
+
+    await expect(service.recalculate('arranque')).rejects.toThrow('BD caída');
+
+    expect(state.historyOnly).toEqual([]);
+  });
+});
+
+describe('TrackingService: resumen con los orígenes', () => {
+  it('cuenta cada origen con el singular y el plural correctos', async () => {
+    const { service, favorites, portfolio, alerts, logger } = setup();
+    favorites.favorites = ['AMD'];
+    portfolio.openPositions = ['MSFT', 'KO'];
+    alerts.symbols = ['NVDA'];
+
+    await service.recalculate('arranque');
+
+    expect(logger.text('log')).toContain(
+      'Seguimiento (arranque): 6 símbolos seguidos (1 favorito, 2 posiciones abiertas, 1 con alerta activa, 0 ETF irlandeses)',
+    );
+  });
+
+  it('con un solo seguido dice "1 símbolo seguido"', async () => {
+    const { service, logger } = setup({ TRACKED_SYMBOLS: 'AAPL' });
+
+    await service.recalculate('arranque');
+
+    expect(logger.text('log')).toContain('1 símbolo seguido (0 favoritos');
   });
 });

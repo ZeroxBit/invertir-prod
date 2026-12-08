@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeAlert, makeAlertsResponse } from '@/lib/alerts/test-utils';
 import { RealtimeClient, setRealtimeClient } from '@/lib/realtime';
 import { FakeSocket } from '@/lib/realtime/test-utils';
 import { InstrumentHeader } from './instrument-header';
@@ -14,7 +15,16 @@ vi.mock('@/components/market-data-badge', () => ({
   ),
 }));
 
+// "Crear alerta" pide a la API las alertas del instrumento: aquí es una API simulada.
+const getAlerts = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/alerts/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/alerts/api')>()),
+  getAlerts,
+}));
+
 beforeEach(() => {
+  getAlerts.mockReset();
+  getAlerts.mockResolvedValue(makeAlertsResponse());
   setRealtimeClient(new RealtimeClient({ createSocket: () => new FakeSocket() }));
 });
 
@@ -95,5 +105,95 @@ describe('InstrumentHeader: precios simulados', () => {
     render(<InstrumentHeader instrument={makeInstrument({ tracked: false })} />);
 
     expect(screen.getByTestId('saved-quote').textContent).toBe('Última cotización guardada');
+  });
+});
+
+describe('InstrumentHeader: botones de alertas y portafolio', () => {
+  it('los botones van juntos en una fila propia tras el nombre y los datos, no entre el símbolo y el nombre', async () => {
+    render(<InstrumentHeader instrument={makeInstrument({ intraday: false })} />);
+
+    const createAlert = screen.getByRole('button', { name: 'Crear alerta' });
+    const addTransaction = screen.getByRole('button', { name: 'Añadir al portafolio' });
+    const actions = screen.getByTestId('instrument-actions');
+    expect(actions.contains(createAlert) && actions.contains(addTransaction)).toBe(true);
+    expect(actions.className).toContain('flex-wrap');
+
+    const follows = (before: Element, after: Element) =>
+      Boolean(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const heading = screen.getByRole('heading', { level: 1 });
+    const badge = screen.getByText('Cierre diario');
+    const name = screen.getByText('Apple Inc.');
+    const data = screen.getByText(/^Divisa: /);
+    // Orden en el móvil: símbolo (con la estrella) y etiqueta; nombre; datos; y después los botones.
+    expect(follows(heading, badge)).toBe(true);
+    expect(follows(badge, name)).toBe(true);
+    expect(follows(name, data)).toBe(true);
+    expect(follows(data, actions)).toBe(true);
+    await waitFor(() => expect(getAlerts).toHaveBeenCalledWith('AAPL', expect.anything()));
+  });
+
+  it('una divisa admite alertas pero no operaciones del portafolio', () => {
+    render(<InstrumentHeader instrument={makeForex()} />);
+
+    expect(screen.getByRole('button', { name: 'Crear alerta' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Añadir al portafolio' })).toBeNull();
+  });
+
+  it('un índice no admite ninguna de las dos y no pide alertas a la API', () => {
+    render(<InstrumentHeader instrument={makeInstrument({ symbol: 'SPX', type: 'index' })} />);
+
+    expect(screen.queryByRole('button', { name: 'Crear alerta' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Añadir al portafolio' })).toBeNull();
+    expect(getAlerts).not.toHaveBeenCalled();
+  });
+
+  it('si el instrumento ya tiene alertas activas lo dice con el número y enlaza a /alertas', async () => {
+    getAlerts.mockResolvedValue(
+      makeAlertsResponse([
+        makeAlert(1),
+        makeAlert(2, { armed: false }),
+        makeAlert(3, { status: 'paused' }),
+        makeAlert(4, { status: 'triggered' }),
+      ]),
+    );
+
+    render(<InstrumentHeader instrument={makeInstrument()} />);
+
+    const link = await screen.findByRole('link', { name: '2 alertas activas' });
+    expect(link.getAttribute('href')).toBe('/alertas');
+  });
+
+  it('con una sola alerta activa usa el singular y sin alertas no dice nada', async () => {
+    getAlerts.mockResolvedValue(makeAlertsResponse([makeAlert(1)]));
+    const { unmount } = render(<InstrumentHeader instrument={makeInstrument()} />);
+    expect(await screen.findByRole('link', { name: '1 alerta activa' })).toBeTruthy();
+    unmount();
+
+    getAlerts.mockResolvedValue(makeAlertsResponse([]));
+    render(<InstrumentHeader instrument={makeInstrument()} />);
+    await waitFor(() => expect(getAlerts).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('active-alerts')).toBeNull();
+  });
+
+  it('si la API de alertas falla, la ficha sigue con su botón y sin número', async () => {
+    getAlerts.mockRejectedValue(new Error('caída'));
+
+    render(<InstrumentHeader instrument={makeInstrument()} />);
+
+    await waitFor(() => expect(getAlerts).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Crear alerta' })).toBeTruthy();
+    expect(screen.queryByTestId('active-alerts')).toBeNull();
+  });
+
+  it('"Crear alerta" abre el formulario con el instrumento ya puesto', async () => {
+    render(<InstrumentHeader instrument={makeInstrument()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Crear alerta' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Nueva alerta' });
+    expect(dialog.textContent).toContain('AAPL');
+    expect(dialog.textContent).toContain('Apple Inc.');
+    // Con el instrumento puesto no hay buscador.
+    expect(screen.queryByRole('combobox', { name: 'Buscar instrumentos' })).toBeNull();
   });
 });

@@ -3,8 +3,12 @@ import { fromUnixSeconds, type InstrumentType } from '@invertir/shared';
 /** Idioma y región de todos los formatos (español de México). */
 export const LOCALE = 'es-MX';
 
-/** Zona horaria con la que se muestran las fechas si no se indica otra (la de la plataforma). */
-export const DEFAULT_TIME_ZONE = 'America/Mexico_City';
+/**
+ * Zona horaria con la que se muestran las fechas si no se indica otra. Es UTC a propósito: el
+ * servidor no conoce la zona del navegador y una zona fija "bonita" (como la de México) se
+ * confundiría con la hora local de la persona. Para mostrar la hora del navegador usa `<LocalTime>`.
+ */
+export const DEFAULT_TIME_ZONE = 'UTC';
 
 /** Texto que se muestra cuando no hay valor (`null`, `undefined`, `NaN` o fecha inválida). */
 export const NO_VALUE = '—';
@@ -103,7 +107,7 @@ function formatDecimal(value: number, decimals: number, signed = false): string 
   }).format(value);
 }
 
-/** Los precios de Londres se dan en peniques: el código `GBX` no es ISO 4217 (`GBp` en pantalla). */
+/** Los precios de Londres van en peniques: `GBX` no es un código ISO 4217 y `Intl` no lo formatea. */
 const isPence = (currency: string): boolean => currency === 'GBX' || currency === 'GBp';
 
 /**
@@ -112,7 +116,7 @@ const isPence = (currency: string): boolean => currency === 'GBX' || currency ==
  *
  * - Acciones, ETF y cripto llevan la divisa: `USD 1,234.50`.
  * - Las divisas (pares como `EUR/USD`) son una tasa y van sin divisa: `1.08423`.
- * - `GBX` (peniques de Londres) se muestra como `61,531.50 GBp`.
+ * - `GBX` (peniques de Londres) se muestra como `61,531.50 GBX`, igual en toda la web.
  * - Una divisa que `Intl` no acepta no lanza error: se muestra el número y su código.
  * - Sin valor devuelve {@link NO_VALUE}.
  */
@@ -127,7 +131,7 @@ export function formatPrice(
   const kind = options.type ?? inferInstrumentType(options.symbol);
 
   if (kind === 'forex' || code === '') return formatDecimal(value, decimals);
-  if (isPence(code)) return `${formatDecimal(value, decimals)}${NBSP}GBp`;
+  if (isPence(code)) return `${formatDecimal(value, decimals)}${NBSP}GBX`;
 
   try {
     return numberFormat(`c|${code}|${decimals}`, {
@@ -263,16 +267,16 @@ export function formatSessionDate(value: DateInput): string {
 }
 
 export interface DateTimeFormatOptions {
-  /** Zona horaria IANA (por defecto {@link DEFAULT_TIME_ZONE}). */
+  /** Zona horaria IANA (por defecto UTC, {@link DEFAULT_TIME_ZONE}). */
   timeZone?: string;
   /** Añade la zona al final (`GMT-6`, `UTC`). */
   showTimeZone?: boolean;
 }
 
 /**
- * Fecha y hora (`30 nov 2026, 14:35`, formato de 24 horas) en la zona indicada, por defecto la de
- * Ciudad de México. Como la zona es fija, el servidor y el navegador dan el mismo texto; para
- * mostrar la hora del navegador usa `<LocalTime>`.
+ * Fecha y hora (`30 nov 2026, 20:35`, formato de 24 horas) en la zona indicada, por defecto UTC.
+ * Como la zona es fija, el servidor y el navegador dan el mismo texto; para mostrar la hora del
+ * navegador usa `<LocalTime>`.
  */
 export function formatDateTime(
   value: DateInput,
@@ -292,7 +296,7 @@ export function formatDateTime(
   }).format(date);
 }
 
-/** Solo la hora (`14:35`, 24 horas) en la zona indicada, por defecto la de Ciudad de México. */
+/** Solo la hora (`20:35`, 24 horas) en la zona indicada, por defecto UTC. */
 export function formatTime(
   value: DateInput,
   { timeZone = DEFAULT_TIME_ZONE, showTimeZone = false }: DateTimeFormatOptions = {},

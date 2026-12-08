@@ -3,11 +3,17 @@ import { vi } from 'vitest';
 
 import { REDIS_COMMANDS, REDIS_SUBSCRIBER } from '../../src/redis/redis.constants';
 
-/** Redis simulado: los tests unitarios y HTTP no necesitan (ni deben tocar) un Redis real. */
-export function createFakeRedis() {
+/**
+ * Redis simulado: los tests unitarios y HTTP no necesitan (ni deben tocar) un Redis real.
+ *
+ * @param db Índice de base de datos que dice tener la conexión de comandos (`options.db` de ioredis);
+ *   de ahí sale el sufijo de los canales pub/sub.
+ */
+export function createFakeRedis(db = 0) {
   const listeners: Array<(channel: string, message: string) => void> = [];
   const commands = {
     status: 'ready',
+    options: { db },
     ping: vi.fn().mockResolvedValue('PONG'),
     mget: vi.fn().mockResolvedValue([]),
     get: vi.fn().mockResolvedValue(null),

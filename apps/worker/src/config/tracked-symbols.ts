@@ -48,32 +48,42 @@ export function computeTrackedSymbols(
   return { symbols, warnings };
 }
 
+/** Un origen de seguimiento de la BD: favoritos, posiciones abiertas o instrumentos con alerta activa. */
+export interface TrackingSource {
+  /** Cómo se llama en los avisos del log (por ejemplo, `favorito`, `posición abierta`, `alerta activa`). */
+  label: string;
+  /** Símbolos de ese origen, en orden de prioridad. */
+  symbols: readonly string[];
+}
+
 /**
- * Seguidos con los favoritos: los de la configuración (`TRACKED_SYMBOLS` más, si procede, los ETF
- * irlandeses) ∪ los favoritos de la tabla `favorites`. Sin repetidos y conservando el orden: primero
- * los de la configuración y después los favoritos, por su posición.
+ * Seguidos con los orígenes de la BD: los de la configuración (`TRACKED_SYMBOLS` más, si procede, los
+ * ETF irlandeses) ∪ favoritos ∪ posiciones abiertas ∪ instrumentos con alerta activa. Sin repetidos y
+ * conservando el orden: primero los de la configuración y después cada origen, en el orden dado.
  *
- * Con `twelvedata` los ETF irlandeses se descartan también si son favoritos (con aviso), por el
+ * Con `twelvedata` los ETF irlandeses se descartan también si vienen de la BD (con aviso), por el
  * mismo motivo que en {@link computeTrackedSymbols}.
  *
  * @param base Seguidos de la configuración (`WorkerConfig.trackedSymbols`).
  */
-export function withFavorites(
+export function withSources(
   base: readonly string[],
-  favorites: readonly string[],
+  sources: readonly TrackingSource[],
   provider: ProviderChoice,
 ): TrackedSymbolsResult {
   const symbols = [...base];
   const warnings: string[] = [];
-  for (const symbol of favorites) {
-    if (provider === 'twelvedata' && isIrishListed(symbol)) {
-      warnings.push(
-        `${symbol} es favorito pero es un ETF irlandés y MARKET_DATA_PROVIDER=twelvedata no los ` +
-          'sirve: no se sigue (usa MARKET_DATA_PROVIDER=live con ALPHA_VANTAGE_API_KEY)',
-      );
-      continue;
+  for (const source of sources) {
+    for (const symbol of source.symbols) {
+      if (provider === 'twelvedata' && isIrishListed(symbol)) {
+        const warning =
+          `${symbol} (${source.label}) es un ETF irlandés y MARKET_DATA_PROVIDER=twelvedata no los ` +
+          'sirve: no se sigue (usa MARKET_DATA_PROVIDER=live con ALPHA_VANTAGE_API_KEY)';
+        if (!warnings.includes(warning)) warnings.push(warning);
+        continue;
+      }
+      if (!symbols.includes(symbol)) symbols.push(symbol);
     }
-    if (!symbols.includes(symbol)) symbols.push(symbol);
   }
   return { symbols, warnings };
 }

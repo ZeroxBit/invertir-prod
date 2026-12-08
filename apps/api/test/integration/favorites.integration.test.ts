@@ -29,6 +29,7 @@ import {
   assertTestDatabase,
   seedDatabase,
 } from './seed';
+import { testChannel } from './harness';
 import { TEST_REDIS_DB, TEST_REDIS_URL } from './test-db';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -87,16 +88,10 @@ describe('Favoritos (integración: API real + PostgreSQL + Redis)', () => {
     subscriber = new Redis(TEST_REDIS_URL);
     events = [];
     subscriber.on('message', (channel, message) => {
-      if (channel !== FAVORITES_CHANNEL) return;
-      const received = JSON.parse(message) as FavoritesEvent;
-      // Los canales de pub/sub son de TODO el servidor Redis, no de un índice: si otra API (la de
-      // desarrollo) publica en el mismo canal, su aviso llegaría aquí. Los de esta API llevan la hora
-      // del reloj de los tests (NOW); los demás, la real.
-      if (Math.abs(Date.parse(received.at) - NOW.getTime()) < 24 * 60 * 60 * 1000) {
-        events.push(received);
-      }
+      if (channel !== testChannel(FAVORITES_CHANNEL)) return;
+      events.push(JSON.parse(message) as FavoritesEvent);
     });
-    await subscriber.subscribe(FAVORITES_CHANNEL);
+    await subscriber.subscribe(testChannel(FAVORITES_CHANNEL));
   });
 
   afterAll(async () => {

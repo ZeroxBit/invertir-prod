@@ -156,3 +156,80 @@ describe('LivePrice: cotización guardada (instrumento sin seguimiento)', () => 
     expect(screen.getByText('Sin cotización disponible')).toBeTruthy();
   });
 });
+
+describe('LivePrice: cotización de una sesión (ETF irlandeses con solo velas diarias)', () => {
+  const cspx = (overrides: Parameters<typeof makeInstrument>[0] = {}) =>
+    makeInstrument({
+      symbol: 'CSPX.L',
+      name: 'iShares Core S&P 500 UCITS ETF',
+      type: 'etf',
+      currency: 'USD',
+      intraday: false,
+      quote: makeQuote('CSPX.L', { updatedAt: '2026-12-04T00:00:00.000Z' }),
+      ...overrides,
+    });
+
+  it('dice "Cierre del <fecha de la sesión>" en UTC, sin una hora local que confunda', () => {
+    render(<LivePrice instrument={cspx()} />);
+
+    expect(text()).toContain('Cierre del 4 dic 2026');
+    expect(text()).not.toContain('Actualizado:');
+    expect(text()).not.toMatch(/18:00|3 dic/);
+    expect(document.querySelector('time')?.getAttribute('datetime')).toBe(
+      '2026-12-04T00:00:00.000Z',
+    );
+  });
+
+  it('sin seguimiento sigue diciendo "Cotización del" pero con la fecha de la sesión', () => {
+    render(<LivePrice instrument={cspx({ tracked: false })} />);
+
+    expect(text()).toContain('Cotización del 4 dic 2026');
+  });
+
+  it('un instrumento con velas intradía conserva la hora local aunque sea medianoche UTC', () => {
+    render(
+      <LivePrice
+        instrument={makeInstrument({
+          quote: makeQuote('AAPL', { updatedAt: '2026-12-04T00:00:00.000Z' }),
+        })}
+      />,
+    );
+
+    expect(text()).toContain('Actualizado:');
+    expect(text()).not.toContain('Cierre del');
+    expect(document.querySelector('time')?.textContent).toMatch(/:\d\d/);
+  });
+
+  it('sin la propiedad intraday se deduce de la hora (medianoche UTC, no divisa)', () => {
+    render(
+      <LivePrice
+        instrument={{
+          symbol: 'SXR8.DE',
+          currency: 'EUR',
+          type: 'etf',
+          quote: makeQuote('SXR8.DE', { updatedAt: '2026-12-04T00:00:00.000Z' }),
+        }}
+      />,
+    );
+
+    expect(text()).toContain('Cierre del 4 dic 2026');
+  });
+});
+
+describe('LivePrice: peniques de Londres', () => {
+  it('un precio en GBX se escribe con GBX, como en el resto de la web (no GBp)', () => {
+    render(
+      <LivePrice
+        instrument={makeInstrument({
+          symbol: 'CSPX.L',
+          type: 'etf',
+          currency: 'GBX',
+          quote: makeQuote('CSPX.L', { price: 61531.5, change: 120, changePercent: 0.2 }),
+        })}
+      />,
+    );
+
+    expect(text()).toContain('61,531.50 GBX');
+    expect(text()).not.toContain('GBp');
+  });
+});

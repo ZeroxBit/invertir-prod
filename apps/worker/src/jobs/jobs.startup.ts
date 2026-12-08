@@ -1,4 +1,4 @@
-import { isIrishListed } from '@invertir/market-data';
+import { isIrishListed, supportsIntraday } from '@invertir/market-data';
 import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 
 import type { WorkerConfig } from '../config/env.schema';
@@ -6,6 +6,7 @@ import { buildStartupSummary } from '../config/summary';
 import {
   CATALOG_STALE_MS,
   CLOCK,
+  DAILY_SYNC_MARKER,
   INSTRUMENT_STORE,
   JOB_NAMES,
   JOB_QUEUE_PORT,
@@ -13,12 +14,14 @@ import {
   TRACKING_STATE,
   WORKER_CONFIG,
 } from '../constants';
+import { dataKindOf } from '../data-kind/data-kind';
 import type { InstrumentStore, QuoteStore } from '../db/ports';
 import { startOfUtcDay } from '../market/market-hours';
 import type { TrackingState } from '../tracking/tracking-state';
 import { TrackingService } from '../tracking/tracking.service';
+import type { DailySyncMarker } from './daily-sync-marker';
 import type { JobQueuePort } from './queue-port';
-import { buildSchedulers } from './schedule';
+import { buildSchedulers, DAILY_SYNC_SCHEDULERS, lastScheduledRun } from './schedule';
 import type { JobLogger } from './types';
 
 /**
@@ -28,10 +31,15 @@ import type { JobLogger } from './types';
  *
  * 1. `catalog-sync`, si `instruments` está vacía o el catálogo tiene más de 24 h (`max(updated_at)`).
  * 2. `backfill`, siempre (carga el histórico de los seguidos que aún no tengan velas).
- * 3. `daily-sync` de ETF irlandeses, si alguno no tiene cotización de hoy (UTC). Va después de
- *    `backfill` para que este cargue el histórico completo antes de que `daily-sync` guarde solo
- *    las últimas 10 velas.
- * 4. `quotes-poll` puntual (`staleOnly`), siempre el último: cuando termina la secuencia de arranque
+ * 3. `daily-sync` de mercados, si el último programado (22:15 UTC, el patrón de `DAILY_SYNC_SCHEDULERS`)
+ *    ya pasó y no hay marca de que terminara bien desde entonces: el worker estaba apagado a esa hora
+ *    y el job se perdió. Se encola UNO aunque se hayan perdido varios (el job siempre pide las últimas
+ *    10 velas). Va después de `backfill` para que este cargue el histórico completo antes de que
+ *    `daily-sync` guarde solo las últimas 10 velas.
+ * 4. `daily-sync` de ETF irlandeses, si alguno no tiene cotización de hoy (UTC). Aquí no hace falta
+ *    la marca: la propia cotización escrita hoy dice si la consulta de las 07:00 UTC ya se hizo, y lo
+ *    dice por símbolo (cubre también los ETF recién seguidos).
+ * 5. `quotes-poll` puntual (`staleOnly`), siempre el último: cuando termina la secuencia de arranque
  *    (catálogo e histórico) pide las cotizaciones de los símbolos con el mercado abierto que no
  *    tengan ninguna o la tengan más vieja que `QUOTE_POLL_INTERVAL_SECONDS`. Sin él, el primer
  *    sondeo por intervalo corre al registrar el scheduler, antes de que existan los instrumentos, y
@@ -47,6 +55,7 @@ export class JobsStartup implements OnApplicationBootstrap {
     @Inject(CLOCK) private readonly now: () => Date,
     @Inject(TRACKING_STATE) private readonly state: TrackingState,
     private readonly tracking: TrackingService,
+    @Inject(DAILY_SYNC_MARKER) private readonly marker: DailySyncMarker,
   ) {}
 
   private readonly logger: JobLogger = new Logger('Arranque');
@@ -108,6 +117,7 @@ export class JobsStartup implements OnApplicationBootstrap {
       await this.queue.add(JOB_NAMES.catalogSync);
     }
     await this.queue.add(JOB_NAMES.backfill);
+    await this.recoverMarketsDailySync(now);
 
     if (this.state.symbols.some(isIrishListed)) {
       const quotedToday = !catalogStale && (await this.irishQuotedToday(now));
@@ -118,6 +128,32 @@ export class JobsStartup implements OnApplicationBootstrap {
     }
 
     await this.queue.add(JOB_NAMES.quotesPoll, { staleOnly: true });
+  }
+
+  /**
+   * Encola `daily-sync` de mercados si se perdió: la hora programada más reciente que ya pasó es
+   * posterior a la última vez que terminó bien (o no hay marca, o es de datos de otro tipo).
+   *
+   * Tras un reinicio sin que corra el job, la marca sigue siendo anterior, así que se vuelve a
+   * encolar; pero en cuanto el job termina bien la marca la supera y los reinicios siguientes no
+   * encolan nada. El scheduler corre todos los días (también fines de semana), así que si el viernes
+   * 22:15 se perdió, el domingo la hora programada más reciente es la del sábado y se recupera una
+   * sola vez.
+   */
+  private async recoverMarketsDailySync(now: Date): Promise<void> {
+    const hasMarkets = this.state.symbols.some(supportsIntraday) || this.state.dailyOnly.length > 0;
+    if (!hasMarkets) return;
+    const scheduled = lastScheduledRun(DAILY_SYNC_SCHEDULERS.markets.repeat, now);
+    if (scheduled === undefined) return;
+    const done = await this.marker.lastDone('markets', dataKindOf(this.config.marketDataProvider));
+    if (done !== undefined && done.getTime() >= scheduled.getTime()) return;
+    this.logger.log(
+      done === undefined
+        ? 'No consta que las velas diarias se hayan sincronizado con estos datos: se sincronizan al arrancar'
+        : `Las velas diarias se sincronizaron por última vez el ${done.toISOString()} y se perdió la ` +
+            `sincronización programada de ${scheduled.toISOString()}: se recupera al arrancar`,
+    );
+    await this.queue.add(JOB_NAMES.dailySync, { scope: 'markets' });
   }
 
   /** `true` si todos los ETF irlandeses seguidos tienen una cotización escrita hoy (UTC). */

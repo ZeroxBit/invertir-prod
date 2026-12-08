@@ -46,6 +46,7 @@ export {
   type ProviderErrorHandler,
   type RoutingMarketDataProviderOptions,
 } from './routing';
+export { quoteSessionDate } from './session-date';
 export {
   TWELVE_DATA_BASE_URL,
   TWELVE_DATA_DEFAULT_TIMEOUT_MS,

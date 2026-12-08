@@ -9,8 +9,8 @@ import { QUOTES_CHANNEL } from '@invertir/shared';
 
 import { describeError } from '../common/redact';
 import { throttle } from '../common/throttle';
-import { REDIS_SUBSCRIBER } from '../redis/redis.constants';
-import type { RedisSubscriber } from '../redis/redis.types';
+import { REDIS_CHANNEL_NAME, REDIS_SUBSCRIBER } from '../redis/redis.constants';
+import type { ChannelName, RedisSubscriber } from '../redis/redis.types';
 import { parseQuoteJson } from './quote-parser';
 import { RealtimeGateway } from './realtime.gateway';
 
@@ -19,7 +19,8 @@ const WARN_INTERVAL_MS = 10_000;
 
 /**
  * Puente entre Redis y los clientes: se suscribe al canal `quotes` (por el que el worker publica
- * cada cotización) con una conexión DEDICADA y reenvía cada una a los clientes suscritos a su
+ * cada cotización; con el sufijo del índice de la base de datos si no es la 0, ver `channelForDb`)
+ * con una conexión DEDICADA y reenvía cada una a los clientes suscritos a su
  * símbolo.
  *
  * Los mensajes que no tienen la forma de un `Quote` se descartan con un aviso (limitado: si el
@@ -30,9 +31,11 @@ export class QuoteFeedService implements OnApplicationBootstrap, BeforeApplicati
   private readonly logger = new Logger('Realtime');
   private discarded = 0;
   private shuttingDown = false;
+  /** Nombre del canal en la base de datos de la conexión (con sufijo si no es la 0). */
+  private readonly channel: string;
   private readonly warnDiscarded = throttle(() => {
     this.logger.warn(
-      `Se descartaron ${this.discarded} mensaje(s) del canal "${QUOTES_CHANNEL}" que no son una cotización válida`,
+      `Se descartaron ${this.discarded} mensaje(s) del canal "${this.channel}" que no son una cotización válida`,
     );
     this.discarded = 0;
   }, WARN_INTERVAL_MS);
@@ -40,7 +43,10 @@ export class QuoteFeedService implements OnApplicationBootstrap, BeforeApplicati
   constructor(
     @Inject(REDIS_SUBSCRIBER) private readonly subscriber: RedisSubscriber,
     private readonly gateway: RealtimeGateway,
-  ) {}
+    @Inject(REDIS_CHANNEL_NAME) channelName: ChannelName,
+  ) {
+    this.channel = channelName(QUOTES_CHANNEL);
+  }
 
   /**
    * Empieza a escuchar. NO espera a Redis: si está caído, el `SUBSCRIBE` queda en cola y se envía
@@ -48,14 +54,12 @@ export class QuoteFeedService implements OnApplicationBootstrap, BeforeApplicati
    */
   onApplicationBootstrap(): void {
     this.subscriber.on('message', (channel, message) => {
-      if (channel === QUOTES_CHANNEL) this.handleMessage(message);
+      if (channel === this.channel) this.handleMessage(message);
     });
-    this.subscriber.subscribe(QUOTES_CHANNEL).catch((error: unknown) => {
+    this.subscriber.subscribe(this.channel).catch((error: unknown) => {
       // Al apagar, cerrar la conexión rechaza el SUBSCRIBE pendiente: no es un fallo.
       if (this.shuttingDown) return;
-      this.logger.error(
-        `No se pudo suscribir al canal "${QUOTES_CHANNEL}": ${describeError(error)}`,
-      );
+      this.logger.error(`No se pudo suscribir al canal "${this.channel}": ${describeError(error)}`);
     });
   }
 

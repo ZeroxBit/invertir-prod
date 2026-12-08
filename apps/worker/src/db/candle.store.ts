@@ -22,14 +22,18 @@ export class PrismaCandleStore implements CandleStore {
     return written;
   }
 
-  async backfillState(): Promise<BackfillState[]> {
+  async backfillState(dailyOnlySymbols: readonly string[] = []): Promise<BackfillState[]> {
     const instruments = await this.prisma.instrument.findMany({
-      where: { isTracked: true, isActive: true },
+      where: {
+        isActive: true,
+        OR: [{ isTracked: true }, { symbol: { in: [...dailyOnlySymbols] } }],
+      },
       select: {
         id: true,
         symbol: true,
         type: true,
-        candles1d: { select: { time: true }, take: 1 },
+        isTracked: true,
+        candles1d: { select: { time: true }, orderBy: { time: 'desc' }, take: 1 },
         candles1m: { select: { time: true }, take: 1 },
       },
       orderBy: { id: 'asc' },
@@ -39,8 +43,20 @@ export class PrismaCandleStore implements CandleStore {
       symbol: instrument.symbol,
       type: instrument.type,
       has1d: instrument.candles1d.length > 0,
+      last1d: instrument.candles1d[0]?.time ?? null,
       has1m: instrument.candles1m.length > 0,
+      // Seguido del todo manda sobre "solo diario" (por ejemplo, un par que también es favorito).
+      dailyOnly: !instrument.isTracked,
     }));
+  }
+
+  async closesAt(instrumentId: number, times: readonly number[]): Promise<Map<number, number>> {
+    if (times.length === 0) return new Map();
+    const rows = await this.prisma.candle1d.findMany({
+      where: { instrumentId, time: { in: times.map((time) => new Date(time * 1000)) } },
+      select: { time: true, close: true },
+    });
+    return new Map(rows.map((row) => [Math.round(row.time.getTime() / 1000), row.close]));
   }
 
   async lastTimes(

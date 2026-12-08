@@ -3,7 +3,8 @@ import { ConfigService } from '@nestjs/config';
 
 import type { Env } from '../config/env.schema';
 import { RedisHealthService } from './redis-health.service';
-import { REDIS_COMMANDS, REDIS_SUBSCRIBER } from './redis.constants';
+import { createChannelNamer } from './redis-channel';
+import { REDIS_CHANNEL_NAME, REDIS_COMMANDS, REDIS_SUBSCRIBER } from './redis.constants';
 import { createRedisClient } from './redis.factory';
 import type { RedisClosable } from './redis.types';
 
@@ -32,7 +33,8 @@ export async function closeRedis(client: RedisClosable): Promise<void> {
 
 /**
  * Conexiones de Redis de la API: una para comandos (`GET` del estado inicial y `PING` del health)
- * y otra, dedicada, para `SUBSCRIBE` (ver `RealtimeModule`).
+ * y otra, dedicada, para `SUBSCRIBE` (ver `RealtimeModule`); y `REDIS_CHANNEL_NAME`, que da el
+ * nombre de los canales pub/sub según el índice de base de datos de la conexión.
  *
  * La API arranca aunque Redis esté caído: las conexiones se crean sin esperar y reconectan solas.
  */
@@ -51,9 +53,15 @@ export async function closeRedis(client: RedisClosable): Promise<void> {
       useFactory: (config: ConfigService<Env, true>) =>
         createRedisClient(config.get('REDIS_URL', { infer: true }), 'subscriber'),
     },
+    {
+      // El índice de base de datos sale de la conexión (la `REDIS_URL`), aquí y en ningún otro sitio.
+      provide: REDIS_CHANNEL_NAME,
+      inject: [REDIS_COMMANDS],
+      useFactory: createChannelNamer,
+    },
     RedisHealthService,
   ],
-  exports: [REDIS_COMMANDS, REDIS_SUBSCRIBER, RedisHealthService],
+  exports: [REDIS_COMMANDS, REDIS_SUBSCRIBER, REDIS_CHANNEL_NAME, RedisHealthService],
 })
 export class RedisModule implements OnApplicationShutdown {
   constructor(

@@ -4,16 +4,17 @@ import { Redis } from 'ioredis';
 import { redactUrl } from '../common/redact';
 import { throttle } from '../common/throttle';
 import type { WorkerConfig } from '../config/env.schema';
-import { REDIS_CLIENT, WORKER_CONFIG } from '../constants';
+import { REDIS_CHANNELS, REDIS_CLIENT, WORKER_CONFIG } from '../constants';
 import { describeError } from '../jobs/errors';
-import { parseRedisUrl } from './redis-options';
+import { parseRedisUrl, redisChannels, type RedisChannels } from './redis-options';
 
 /** Cada cuánto como mucho se registra un error de conexión (ioredis emite uno por reintento). */
 const ERROR_LOG_INTERVAL_MS = 30_000;
 
 /**
  * Cliente de Redis del worker: caché de cotizaciones (`SET`), pub/sub (`PUBLISH`) y latido. BullMQ
- * abre sus propias conexiones a partir de las mismas opciones (ver `JobsModule`).
+ * abre sus propias conexiones a partir de las mismas opciones (ver `JobsModule`). También da los
+ * nombres de los canales de pub/sub con el índice de esa conexión (`REDIS_CHANNELS`).
  */
 @Global()
 @Module({
@@ -36,8 +37,14 @@ const ERROR_LOG_INTERVAL_MS = 30_000;
         return client;
       },
     },
+    {
+      // Nombres de los canales de pub/sub con el índice de la conexión (ver `redisChannels`).
+      provide: REDIS_CHANNELS,
+      inject: [WORKER_CONFIG],
+      useFactory: (config: WorkerConfig): RedisChannels => redisChannels(config.redisUrl),
+    },
   ],
-  exports: [REDIS_CLIENT],
+  exports: [REDIS_CLIENT, REDIS_CHANNELS],
 })
 export class RedisModule implements OnApplicationShutdown {
   constructor(@Inject(REDIS_CLIENT) private readonly redis: Redis) {}

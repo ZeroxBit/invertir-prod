@@ -1,30 +1,40 @@
 import { MockMarketDataProvider } from '@invertir/market-data';
-import { FAVORITES_CHANNEL, type FavoritesEvent } from '@invertir/shared';
+import type { FavoritesEvent } from '@invertir/shared';
 import { Queue, Worker, type Job } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { parseWorkerConfig } from '../../src/config/env.schema';
 import { PrismaCandleStore } from '../../src/db/candle.store';
+import { PrismaAlertStore } from '../../src/db/alert.store';
 import { PrismaFavoriteStore } from '../../src/db/favorite.store';
 import { PrismaInstrumentStore } from '../../src/db/instrument.store';
+import { PrismaPortfolioStore } from '../../src/db/portfolio.store';
 import { PrismaQuoteStore } from '../../src/db/quote.store';
 import { JOB_NAMES } from '../../src/constants';
 import { BackfillHandler } from '../../src/jobs/handlers/backfill.handler';
 import { CatalogSyncHandler } from '../../src/jobs/handlers/catalog-sync.handler';
+import { RedisDailySyncMarker } from '../../src/jobs/daily-sync-marker';
 import { DailySyncHandler } from '../../src/jobs/handlers/daily-sync.handler';
 import { IntradaySyncHandler } from '../../src/jobs/handlers/intraday-sync.handler';
 import { QuotesPollHandler } from '../../src/jobs/handlers/quotes-poll.handler';
 import { JobRunner } from '../../src/jobs/job-runner';
 import { BullQueuePort } from '../../src/jobs/queue-port';
+import { RedisHistoryRetryGuard } from '../../src/jobs/history-retry-guard';
 import { RedisQuoteSink } from '../../src/jobs/quote-sink';
 import type { PrismaService } from '../../src/prisma/prisma.service';
+import { openQuantities } from '../../src/portfolio/open-quantities';
+import { RedisChannelSubscription } from '../../src/redis/channel-subscription';
 import { parseRedisUrl } from '../../src/redis/redis-options';
-import { FavoritesWatcher, RedisFavoritesSubscription } from '../../src/tracking/favorites-watcher';
+import {
+  TrackingWatcher,
+  favoritesChannel,
+  trackingChannel,
+} from '../../src/tracking/tracking-watcher';
 import { TrackingState } from '../../src/tracking/tracking-state';
 import { TrackingService } from '../../src/tracking/tracking.service';
 import { recordingLogger } from '../helpers/fakes';
-import { TEST_DATABASE_URL, TEST_REDIS_URL } from './constants';
+import { TEST_CHANNELS, TEST_DATABASE_URL, TEST_REDIS_URL } from './constants';
 import { createPrisma, createRedis, resetDatabase, resetRedis, waitFor } from './helpers';
 
 /**
@@ -35,13 +45,14 @@ import { createPrisma, createRedis, resetDatabase, resetRedis, waitFor } from '.
 const IN_SESSION = new Date('2026-11-30T16:00:00Z');
 const QUEUE = 'market-data-favorites-test';
 const CONNECTION_NAME = 'worker-favorites-test';
+const TRACKING_CONNECTION_NAME = 'worker-tracking-test';
 const connection = parseRedisUrl(TEST_REDIS_URL);
 
 let prisma: PrismaService;
 let redis: Redis;
 let queue: Queue;
 let worker: Worker;
-let watcher: FavoritesWatcher;
+let watcher: TrackingWatcher;
 let service: TrackingService;
 let state: TrackingState;
 
@@ -75,7 +86,7 @@ async function removeFavorite(symbol: string): Promise<void> {
 /** Lo que publica la API tras cada cambio. */
 async function publish(action: FavoritesEvent['action'], symbol: string): Promise<void> {
   const event: FavoritesEvent = { action, symbol, at: new Date().toISOString() };
-  await redis.publish(FAVORITES_CHANNEL, JSON.stringify(event));
+  await redis.publish(TEST_CHANNELS.favorites, JSON.stringify(event));
 }
 
 beforeAll(async () => {
@@ -98,7 +109,7 @@ beforeAll(async () => {
   const instruments = new PrismaInstrumentStore(prisma);
   const candleStore = new PrismaCandleStore(prisma);
   const quoteStore = new PrismaQuoteStore(prisma);
-  const sink = new RedisQuoteSink(redis, quoteStore, now);
+  const sink = new RedisQuoteSink(redis, quoteStore, now, TEST_CHANNELS.quotes);
   const logger = recordingLogger();
   const context = { logger, now, isStopping: () => false };
 
@@ -112,8 +123,17 @@ beforeAll(async () => {
         instruments,
         getTrackedSymbols: () => state.symbols,
         enqueue: (name, data) => port.add(name, data),
+        recalculateTracking: () => service.recalculate('catalog-sync'),
       }),
-      [JOB_NAMES.backfill]: new BackfillHandler({ ...context, provider, candles: candleStore }),
+      [JOB_NAMES.backfill]: new BackfillHandler({
+        ...context,
+        provider,
+        candles: candleStore,
+        getDailyOnlySymbols: () => state.dailyOnly,
+        getHistoryOnlySymbols: () => state.historyOnly,
+        retryGuard: new RedisHistoryRetryGuard(redis, logger),
+        portfolio: new PrismaPortfolioStore(prisma, openQuantities, logger),
+      }),
       [JOB_NAMES.quotesPoll]: new QuotesPollHandler({
         ...context,
         provider,
@@ -134,6 +154,9 @@ beforeAll(async () => {
         instruments,
         candles: candleStore,
         sink,
+        getDailyOnlySymbols: () => state.dailyOnly,
+        marker: new RedisDailySyncMarker(redis, logger),
+        dataKind: 'mock',
       }),
     },
     logger,
@@ -152,6 +175,8 @@ beforeAll(async () => {
     config,
     state,
     new PrismaFavoriteStore(prisma),
+    new PrismaPortfolioStore(prisma, openQuantities, logger),
+    new PrismaAlertStore(prisma),
     instruments,
     port,
     redis,
@@ -162,8 +187,19 @@ beforeAll(async () => {
   await instruments.upsertCatalog(await provider.listInstruments(), new Set(['AAPL']));
   await service.recalculate('arranque', { enqueue: false, reschedule: false });
 
-  watcher = new FavoritesWatcher({
-    subscription: new RedisFavoritesSubscription(TEST_REDIS_URL, CONNECTION_NAME),
+  watcher = new TrackingWatcher({
+    channels: [
+      favoritesChannel(
+        new RedisChannelSubscription(TEST_REDIS_URL, TEST_CHANNELS.favorites, CONNECTION_NAME),
+      ),
+      trackingChannel(
+        new RedisChannelSubscription(
+          TEST_REDIS_URL,
+          TEST_CHANNELS.tracking,
+          TRACKING_CONNECTION_NAME,
+        ),
+      ),
+    ],
     tracking: service,
     logger,
     isStopping: () => false,
@@ -260,10 +296,10 @@ describe('el worker sigue los favoritos (BD, Redis y BullMQ reales)', () => {
     const recalculate = vi.spyOn(service, 'recalculate');
 
     await redis.publish(
-      FAVORITES_CHANNEL,
+      TEST_CHANNELS.favorites,
       JSON.stringify({ action: 'reordered', at: new Date().toISOString() }),
     );
-    await redis.publish(FAVORITES_CHANNEL, 'no es json');
+    await redis.publish(TEST_CHANNELS.favorites, 'no es json');
     await new Promise((resolve) => setTimeout(resolve, 600));
 
     expect(recalculate).not.toHaveBeenCalled();

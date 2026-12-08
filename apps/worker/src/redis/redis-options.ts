@@ -1,3 +1,11 @@
+import {
+  FAVORITES_CHANNEL,
+  FUNDAMENTALS_REQUEST_CHANNEL,
+  NOTIFICATIONS_CHANNEL,
+  QUOTES_CHANNEL,
+  TRACKING_CHANNEL,
+  channelForDb,
+} from '@invertir/shared';
 import type { RedisOptions } from 'ioredis';
 
 /**
@@ -37,4 +45,36 @@ export function parseRedisUrl(value: string): RedisOptions {
   }
   if (url.protocol === 'rediss:') options.tls = {};
   return options;
+}
+
+/** Nombres reales de los canales de pub/sub que usa el worker, para el índice de su conexión a Redis. */
+export interface RedisChannels {
+  /** Cotizaciones nuevas (el worker publica; la API reenvía por WebSocket). */
+  quotes: string;
+  /** Alertas disparadas (el worker publica; la API reenvía por WebSocket). */
+  notifications: string;
+  /** Cambios en los favoritos (la API publica; el worker recalcula el seguimiento). */
+  favorites: string;
+  /** Cambios en las operaciones o las alertas (la API publica; el worker recalcula el seguimiento). */
+  tracking: string;
+  /** Solicitudes de datos fundamentales (la API publica; el worker las encola). */
+  fundamentalsRequest: string;
+}
+
+/**
+ * Canales de pub/sub para la `REDIS_URL` dada. El pub/sub de Redis NO distingue índices de base de
+ * datos: un `PUBLISH quotes` en el índice 1 lo recibe quien escuche `quotes` en el 0. Por eso cada
+ * índice distinto de 0 usa sus propios nombres (`quotes:db1`; ver `channelForDb`), y el índice 0 (o
+ * una URL sin índice) conserva los de siempre. Este es el ÚNICO sitio donde el worker calcula esos
+ * nombres: todo lo que publica o escucha los recibe de aquí.
+ */
+export function redisChannels(redisUrl: string): RedisChannels {
+  const { db } = parseRedisUrl(redisUrl);
+  return {
+    quotes: channelForDb(QUOTES_CHANNEL, db),
+    notifications: channelForDb(NOTIFICATIONS_CHANNEL, db),
+    favorites: channelForDb(FAVORITES_CHANNEL, db),
+    tracking: channelForDb(TRACKING_CHANNEL, db),
+    fundamentalsRequest: channelForDb(FUNDAMENTALS_REQUEST_CHANNEL, db),
+  };
 }

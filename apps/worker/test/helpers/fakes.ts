@@ -3,26 +3,44 @@ import type {
   MarketDataProvider,
   MockMarketDataProvider,
 } from '@invertir/market-data';
+import type { DailyClose } from '@invertir/alerts';
 import type {
+  AlertCondition,
+  AlertNotificationData,
   Candle,
   Instrument,
   InstrumentSummary,
   InstrumentType,
+  NotificationItem,
   Quote,
   Timeframe,
 } from '@invertir/shared';
+import type { NotificationPublisher } from '../../src/alerts/notification-publisher';
 import type {
+  ActiveAlert,
+  AlertEvaluationRecord,
+  AlertEvaluationStore,
+  AlertStore,
+  AlertTrigger,
+  StoredNotification,
   BackfillState,
   CandleStore,
   FavoriteStore,
   InstrumentStore,
+  PortfolioStore,
   QuoteStore,
   TrackedInstrument,
 } from '../../src/db/ports';
 import { toCandleRows, type CandleInterval } from '../../src/db/sql';
-import type { JobData, JobName } from '../../src/constants';
+import type { DailySyncScope, JobData, JobName } from '../../src/constants';
+import type { DataKind } from '../../src/data-kind/data-kind';
+import type { DailySyncMarker } from '../../src/jobs/daily-sync-marker';
 import type { JobQueuePort } from '../../src/jobs/queue-port';
 import type { RepeatSpec } from '../../src/jobs/schedule';
+import {
+  HISTORY_RETRY_MAX_FAILURES,
+  type HistoryRetryGuard,
+} from '../../src/jobs/history-retry-guard';
 import type { JobLogger } from '../../src/jobs/types';
 import type { QuoteSink, RedisLike, RedisPipelineLike } from '../../src/jobs/quote-sink';
 
@@ -154,6 +172,14 @@ export class FakeInstrumentStore implements InstrumentStore {
       .filter((row) => row.isTracked && row.isActive)
       .map(({ id, symbol, type }) => ({ id, symbol, type }));
   }
+
+  async listActiveBySymbols(symbols: readonly string[]): Promise<TrackedInstrument[]> {
+    const wanted = new Set(symbols);
+    return [...this.rows.values()]
+      .filter((row) => row.isActive && wanted.has(row.symbol))
+      .sort((a, b) => a.id - b.id)
+      .map(({ id, symbol, type }) => ({ id, symbol, type }));
+  }
 }
 
 /** `CandleStore` en memoria, apoyado en un `FakeInstrumentStore`. */
@@ -190,12 +216,38 @@ export class FakeCandleStore implements CandleStore {
     return series && series.size > 0 ? Math.max(...series.keys()) : undefined;
   }
 
-  async backfillState(): Promise<BackfillState[]> {
-    return (await this.instruments.listTracked()).map((instrument) => ({
+  async backfillState(dailyOnlySymbols: readonly string[] = []): Promise<BackfillState[]> {
+    const tracked = await this.instruments.listTracked();
+    const trackedIds = new Set(tracked.map((instrument) => instrument.id));
+    const dailyOnly = (await this.instruments.listActiveBySymbols(dailyOnlySymbols)).filter(
+      (instrument) => !trackedIds.has(instrument.id),
+    );
+    const state = (instrument: TrackedInstrument, only: boolean): BackfillState => ({
       ...instrument,
       has1d: (this.candles['1d'].get(instrument.id)?.size ?? 0) > 0,
+      last1d: this.lastTimeOf('1d', instrument.id),
       has1m: (this.candles['1m'].get(instrument.id)?.size ?? 0) > 0,
-    }));
+      dailyOnly: only,
+    });
+    return [
+      ...tracked.map((instrument) => state(instrument, false)),
+      ...dailyOnly.map((instrument) => state(instrument, true)),
+    ].sort((a, b) => a.id - b.id);
+  }
+
+  private lastTimeOf(interval: CandleInterval, instrumentId: number): Date | null {
+    const series = this.candles[interval].get(instrumentId);
+    return series && series.size > 0 ? new Date(Math.max(...series.keys()) * 1000) : null;
+  }
+
+  async closesAt(instrumentId: number, times: readonly number[]): Promise<Map<number, number>> {
+    const series = this.candles['1d'].get(instrumentId);
+    const closes = new Map<number, number>();
+    for (const time of times) {
+      const candle = series?.get(time);
+      if (candle) closes.set(time, candle.close);
+    }
+    return closes;
   }
 
   async lastTimes(
@@ -311,6 +363,8 @@ export class SpyProvider implements MarketDataProvider {
   readonly calls: ProviderCalls = { getQuotes: [], getCandles: [] };
   /** Error que lanzará `getCandles` para un símbolo. */
   candleErrors = new Map<string, Error>();
+  /** Símbolos de los que `getCandles` devuelve una lista vacía (el proveedor no tiene datos). */
+  emptyCandles = new Set<string>();
   /** Error que lanzará `getQuotes` (todos los símbolos). */
   quotesError: Error | undefined;
 
@@ -343,6 +397,7 @@ export class SpyProvider implements MarketDataProvider {
     this.calls.getCandles.push({ symbol, interval, opts });
     const error = this.candleErrors.get(symbol);
     if (error) throw error;
+    if (this.emptyCandles.has(symbol)) return [];
     return this.inner.getCandles(symbol, interval, this.capped(opts));
   }
 
@@ -402,5 +457,281 @@ export class FakeSetRedis {
     this.values.set(key, { value, ttl });
     this.sets.push({ key, value, ttl });
     return 'OK';
+  }
+}
+
+/** `PortfolioStore` en memoria: lo que se le asigne. */
+export class FakePortfolioStore implements PortfolioStore {
+  openPositions: string[] = [];
+  currencies: string[] = [];
+  /** Instrumentos activos con alguna operación (abierta o no). */
+  transactionSymbols: string[] = [];
+  /** Fecha de la última operación de cada instrumento activo con operaciones. */
+  lastTrades = new Map<string, Date>();
+  failWith: Error | undefined;
+
+  async listOpenPositionSymbols(): Promise<string[]> {
+    if (this.failWith) throw this.failWith;
+    return [...this.openPositions];
+  }
+
+  async listTransactionCurrencies(): Promise<string[]> {
+    if (this.failWith) throw this.failWith;
+    return [...this.currencies];
+  }
+
+  async listTransactionSymbols(): Promise<string[]> {
+    if (this.failWith) throw this.failWith;
+    return [...this.transactionSymbols];
+  }
+
+  async lastTransactionDates(): Promise<Map<string, Date>> {
+    if (this.failWith) throw this.failWith;
+    return new Map(this.lastTrades);
+  }
+}
+
+/**
+ * `HistoryRetryGuard` en memoria, con la misma regla que el de Redis (3 fallos, o uno definitivo,
+ * bloquean el símbolo). `expire` simula el paso de las 24 h.
+ */
+export class FakeHistoryRetryGuard implements HistoryRetryGuard {
+  readonly failures = new Map<string, number>();
+  /** Cada llamada a `recordFailure`, en orden. */
+  readonly recorded: Array<{ symbol: string; permanent: boolean }> = [];
+
+  async isBlocked(symbol: string): Promise<boolean> {
+    return (this.failures.get(symbol) ?? 0) >= HISTORY_RETRY_MAX_FAILURES;
+  }
+
+  async recordFailure(symbol: string, permanent: boolean): Promise<void> {
+    this.recorded.push({ symbol, permanent });
+    this.failures.set(
+      symbol,
+      permanent ? HISTORY_RETRY_MAX_FAILURES : (this.failures.get(symbol) ?? 0) + 1,
+    );
+  }
+
+  /** Pasan las 24 h: se olvidan los fallos. */
+  expire(): void {
+    this.failures.clear();
+  }
+}
+
+/**
+ * `DailySyncMarker` en memoria, con la misma regla que el de Redis: una marca de otro tipo de datos
+ * (`mock` / `real`) cuenta como si no hubiera ninguna.
+ */
+export class FakeDailySyncMarker implements DailySyncMarker {
+  readonly marks = new Map<DailySyncScope, { kind: DataKind; at: Date }>();
+  /** Cada llamada a `record`, en orden. */
+  readonly recorded: Array<{ scope: DailySyncScope; kind: DataKind; at: Date }> = [];
+
+  async lastDone(scope: DailySyncScope, kind: DataKind): Promise<Date | undefined> {
+    const mark = this.marks.get(scope);
+    return mark?.kind === kind ? mark.at : undefined;
+  }
+
+  async record(scope: DailySyncScope, kind: DataKind, at: Date): Promise<void> {
+    this.recorded.push({ scope, kind, at });
+    this.marks.set(scope, { kind, at });
+  }
+}
+
+/** `AlertStore` en memoria: los símbolos con alerta activa que se le asignen. */
+export class FakeAlertStore implements AlertStore {
+  symbols: string[] = [];
+  failWith: Error | undefined;
+
+  async listActiveAlertSymbols(): Promise<string[]> {
+    if (this.failWith) throw this.failWith;
+    return [...this.symbols];
+  }
+}
+
+/** Una alerta del almacén falso, con sus campos de estado. */
+export interface FakeAlertRow {
+  id: number;
+  instrumentId: number;
+  condition: AlertCondition;
+  status: 'active' | 'paused' | 'triggered';
+  armed: boolean;
+  armedAfterSession: string | null;
+  lastEvaluatedAt: Date | null;
+  lastValue: number | null;
+  triggeredAt: Date | null;
+  triggeredValue: number | null;
+  /** Se incrementa en cada edición (como el `updated_at` que mueve la API). */
+  version: number;
+}
+
+/**
+ * `AlertEvaluationStore` en memoria con la MISMA semántica condicional que el SQL: una escritura solo
+ * surte efecto si la alerta sigue `active`, con la versión, el armado y la última evaluación con los
+ * que se leyó. Los métodos son asíncronos a propósito: dos evaluaciones a la vez se intercalan.
+ */
+export class FakeAlertEvaluationStore implements AlertEvaluationStore {
+  readonly alerts = new Map<number, FakeAlertRow>();
+  readonly notifications: Array<{
+    id: number;
+    alertId: number;
+    instrumentId: number;
+    data: AlertNotificationData;
+    simulated: boolean;
+    createdAt: Date;
+  }> = [];
+  /** Cierres diarios por instrumento, en orden ascendente. */
+  readonly closes = new Map<number, DailyClose[]>();
+  readonly closesQueries: Array<{ instrumentId: number; limit: number }> = [];
+  /** Se ejecuta justo antes de cada escritura: permite simular que el usuario edita a mitad. */
+  beforeWrite: ((alertId: number) => void | Promise<void>) | undefined;
+  failListWith: Error | undefined;
+  failClosesWith: Error | undefined;
+  /** Errores que lanzará `recordEvaluation` o `trigger` para una alerta. */
+  failWriteFor = new Map<number, Error>();
+  private nextAlertId = 1;
+  private nextNotificationId = 1;
+
+  constructor(private readonly instruments: FakeInstrumentStore) {}
+
+  /** Añade una alerta activa y armada (salvo que se diga otra cosa) y devuelve su id. */
+  add(
+    symbol: string,
+    condition: AlertCondition,
+    overrides: Partial<Omit<FakeAlertRow, 'id' | 'instrumentId' | 'condition'>> = {},
+  ): number {
+    const id = this.nextAlertId++;
+    this.alerts.set(id, {
+      id,
+      instrumentId: this.instruments.idOf(symbol),
+      condition,
+      status: 'active',
+      armed: true,
+      armedAfterSession: null,
+      lastEvaluatedAt: null,
+      lastValue: null,
+      triggeredAt: null,
+      triggeredValue: null,
+      version: 1,
+      ...overrides,
+    });
+    return id;
+  }
+
+  get(id: number): FakeAlertRow {
+    const row = this.alerts.get(id);
+    if (!row) throw new Error(`La alerta ${id} no existe en el fake`);
+    return row;
+  }
+
+  /** Lo que haría la API al pausar, reactivar o cambiar la condición: toca la versión. */
+  edit(id: number, changes: Partial<Pick<FakeAlertRow, 'status' | 'condition'>>): void {
+    const row = this.get(id);
+    Object.assign(row, changes, { version: row.version + 1 });
+  }
+
+  remove(id: number): void {
+    this.alerts.delete(id);
+  }
+
+  async listActive(instrumentIds: readonly number[]): Promise<ActiveAlert[]> {
+    await Promise.resolve();
+    if (this.failListWith) throw this.failListWith;
+    const rows = [...this.alerts.values()].filter(
+      (row) => row.status === 'active' && instrumentIds.includes(row.instrumentId),
+    );
+    return rows.map((row) => {
+      const instrument = [...this.instruments.rows.values()].find(
+        (candidate) => candidate.id === row.instrumentId,
+      ) as { symbol: string; type: InstrumentType };
+      return {
+        id: row.id,
+        instrumentId: row.instrumentId,
+        condition: row.condition,
+        armed: row.armed,
+        armedAfterSession: row.armedAfterSession,
+        lastEvaluatedAt: row.lastEvaluatedAt,
+        version: new Date(row.version),
+        instrument: {
+          symbol: instrument.symbol,
+          name: `${instrument.symbol} Inc.`,
+          currency: 'USD',
+          type: instrument.type,
+        },
+      };
+    });
+  }
+
+  async dailyCloses(instrumentId: number, limit: number): Promise<DailyClose[]> {
+    await Promise.resolve();
+    this.closesQueries.push({ instrumentId, limit });
+    if (this.failClosesWith) throw this.failClosesWith;
+    return (this.closes.get(instrumentId) ?? []).slice(-limit);
+  }
+
+  async recordEvaluation(alert: ActiveAlert, record: AlertEvaluationRecord): Promise<boolean> {
+    await this.beforeWrite?.(alert.id);
+    const failure = this.failWriteFor.get(alert.id);
+    if (failure) throw failure;
+    const row = this.unchanged(alert, record.at);
+    if (!row) return false;
+    row.lastValue = record.value;
+    row.lastEvaluatedAt = record.at;
+    row.armed = record.armed;
+    row.armedAfterSession = record.armedAfterSession;
+    return true;
+  }
+
+  async trigger(alert: ActiveAlert, trigger: AlertTrigger): Promise<StoredNotification | null> {
+    await this.beforeWrite?.(alert.id);
+    const failure = this.failWriteFor.get(alert.id);
+    if (failure) throw failure;
+    const row = this.unchanged(alert, trigger.at);
+    if (!row) return null;
+    row.status = 'triggered';
+    row.triggeredAt = trigger.now;
+    row.triggeredValue = trigger.value;
+    row.lastValue = trigger.value;
+    row.lastEvaluatedAt = trigger.at;
+    row.armed = trigger.armed;
+    row.armedAfterSession = trigger.armedAfterSession;
+    row.version++;
+    const notification = {
+      id: this.nextNotificationId++,
+      alertId: alert.id,
+      instrumentId: alert.instrumentId,
+      data: trigger.data,
+      simulated: trigger.simulated,
+      createdAt: trigger.now,
+    };
+    this.notifications.push(notification);
+    return { id: notification.id, createdAt: notification.createdAt };
+  }
+
+  /** La fila si sigue como se leyó; si no, `undefined`. */
+  private unchanged(alert: ActiveAlert, at: Date): FakeAlertRow | undefined {
+    const row = this.alerts.get(alert.id);
+    if (
+      row === undefined ||
+      row.status !== 'active' ||
+      row.version !== alert.version.getTime() ||
+      row.armed !== alert.armed ||
+      row.armedAfterSession !== alert.armedAfterSession ||
+      (row.lastEvaluatedAt !== null && row.lastEvaluatedAt.getTime() >= at.getTime())
+    ) {
+      return undefined;
+    }
+    return row;
+  }
+}
+
+/** Publicador de avisos que apunta lo que recibe y puede fallar. */
+export class FakeNotificationPublisher implements NotificationPublisher {
+  readonly published: NotificationItem[] = [];
+  failWith: Error | undefined;
+
+  async publish(item: NotificationItem): Promise<void> {
+    if (this.failWith) throw this.failWith;
+    this.published.push(item);
   }
 }

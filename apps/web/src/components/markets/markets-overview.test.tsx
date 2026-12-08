@@ -191,7 +191,7 @@ describe('MarketsOverview', () => {
       expect(cspx.textContent).toContain('USD\u00a0612.30');
 
       const eqqq = rowOf('ETF irlandeses (UCITS)', 'EQQQ.L');
-      expect(eqqq.textContent).toContain('50,100.00\u00a0GBp');
+      expect(eqqq.textContent).toContain('50,100.00\u00a0GBX');
 
       expect(screen.getAllByText('Cierre diario')).toHaveLength(2);
     });

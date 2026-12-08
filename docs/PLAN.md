@@ -129,6 +129,9 @@ invertir-pro/
 ├── packages/
 │   ├── shared/       # Tipos, DTOs, enums y esquemas zod compartidos
 │   ├── indicators/   # Indicadores técnicos en TypeScript puro, sin dependencias, con tests
+│   ├── fundamentals/ # Estados financieros, ratios y fuentes (SEC EDGAR y Finnhub)
+│   ├── portfolio/    # Posiciones, ganancias, serie diaria y validación de operaciones (cálculo puro)
+│   ├── alerts/       # Valor observado y máquina de estados de las alertas (cálculo puro)
 │   └── market-data/  # Interfaz MarketDataProvider + adaptadores (real y mock)
 ├── prisma/           # Esquema y migraciones
 ├── docker-compose.yml
@@ -178,10 +181,10 @@ Variables de entorno (las añade el usuario en `.env`; nunca se suben al reposit
 - `financial_statements` (tipo, periodo, fecha fiscal y datos en jsonb), `ratios_snapshot`, `company_profiles`
 - `dividends`, `splits`, `earnings` (estimado y real de EPS e ingresos)
 - `economic_events`, `news_articles` + `news_instruments`
-- `users`, `refresh_tokens`
-- `watchlists`, `watchlist_items`
-- `portfolios`, `transactions` (compra, venta o dividendo; cantidad, precio, comisión y fecha)
-- `alerts` (tipo, condición, umbral, estado y último disparo), `notifications`
+- `favorites`
+- `transactions` (compra, venta, dividendo o split; cantidad, precio, comisión, fecha y tipo de cambio opcional)
+- `alerts` (tipo, condición, umbral, estado, si está en espera y último disparo), `notifications`
+- Con cuentas (Fase 5B): `users`, `refresh_tokens`, `watchlists`, `watchlist_items`
 - `saved_screens`, `chart_layouts` (jsonb)
 
 ### 3.4 API (REST `/api/v1`)
@@ -191,14 +194,18 @@ Variables de entorno (las añade el usuario en `.env`; nunca se suben al reposit
 - `POST /screener`
 - `GET /calendar/economic|earnings|dividends?from=&to=&country=`
 - `GET /news`
-- `POST /auth/register|login|refresh|logout`, `GET /me`
-- CRUD de `/watchlists`, `/portfolios` (con `/transactions`), `/alerts` y `/chart-layouts`
+- `GET /portfolio?currency=USD|MXN`, `GET /portfolio/history` y CRUD de `/portfolio/transactions`
+- CRUD de `/alerts`, con `POST /alerts/preview` para saber si la condición ya se cumple antes de guardar
+- `GET /notifications`, `POST /notifications/read`
+- `GET /favorites`, `PUT` y `DELETE /favorites/:symbol`, `PUT /favorites/order`
+- Con cuentas (Fase 5B): `POST /auth/register|login|refresh|logout`, `GET /me`, CRUD de `/watchlists` y `/chart-layouts`
 - **WebSocket** (Socket.IO, namespace `/realtime`, mismo puerto que la API):
   - El cliente envía `subscribe` / `unsubscribe` con `{ symbols: [] }` (hasta 50 por mensaje y 50 por conexión) y puede pasar un callback de acuse, que recibe `{ symbols }` o `{ message }`.
   - Al suscribirse recibe al instante la última cotización de cada símbolo (estado inicial, leído de Redis) y, después, un evento `quote` cada vez que el worker publica una.
+  - Todos los clientes reciben un evento `notification` cuando se dispara una alerta.
   - Las entradas inválidas emiten `error`.
   - Solo se aceptan conexiones del origen de la web (`CORS_ORIGIN`).
-- **Redis por índices**: 0 desarrollo, 1 tests del worker, 2 tests de la API. Claves `quote:<símbolo>` (JSON de `Quote`, 48 h), canal pub/sub `quotes` y `worker:heartbeat`.
+- **Redis por índices**: 0 desarrollo, 1 tests del worker, 2 tests de la API. Claves `quote:<símbolo>` (JSON de `Quote`, 48 h), `worker:heartbeat` y canales pub/sub `quotes`, `notifications`, `favorites`, `tracking` y `fundamentals-request`. El pub/sub de Redis no distingue índices, así que fuera del 0 cada canal lleva un sufijo (`quotes:db1`): los tests no se mezclan con la app abierta.
 
 ### 3.5 Jobs del worker
 | Job | Frecuencia |
@@ -225,7 +232,7 @@ Todos los jobs respetan los límites de peticiones del proveedor, con reintentos
 - Medido en real el 2026-12-01: el catálogo completo tarda 7.5 s (19,754 instrumentos tras filtrar OTC) y la carga inicial de 21 símbolos, unos 139 s.
 
 ### 3.6 Requisitos no funcionales
-- Español de México: zona horaria `America/Mexico_City` y formatos de moneda y número `es-MX`.
+- Español con formatos de moneda y número `es-MX`. Las horas se muestran en la zona horaria del equipo, y la de mercado se indica cuando importa.
 - Diseño responsive, usable en el móvil.
 - Rendimiento: consulta de velas en menos de 200 ms (p95) con caché; fichas de activo renderizadas en el servidor (SSR).
 - Seguridad: validación de entradas, rate limiting, cabeceras con helmet, CORS restringido y secretos en variables de entorno.
@@ -263,7 +270,7 @@ Pensado para ejecutarse con la habilidad **orquestar**: cada subtarea es un enca
 |---|---|---|---|
 Decisiones (2026-12-01):
 - **URLs**: las fichas van en `/instrumento/<slug>`, con `/` → `_` (`EUR/USD` → `EUR_USD`; `_` no existe en ningún símbolo). La ficha tiene tres pestañas como rutas: resumen, `/grafico` y `/historicos`.
-- **Datos**: solo los símbolos seguidos tienen cotización y velas (plan gratuito). La ficha de un instrumento no seguido muestra sus datos básicos y un aviso. "Seguir" desde la web llega con las watchlists (Fase 5).
+- **Datos**: solo los símbolos seguidos tienen cotización y velas (plan gratuito). La ficha de un instrumento no seguido muestra sus datos básicos y un aviso. "Seguir" desde la web llegó con los favoritos (Fase 3B).
 - **Portada**: endpoint `GET /api/v1/markets/overview`, con secciones de seguidos y los que más suben, más bajan y más se negocian (entre los seguidos). Los índices se muestran vía su ETF.
 - **Gráfico en vivo**: cada cotización actualiza la última vela; cada 60 s se piden de nuevo las últimas velas para abrir las siguientes. Así no hay que replicar en el cliente la alineación de sesión.
 
@@ -316,7 +323,7 @@ Decisiones (2026-12-01):
 Marcar acciones y ETF como favoritos y verlos al principio de la portada.
 
 **Decisiones**:
-- **Sin cuentas de usuario**: el proyecto es local y de un solo usuario. Los favoritos se guardan en la BD sin usuario. Cuando llegue la autenticación (Fase 5), pasarán a ser la lista "Favoritos" de cada usuario.
+- **Sin cuentas de usuario**: el proyecto es local y de un solo usuario. Los favoritos se guardan en la BD sin usuario. Cuando llegue la autenticación (Fase 5B), pasarán a ser la lista "Favoritos" de cada usuario.
 - **Qué se puede marcar**: acciones y ETF de EE.UU. del catálogo y los ETF irlandeses de la lista curada. Divisas y cripto no.
 - **Un favorito se sigue solo**: los símbolos seguidos son `TRACKED_SYMBOLS` ∪ ETF irlandeses ∪ favoritos. Al marcar uno nuevo, el worker carga su historial (unos 2 créditos) y empieza a consultar su cotización. Al quitarlo, deja de seguirse salvo que esté en `TRACKED_SYMBOLS`; sus velas se conservan.
 - **Presupuesto de créditos**: cada acción o ETF de EE.UU. seguido cuesta unos 35 créditos por día de mercado con los intervalos por defecto, y los 13 por defecto ya gastan 638 de 800. Por eso:
@@ -357,14 +364,53 @@ Marcar acciones y ETF como favoritos y verlos al principio de la portada.
 | F4.4 ⇄ | API: `/fundamentals` (estado, perfil y ratios), `/financials`, `/earnings` y `/recommendations` | `apps/api/**` | Tests unitarios y de integración |
 | F4.5 | Web: pestañas Finanzas, Ratios, Resultados y Perfil en la ficha de acciones | `apps/web/**` | Alterna anual/trimestral; los gráficos cuadran con las tablas |
 
-### Fase 5 — Usuarios
+### Fase 5 — Portafolio y alertas (sin cuentas de usuario)
+Decidido con el usuario el 2026-12-07: primero lo útil para un uso local de una sola persona; la autenticación queda en la Fase 5B.
+
+**Decisiones del portafolio**:
+- **Un solo portafolio, sin usuario**. Cuando llegue la autenticación, se asociará a la cuenta.
+- **La fuente de verdad son las operaciones**; las posiciones y ganancias se calculan siempre a partir de ellas, nunca se guardan. Tipos: compra, venta, dividendo (importe total recibido; la retención va en la comisión) y split (de N a M acciones).
+- **Qué se puede registrar**: acciones, ETF (también irlandeses) y cripto. Máximo 30 posiciones abiertas.
+- **Decimales exactos**: `Decimal` en la BD, texto en la API para lo que escribe el usuario y `decimal.js` en los cálculos. Nunca coma flotante para sumar dinero.
+- **Costo promedio**: la comisión de compra suma al costo y la de venta resta del ingreso. El mismo día se aplica este orden, sin importar en cuál se capturen: splits, compras, ventas y dividendos.
+- **Validación cronológica**: ninguna operación (al crear, editar o borrar) puede dejar una venta por encima de lo que se tenía en esa fecha. Sin fechas futuras.
+- **Divisas**: cada posición se muestra en su divisa, y los totales en USD o MXN, a elección. El costo se convierte con el tipo de cambio de la fecha de la operación (cierre diario del par, o el que escriba el usuario) y el valor, con el actual. `GBX` son peniques: 1 GBP = 100 GBX. Si falta un tipo de cambio, el importe queda "sin dato" y se avisa; no se inventa.
+- **Identidad que debe cumplirse siempre**: ganancia total = valor actual − capital neto aportado = no realizada + realizada + dividendos. El capital neto aportado son las compras menos las ventas y los dividendos netos.
+- **Ganancia del día**: describe la sesión de la última cotización: valor al final de esa sesión + ventas − compras de la sesión − valor al cierre anterior. Así, lo comprado en la sesión no se apunta la subida previa a la compra, y una compra posterior a la cotización (típico de los ETF irlandeses, con un dato al día) no cuenta hasta la siguiente.
+- **Histórico y splits**: las velas del proveedor vienen ajustadas por split, así que la serie diaria multiplica la cantidad de cada fecha por los splits posteriores.
+- **Precios simulados**: con datos del mock, la página avisa de que las ganancias no son reales. `market-data:reset` no borra las operaciones ni las alertas.
+
+**Decisiones de las alertas**:
+- **Condiciones** (por encima o por debajo): precio, cambio % del día, RSI(14) diario y precio frente a su media de 20, 50, 100 o 200 sesiones. Para acciones, ETF, divisas y cripto. Máximo 50.
+- **Se evalúan con cada cotización nueva**, en un solo punto del worker. Los indicadores diarios usan las velas guardadas más la cotización como vela en curso. La web dice cada cuánto se comprueban (unos 15 minutos o más; una vez al día los ETF irlandeses): un cruce que se deshace entre dos cotizaciones no se ve.
+- **Se disparan al cruzar, una sola vez**; después se pueden reactivar. Si al crearla o reactivarla la condición ya se cumple, queda "en espera" hasta que deje de cumplirse, y la web lo explica antes de guardar. Las de cambio % se rearman solas en la siguiente sesión.
+- **Avisos**: campana en la cabecera con contador, en vivo por WebSocket, y notificación del navegador si se da permiso. El correo queda para más adelante. Un aviso disparado con precios simulados lo dice.
+
+**Seguimiento automático** (amplía la regla de los favoritos):
+- Seguidos = `TRACKED_SYMBOLS` ∪ ETF irlandeses ∪ favoritos ∪ posiciones abiertas ∪ instrumentos con alerta activa. Los intervalos se adaptan al presupuesto como hasta ahora.
+- **Pares para convertir divisas, solo con vela diaria**: USD/MXN si hay alguna operación, EUR/USD y GBP/USD si hay operaciones en EUR o GBP/GBX. Cuestan 1 crédito al día; seguirlos 24 h costaría unos 121.
+- **Posiciones cerradas**: no se siguen, pero se carga una vez su histórico diario para que el gráfico del portafolio no tenga huecos.
+- La API avisa de los cambios por Redis (`tracking`); la BD es la fuente de verdad.
+
+**Histórico diario sin huecos** (la app corre en una laptop que no siempre está encendida):
+- Al arrancar, el worker recupera la sincronización diaria de las 22:15 UTC si se perdió: una sola pasada, aunque falten varios días, y sin repetirla en cada reinicio.
+- Si la última vela diaria va más de 7 días atrasada, se pide el tramo completo en una petición y se comprueba si hubo un split. Tras 3 fallos seguidos, o uno definitivo, espera 24 h.
+- Las velas de 1 minuto no se rellenan hacia atrás más allá de las 5,000 más recientes: costaría un crédito por tramo.
+
 | ID | Subtarea | Archivos | Terminado cuando |
 |---|---|---|---|
-| F5.1 | Autenticación: registro, login, refresh y logout | `apps/api/src/auth/**`, `apps/web/src/app/(auth)/**` | Flujo e2e completo; rutas protegidas |
-| F5.2 | Watchlists (API y UI) con cotizaciones en vivo | `apps/api/src/watchlists/**`, `apps/web/src/app/watchlists/**` | CRUD completo; precios en vivo |
-| F5.3 | Portafolio: transacciones, posiciones, P&L y gráficos | `apps/api/src/portfolios/**`, `apps/web/src/app/portafolio/**` | Cálculos de P&L verificados con tests |
-| F5.4 | Alertas: evaluador en el worker, notificaciones en la app y por correo | `apps/worker/src/jobs/alerts*`, `apps/api/src/alerts/**`, UI | Una alerta se dispara una sola vez y llega el aviso |
-| F5.5 ⇄ | Guardado de la configuración de gráficos por usuario | `apps/api/src/chart-layouts/**`, componente del gráfico | Al recargar se restaura el layout |
+| F5.1 | Tablas `transactions`, `alerts` y `notifications`; contratos en shared; GBP/USD en el catálogo simulado | `prisma/**`, `packages/shared/**`, `packages/market-data/src/mock/**` | Migración sin deriva; tipos con tests |
+| F5.2 | Paquetes puros `portfolio` (posiciones, ganancias, serie diaria, distribución, validación) y `alerts` (valor observado y máquina de estados) | `packages/portfolio/**`, `packages/alerts/**` | Casos calculados a mano y pruebas de la identidad con operaciones aleatorias |
+| F5.3 ⇄ | Worker: seguimiento ampliado, pares solo diarios, evaluador de alertas y avisos | `apps/worker/**` | Una alerta se dispara una sola vez, también con reinicios y cotizaciones repetidas |
+| F5.4 ⇄ | API: `/portfolio`, `/portfolio/history`, `/portfolio/transactions`, `/alerts` y `/notifications`; evento en vivo | `apps/api/**` | Tests unitarios y de integración |
+| F5.5 | Web: página Portafolio, formulario de operaciones, página Alertas, crear alerta y operación desde la ficha, campana | `apps/web/**` | Flujo completo en el navegador; los totales cuadran con las tablas |
+
+### Fase 5B — Cuentas de usuario (pendiente; solo hace falta si la app deja de ser local)
+| ID | Subtarea | Archivos | Terminado cuando |
+|---|---|---|---|
+| F5B.1 | Autenticación: registro, login, refresh y logout | `apps/api/src/auth/**`, `apps/web/src/app/(auth)/**` | Flujo e2e completo; rutas protegidas |
+| F5B.2 | Watchlists (varias listas con nombre) con cotizaciones en vivo | `apps/api/src/watchlists/**`, `apps/web/src/app/watchlists/**` | CRUD completo; precios en vivo |
+| F5B.3 ⇄ | Guardado de la configuración de gráficos | `apps/api/src/chart-layouts/**`, componente del gráfico | Al recargar se restaura el layout |
 
 ### Fase 6 — Descubrimiento
 | ID | Subtarea | Archivos | Terminado cuando |

@@ -1,6 +1,8 @@
 export { Badge, type BadgeProps, type BadgeVariant } from './badge';
 export { Card, Section, type CardProps, type SectionProps } from './card';
+export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog';
 export { FlashOnChange, type FlashDirection, type FlashOnChangeProps } from './flash-on-change';
+export { Modal, type ModalProps } from './modal';
 export { PriceChange, type PriceChangeProps } from './price-change';
 export { Skeleton } from './skeleton';
 export { Sparkline, type SparklineProps } from './sparkline';

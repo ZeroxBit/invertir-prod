@@ -9,4 +9,5 @@ export {
   type RealtimeStatus,
 } from './client';
 export { useLiveQuote, useLiveQuotes, useRealtimeStatus } from './hooks';
+export { isNotificationItem } from './notifications';
 export { isOlderQuote, isQuote, shouldReplaceQuote } from './quotes';

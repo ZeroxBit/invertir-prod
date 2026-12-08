@@ -33,6 +33,7 @@ import {
   baselineStatuses,
   writeStatuses,
 } from './fundamentals-seed';
+import { testChannel } from './harness';
 import { NOW, QUOTED_AT, QUOTES, assertTestDatabase, seedDatabase } from './seed';
 import { TEST_REDIS_DB, TEST_REDIS_URL } from './test-db';
 
@@ -107,10 +108,10 @@ describe('Fundamentales (integración: API real + PostgreSQL + Redis)', () => {
     subscriber = new Redis(TEST_REDIS_URL);
     requests = [];
     subscriber.on('message', (channel, message) => {
-      if (channel === FUNDAMENTALS_REQUEST_CHANNEL)
+      if (channel === testChannel(FUNDAMENTALS_REQUEST_CHANNEL))
         requests.push(JSON.parse(message) as FundamentalsRequest);
     });
-    await subscriber.subscribe(FUNDAMENTALS_REQUEST_CHANNEL);
+    await subscriber.subscribe(testChannel(FUNDAMENTALS_REQUEST_CHANNEL));
   });
 
   afterAll(async () => {

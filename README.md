@@ -1,13 +1,13 @@
 # Invertir Pro
 
-Plataforma web de análisis e inversión en mercados financieros: portada de mercados, fichas de activo, gráficos de precio, análisis técnico, descubrimiento de activos y funciones de usuario (listas de seguimiento, alertas).
+Plataforma web de análisis e inversión en mercados financieros: portada de mercados, fichas de activo, gráficos de precio, análisis técnico, datos fundamentales, favoritos, portafolio y alertas. Es un proyecto de pruebas para uso local y de una sola persona; la información no es asesoría de inversión.
 
 Es un monorepo TypeScript gestionado con pnpm workspaces y Turborepo:
 
 - `apps/web`: frontend con Next.js.
 - `apps/api`: API REST y WebSocket con NestJS.
 - `apps/worker`: jobs de ingesta, indicadores y alertas (NestJS standalone + BullMQ).
-- `packages/*`: código compartido (`shared`, `indicators`, `market-data`).
+- `packages/*`: código compartido (`shared`, `market-data`, `indicators`, `fundamentals`, `portfolio`, `alerts`).
 
 El plan completo (funcionalidades, arquitectura, fases y riesgos) está en [docs/PLAN.md](docs/PLAN.md).
 

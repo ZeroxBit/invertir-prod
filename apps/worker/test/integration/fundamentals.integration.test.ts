@@ -1,4 +1,4 @@
-import { FUNDAMENTALS_REQUEST_CHANNEL, type FundamentalsRequest } from '@invertir/shared';
+import type { FundamentalsRequest } from '@invertir/shared';
 import { Queue, Worker, type Job } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -20,7 +20,7 @@ import {
   createFinnhubStub,
   createSecStub,
 } from '../helpers/fundamentals';
-import { TEST_REDIS_URL } from './constants';
+import { TEST_CHANNELS, TEST_REDIS_URL } from './constants';
 import { createPrisma, createRedis, resetDatabase, resetRedis, waitFor } from './helpers';
 
 /**
@@ -64,7 +64,7 @@ async function apiRequest(symbol: string): Promise<void> {
 
 async function publish(symbol: string): Promise<void> {
   const request: FundamentalsRequest = { symbol, reason: 'missing', at: new Date().toISOString() };
-  await redis.publish(FUNDAMENTALS_REQUEST_CHANNEL, JSON.stringify(request));
+  await redis.publish(TEST_CHANNELS.fundamentalsRequest, JSON.stringify(request));
 }
 
 const statusOf = (symbol: string) =>
@@ -117,7 +117,7 @@ beforeAll(async () => {
   watcher = new FundamentalsRequestWatcher({
     subscription: new RedisChannelSubscription(
       TEST_REDIS_URL,
-      FUNDAMENTALS_REQUEST_CHANNEL,
+      TEST_CHANNELS.fundamentalsRequest,
       'worker-fundamentals-test',
     ),
     store,

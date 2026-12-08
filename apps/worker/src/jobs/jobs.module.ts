@@ -4,29 +4,39 @@ import type { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import type { MarketDataProvider } from '@invertir/market-data';
 
+import { AlertEvaluator } from '../alerts/alert-evaluator';
+import { AlertsModule } from '../alerts/alerts.module';
+import { EvaluatingQuoteSink } from '../alerts/evaluating-quote-sink';
 import { throttle } from '../common/throttle';
 import type { WorkerConfig } from '../config/env.schema';
 import {
+  ALERT_EVALUATOR,
   CANDLE_STORE,
   CLOCK,
+  DAILY_SYNC_MARKER,
   INSTRUMENT_STORE,
   JOB_NAMES,
   JOB_QUEUE_PORT,
   JOB_RUNNER,
   MARKET_DATA_PROVIDER,
+  PORTFOLIO_STORE,
   QUEUE_NAME,
   QUOTE_STORE,
+  REDIS_CHANNELS,
   REDIS_CLIENT,
   STOP_SIGNAL,
   TRACKING_STATE,
   WORKER_CONFIG,
 } from '../constants';
-import type { CandleStore, InstrumentStore, QuoteStore } from '../db/ports';
-import { parseRedisUrl } from '../redis/redis-options';
-import { FavoritesWatcherService } from '../tracking/favorites-watcher';
+import { dataKindOf } from '../data-kind/data-kind';
+import type { CandleStore, InstrumentStore, PortfolioStore, QuoteStore } from '../db/ports';
+import { parseRedisUrl, type RedisChannels } from '../redis/redis-options';
+import { TrackingWatcherService } from '../tracking/tracking-watcher';
 import type { TrackingState } from '../tracking/tracking-state';
 import { TrackingService } from '../tracking/tracking.service';
 import { describeError } from './errors';
+import { RedisDailySyncMarker, type DailySyncMarker } from './daily-sync-marker';
+import { RedisHistoryRetryGuard } from './history-retry-guard';
 import { BackfillHandler } from './handlers/backfill.handler';
 import { CatalogSyncHandler } from './handlers/catalog-sync.handler';
 import { DailySyncHandler } from './handlers/daily-sync.handler';
@@ -45,6 +55,7 @@ import { StopSignal } from './stop-signal';
  */
 @Module({
   imports: [
+    AlertsModule,
     BullModule.forRootAsync({
       inject: [WORKER_CONFIG],
       useFactory: (config: WorkerConfig) => ({ connection: parseRedisUrl(config.redisUrl) }),
@@ -68,6 +79,12 @@ import { StopSignal } from './stop-signal';
       },
     },
     {
+      provide: DAILY_SYNC_MARKER,
+      inject: [REDIS_CLIENT],
+      useFactory: (redis: Redis): DailySyncMarker =>
+        new RedisDailySyncMarker(redis, new Logger('Jobs')),
+    },
+    {
       provide: JOB_RUNNER,
       inject: [
         TRACKING_STATE,
@@ -79,6 +96,12 @@ import { StopSignal } from './stop-signal';
         JOB_QUEUE_PORT,
         STOP_SIGNAL,
         CLOCK,
+        ALERT_EVALUATOR,
+        TrackingService,
+        PORTFOLIO_STORE,
+        REDIS_CHANNELS,
+        DAILY_SYNC_MARKER,
+        WORKER_CONFIG,
       ],
       useFactory: (
         tracking: TrackingState,
@@ -90,13 +113,25 @@ import { StopSignal } from './stop-signal';
         queue: JobQueuePort,
         stop: StopSignal,
         now: () => Date,
+        evaluator: AlertEvaluator,
+        tracker: TrackingService,
+        portfolio: PortfolioStore,
+        channels: RedisChannels,
+        marker: DailySyncMarker,
+        config: WorkerConfig,
       ): JobRunner => {
         const context = {
           logger: new Logger('Jobs'),
           now,
           isStopping: () => stop.requested,
         };
-        const sink = new RedisQuoteSink(redis, quotes, now);
+        // Un solo punto de evaluación de alertas: tras escribir cada cotización, venga de `quotes-poll`
+        // o de la cotización diaria de los ETF irlandeses.
+        const sink = new EvaluatingQuoteSink(
+          new RedisQuoteSink(redis, quotes, now, channels.quotes),
+          evaluator,
+          context.logger,
+        );
         return new JobRunner(
           {
             [JOB_NAMES.catalogSync]: new CatalogSyncHandler({
@@ -105,8 +140,17 @@ import { StopSignal } from './stop-signal';
               instruments,
               getTrackedSymbols: () => tracking.symbols,
               enqueue: (name, data) => queue.add(name, data),
+              recalculateTracking: () => tracker.recalculate('catalog-sync'),
             }),
-            [JOB_NAMES.backfill]: new BackfillHandler({ ...context, provider, candles }),
+            [JOB_NAMES.backfill]: new BackfillHandler({
+              ...context,
+              provider,
+              candles,
+              getDailyOnlySymbols: () => tracking.dailyOnly,
+              getHistoryOnlySymbols: () => tracking.historyOnly,
+              portfolio,
+              retryGuard: new RedisHistoryRetryGuard(redis, context.logger),
+            }),
             [JOB_NAMES.quotesPoll]: new QuotesPollHandler({
               ...context,
               provider,
@@ -127,6 +171,9 @@ import { StopSignal } from './stop-signal';
               instruments,
               candles,
               sink,
+              getDailyOnlySymbols: () => tracking.dailyOnly,
+              marker,
+              dataKind: dataKindOf(config.marketDataProvider),
             }),
           },
           context.logger,
@@ -134,7 +181,7 @@ import { StopSignal } from './stop-signal';
       },
     },
     TrackingService,
-    FavoritesWatcherService,
+    TrackingWatcherService,
     JobsProcessor,
     JobsStartup,
   ],

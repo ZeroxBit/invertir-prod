@@ -10,6 +10,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Screener', href: '/screener' },
   { label: 'Calendario', href: '/calendario' },
   { label: 'Noticias', href: '/noticias' },
+  { label: 'Portafolio', href: '/portafolio' },
+  { label: 'Alertas', href: '/alertas' },
 ];
 
 /** Indica si `href` es la sección activa para la ruta actual (incluye sus subrutas). */

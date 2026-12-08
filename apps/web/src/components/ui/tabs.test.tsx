@@ -108,6 +108,22 @@ describe('Tabs: la pestaña activa a la vista (móvil)', () => {
     expect(nav.className).toContain('overflow-x-auto');
   });
 
+  it('solo se desplaza en horizontal y sin barra: el eje vertical recorta y el borde va en la lista', () => {
+    const { container } = render(<Tabs items={MANY} aria-label="Secciones" />);
+
+    const nav = container.querySelector('nav') as HTMLElement;
+    // `overflow-x-auto` solo no basta: `overflow-y` se vuelve `auto` y el `-mb-px` de la pestaña
+    // (1 px fuera de la caja) hacía aparecer una barra vertical.
+    expect(nav.className).toContain('overflow-y-hidden');
+    expect(nav.className).toContain('[scrollbar-width:none]');
+    expect(nav.className).toContain('[&::-webkit-scrollbar]:hidden');
+    // La pestaña activa se solapa con el borde de la lista (dentro de ella, no del contenedor).
+    expect(nav.className).not.toContain('border-b');
+    const list = nav.querySelector('ul') as HTMLElement;
+    expect(list.className).toContain('border-b');
+    expect((nav.querySelector('a') as HTMLElement).className).toContain('-mb-px');
+  });
+
   it('no mueve la lista por debajo de cero (la primera pestaña activa)', () => {
     pathname.current = '/x/0';
     const view = render(<Tabs items={MANY} aria-label="Secciones" />);

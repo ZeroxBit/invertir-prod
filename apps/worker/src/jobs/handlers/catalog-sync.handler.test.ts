@@ -14,24 +14,38 @@ const stock = (symbol: string): Instrument => ({
   currency: 'USD',
 });
 
-function setup(options: { catalog?: Instrument[]; tracked?: string[] } = {}) {
+function setup(
+  options: {
+    catalog?: Instrument[];
+    tracked?: string[];
+    /** Qué hace el recálculo del seguimiento (por defecto, nada). */
+    recalculate?: () => Promise<void>;
+  } = {},
+) {
   const provider = new SpyProvider(new MockMarketDataProvider({ now: () => NOW }));
   if (options.catalog) provider.listInstruments = async () => options.catalog as Instrument[];
   const instruments = new FakeInstrumentStore();
   const logger = recordingLogger();
   const enqueued: string[] = [];
+  /** Lo que ocurrió, en orden: `recalcular` y `encolar:<job>`. */
+  const order: string[] = [];
   const handler = new CatalogSyncHandler({
     provider,
     instruments,
     getTrackedSymbols: () => options.tracked ?? ['AAPL', 'EUR/USD'],
     enqueue: async (name) => {
       enqueued.push(name);
+      order.push(`encolar:${name}`);
+    },
+    recalculateTracking: async () => {
+      order.push('recalcular');
+      await options.recalculate?.();
     },
     logger,
     now: () => NOW,
     isStopping: () => false,
   });
-  return { handler, instruments, logger, enqueued, provider };
+  return { handler, instruments, logger, enqueued, order, provider };
 }
 
 describe('CatalogSyncHandler', () => {
@@ -134,6 +148,47 @@ describe('CatalogSyncHandler', () => {
     await expect(handler.run()).rejects.toThrow('catálogo vacío');
     expect(instruments.rows.get('AAPL')?.isActive).toBe(true);
     expect(enqueued).toEqual([]);
+  });
+
+  it('recalcula el seguimiento al terminar, tras volcar el catálogo y antes de encolar backfill', async () => {
+    let catalogued = 0;
+    const holder: { instruments?: FakeInstrumentStore } = {};
+    const { handler, instruments, order } = setup({
+      tracked: ['AAPL'],
+      // El recálculo ya ve el catálogo nuevo: es lo que permite cargar un par que acaba de entrar.
+      recalculate: async () => {
+        catalogued = (await holder.instruments?.countAll()) ?? 0;
+      },
+    });
+    holder.instruments = instruments;
+
+    await handler.run();
+
+    expect(catalogued).toBeGreaterThan(1);
+    expect(order).toEqual(['recalcular', 'encolar:backfill']);
+  });
+
+  it('un fallo del recálculo no tumba el job: se avisa en el log y se encola backfill igual', async () => {
+    const { handler, logger, enqueued } = setup({
+      recalculate: async () => {
+        throw new Error('Redis caído');
+      },
+    });
+
+    const summary = await handler.run();
+
+    expect(summary.failures).toBe(0);
+    expect(enqueued).toEqual(['backfill']);
+    expect(logger.text('warn')).toContain('no se pudo recalcular el seguimiento');
+    expect(logger.text('warn')).toContain('Redis caído');
+  });
+
+  it('con un catálogo vacío no recalcula (el job se reintenta entero)', async () => {
+    const { handler, order } = setup({ catalog: [] });
+
+    await expect(handler.run()).rejects.toThrow('catálogo vacío');
+
+    expect(order).toEqual([]);
   });
 
   it('actualiza is_tracked de los que ya existían si cambió la lista de seguidos', async () => {

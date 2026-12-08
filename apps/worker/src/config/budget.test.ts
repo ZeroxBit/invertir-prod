@@ -88,4 +88,60 @@ describe('estimateTwelveDataBudget', () => {
     expect(estimate.total).toBe(0);
     expect(estimate.warnings).toEqual([]);
   });
+  it('cada par de divisas solo diario cuesta 1 crédito al día y 1 en el backfill, sin sondeos', () => {
+    const base = {
+      symbols: ['AAPL', 'MSFT'],
+      quotePollIntervalSeconds: 900,
+      intradaySyncIntervalSeconds: 3600,
+      ...FREE_PLAN,
+    };
+
+    const without = estimateTwelveDataBudget(base);
+    const withPairs = estimateTwelveDataBudget({
+      ...base,
+      dailyOnlySymbols: ['USD/MXN', 'GBP/USD'],
+    });
+
+    expect(withPairs.quotes).toBe(without.quotes);
+    expect(withPairs.intraday).toBe(without.intraday);
+    expect(withPairs.daily).toBe(without.daily + 2);
+    expect(withPairs.total).toBe(without.total + 2);
+    // Solo la vela 1d: 1 crédito por par, frente a los 2 de un seguido.
+    expect(withPairs.backfillOnce).toBe(without.backfillOnce + 2);
+  });
+
+  it('un par solo diario que ya se sigue del todo, o repetido, no se cuenta dos veces', () => {
+    const base = {
+      symbols: ['AAPL', 'EUR/USD'],
+      quotePollIntervalSeconds: 900,
+      intradaySyncIntervalSeconds: 3600,
+      ...FREE_PLAN,
+    };
+
+    const estimate = estimateTwelveDataBudget({
+      ...base,
+      dailyOnlySymbols: ['EUR/USD', 'USD/MXN', 'USD/MXN'],
+    });
+
+    expect(estimate.daily).toBe(3);
+  });
+
+  it('seguir un par las 24 horas cuesta unos 121 créditos al día; solo diario, 1', () => {
+    const common = {
+      quotePollIntervalSeconds: 900,
+      intradaySyncIntervalSeconds: 3600,
+      ...FREE_PLAN,
+    };
+
+    const followed = estimateTwelveDataBudget({ ...common, symbols: ['USD/MXN'] });
+    const dailyOnly = estimateTwelveDataBudget({
+      ...common,
+      symbols: [],
+      dailyOnlySymbols: ['USD/MXN'],
+    });
+
+    // 96 sondeos + 24 pasadas de intradía + 1 diaria.
+    expect(followed.total).toBe(121);
+    expect(dailyOnly.total).toBe(1);
+  });
 });

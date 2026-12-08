@@ -1,7 +1,9 @@
 import type { InstrumentDetail } from '@invertir/shared';
 import { Suspense } from 'react';
+import { CreateAlertButton } from '@/components/alerts/create-alert-button';
 import { FavoriteButton } from '@/components/favorites/favorite-button';
 import { MarketDataBadge } from '@/components/market-data-badge';
+import { AddTransactionButton } from '@/components/portfolio/add-transaction-button';
 import { Badge } from '@/components/ui';
 import { itemFromInstrument } from '@/lib/favorites';
 import { INSTRUMENT_TYPE_LABELS, indexProxyName } from './lib/labels';
@@ -10,7 +12,9 @@ import { LivePrice } from './live-price';
 /**
  * Cabecera de la ficha: símbolo, nombre, bolsa (con su MIC), tipo y divisa; las insignias de lo
  * que conviene saber ("Cierre diario", "Sin seguimiento", "S&P 500 vía ETF"), la estrella de
- * favoritos (solo acciones y ETF) y, a la derecha, el precio en vivo.
+ * favoritos (solo acciones y ETF) y, a la derecha, el precio en vivo. Los botones "Crear alerta" y
+ * "Añadir al portafolio" van juntos en su propia fila tras el nombre y los datos (en el móvil, en
+ * una fila que puede partirse), no entre el símbolo y el nombre.
  */
 export function InstrumentHeader({ instrument }: { instrument: InstrumentDetail }) {
   const indexName = indexProxyName(instrument.symbol);
@@ -41,6 +45,11 @@ export function InstrumentHeader({ instrument }: { instrument: InstrumentDetail 
           <span aria-hidden="true">·</span>
           <span>Divisa: {instrument.currency}</span>
         </p>
+        {/* "Añadir al portafolio" solo aparece con lo que se puede tener en el portafolio. */}
+        <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="instrument-actions">
+          <CreateAlertButton instrument={instrument} />
+          <AddTransactionButton instrument={instrument} />
+        </div>
       </div>
       <div className="flex flex-col gap-1.5 sm:items-end">
         <LivePrice instrument={instrument} />

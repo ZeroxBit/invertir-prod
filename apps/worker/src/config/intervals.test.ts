@@ -22,9 +22,11 @@ const choose = (
   symbols: readonly string[],
   minimums: { quote?: number; intraday?: number } = {},
   limits = FREE_PLAN,
+  dailyOnlySymbols: readonly string[] = [],
 ) =>
   chooseIntervals({
     symbols,
+    dailyOnlySymbols,
     minQuoteSeconds: minimums.quote ?? 900,
     minIntradaySeconds: minimums.intraday ?? 3600,
     ...limits,
@@ -38,6 +40,24 @@ describe('escaleras de intervalos', () => {
 });
 
 describe('chooseIntervals', () => {
+  it('los pares de divisas solo diarios suman su crédito diario al total, sin cambiar los intervalos', () => {
+    const result = choose(symbolsWith(0), {}, FREE_PLAN, ['USD/MXN', 'EUR/USD', 'GBP/USD']);
+
+    expect(result).toMatchObject({ quoteSeconds: 900, intradaySeconds: 3600, fits: true });
+    // 638 de los 13 seguidos + 3 pares solo diarios (EUR/USD ya está en la lista por defecto).
+    expect(result.estimate.total).toBe(640);
+    expect(result.estimate.daily).toBe(15);
+  });
+
+  it('un par más puede ser el que hace subir el intervalo si el presupuesto va justo', () => {
+    // Con 6 favoritos más el plan va justo; el crédito de cada par solo diario cuenta.
+    const without = choose(symbolsWith(4));
+    const withPairs = choose(symbolsWith(4), {}, FREE_PLAN, ['USD/MXN', 'GBP/USD']);
+
+    expect(withPairs.estimate.total).toBe(without.estimate.total + 2);
+    expect(withPairs.quoteSeconds).toBeGreaterThanOrEqual(without.quoteSeconds);
+  });
+
   it('13 seguidos (la lista por defecto): 900 s y 3600 s, 638 créditos', () => {
     const result = choose(symbolsWith(0));
 

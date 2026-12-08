@@ -3,6 +3,7 @@ import type { Instrument } from '@invertir/shared';
 
 import { CATALOG_MIN_RATIO, JOB_NAMES } from '../../constants';
 import type { InstrumentStore } from '../../db/ports';
+import { describeError } from '../errors';
 import type { EnqueueJob, HandlerContext, JobHandler, JobSummary } from '../types';
 
 /** Dependencias de {@link CatalogSyncHandler}. */
@@ -12,6 +13,12 @@ export interface CatalogSyncDeps extends HandlerContext {
   /** Símbolos seguidos en este momento (configuración ∪ favoritos); cambian sin reiniciar. */
   getTrackedSymbols: () => readonly string[];
   enqueue: EnqueueJob;
+  /**
+   * Recalcula el seguimiento (`TrackingService.recalculate`). Se llama al terminar: un instrumento
+   * que acaba de entrar en el catálogo (un par de divisas, un favorito, una posición) puede pasar a
+   * seguirse o a cargarse sin esperar al siguiente recálculo periódico.
+   */
+  recalculateTracking: () => Promise<unknown>;
 }
 
 /**
@@ -22,7 +29,10 @@ export interface CatalogSyncDeps extends HandlerContext {
  *   catálogo nuevo tiene al menos el 50 % de los activos actuales: protege contra respuestas
  *   parciales del proveedor.
  * - Avisa en el log de los símbolos seguidos que no están en el catálogo.
- * - Al terminar encola `backfill`, que carga el histórico de los seguidos que aún no tengan velas.
+ * - Al terminar recalcula el seguimiento (el catálogo puede traer instrumentos que faltaban) y encola
+ *   `backfill`, que carga el histórico de los seguidos que aún no tengan velas. Si el recálculo
+ *   falla solo se registra: el catálogo ya está guardado y el siguiente recálculo periódico (5
+ *   minutos) lo reintenta; repetir el job volvería a descargar el catálogo entero.
  */
 export class CatalogSyncHandler implements JobHandler {
   constructor(private readonly deps: CatalogSyncDeps) {}
@@ -64,6 +74,13 @@ export class CatalogSyncHandler implements JobHandler {
       );
     }
 
+    try {
+      await this.deps.recalculateTracking();
+    } catch (error) {
+      logger.warn(
+        `catalog-sync: no se pudo recalcular el seguimiento (se reintenta en el próximo recálculo): ${describeError(error)}`,
+      );
+    }
     await this.deps.enqueue(JOB_NAMES.backfill);
     return { symbols: catalog.length, rows: written, failures: 0, detail };
   }

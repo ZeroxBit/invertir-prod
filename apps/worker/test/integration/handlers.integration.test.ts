@@ -1,20 +1,25 @@
 import { IRISH_ETFS, MockMarketDataProvider } from '@invertir/market-data';
-import { QUOTES_CHANNEL, type Quote } from '@invertir/shared';
+import type { Quote } from '@invertir/shared';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { PrismaCandleStore } from '../../src/db/candle.store';
 import { PrismaInstrumentStore } from '../../src/db/instrument.store';
+import { PrismaPortfolioStore } from '../../src/db/portfolio.store';
 import { PrismaQuoteStore } from '../../src/db/quote.store';
 import { HeartbeatService } from '../../src/heartbeat/heartbeat.service';
 import { BackfillHandler } from '../../src/jobs/handlers/backfill.handler';
 import { CatalogSyncHandler } from '../../src/jobs/handlers/catalog-sync.handler';
+import { RedisDailySyncMarker } from '../../src/jobs/daily-sync-marker';
 import { DailySyncHandler } from '../../src/jobs/handlers/daily-sync.handler';
 import { IntradaySyncHandler } from '../../src/jobs/handlers/intraday-sync.handler';
 import { QuotesPollHandler } from '../../src/jobs/handlers/quotes-poll.handler';
+import { RedisHistoryRetryGuard } from '../../src/jobs/history-retry-guard';
 import { RedisQuoteSink } from '../../src/jobs/quote-sink';
+import { openQuantities } from '../../src/portfolio/open-quantities';
 import type { PrismaService } from '../../src/prisma/prisma.service';
 import { recordingLogger } from '../helpers/fakes';
+import { TEST_CHANNELS } from './constants';
 import { createPrisma, createRedis, resetDatabase, resetRedis } from './helpers';
 
 /** Lunes 2026-11-30, 11:00 en Nueva York: la sesión regular de EE.UU. está abierta. */
@@ -33,7 +38,7 @@ function build(tracked: string[] = TRACKED) {
   const instruments = new PrismaInstrumentStore(prisma);
   const candles = new PrismaCandleStore(prisma);
   const quotes = new PrismaQuoteStore(prisma);
-  const sink = new RedisQuoteSink(redis, quotes, clock);
+  const sink = new RedisQuoteSink(redis, quotes, clock, TEST_CHANNELS.quotes);
   const context = { logger: recordingLogger(), now: clock, isStopping: () => false };
   return {
     provider,
@@ -48,8 +53,17 @@ function build(tracked: string[] = TRACKED) {
       enqueue: async (name) => {
         enqueued.push(name);
       },
+      recalculateTracking: async () => undefined,
     }),
-    backfill: new BackfillHandler({ ...context, provider, candles }),
+    backfill: new BackfillHandler({
+      ...context,
+      provider,
+      candles,
+      getDailyOnlySymbols: () => [],
+      getHistoryOnlySymbols: () => [],
+      retryGuard: new RedisHistoryRetryGuard(redis, context.logger),
+      portfolio: new PrismaPortfolioStore(prisma, openQuantities, context.logger),
+    }),
     quotesPoll: new QuotesPollHandler({
       ...context,
       provider,
@@ -59,7 +73,16 @@ function build(tracked: string[] = TRACKED) {
       getStaleAfterSeconds: () => 900,
     }),
     intradaySync: new IntradaySyncHandler({ ...context, provider, instruments, candles }),
-    dailySync: new DailySyncHandler({ ...context, provider, instruments, candles, sink }),
+    dailySync: new DailySyncHandler({
+      ...context,
+      provider,
+      instruments,
+      candles,
+      sink,
+      getDailyOnlySymbols: () => [],
+      marker: new RedisDailySyncMarker(redis, context.logger),
+      dataKind: 'mock',
+    }),
   };
 }
 
@@ -214,9 +237,9 @@ describe('quotes-poll (BD y Redis reales)', () => {
     const subscriber = createRedis();
     const received: Quote[] = [];
     subscriber.on('message', (channel, message) => {
-      if (channel === QUOTES_CHANNEL) received.push(JSON.parse(message) as Quote);
+      if (channel === TEST_CHANNELS.quotes) received.push(JSON.parse(message) as Quote);
     });
-    await subscriber.subscribe(QUOTES_CHANNEL);
+    await subscriber.subscribe(TEST_CHANNELS.quotes);
 
     try {
       const summary = await quotesPoll.run();
@@ -431,6 +454,97 @@ describe('daily-sync (BD y Redis reales)', () => {
     expect(await countForSymbol('candles_1d', 'AAPL')).toBe(10);
     expect(await countForSymbol('candles_1d', 'CSPX.L')).toBe(0);
     expect(await count('quotes_latest')).toBe(0);
+  });
+});
+
+describe('daily-sync: recarga por split (BD real)', () => {
+  async function seededCloses(): Promise<Map<number, number>> {
+    const rows = await prisma.$queryRaw<Array<{ time: Date; close: number }>>`
+      SELECT c.time, c.close FROM candles_1d c JOIN instruments i ON i.id = c.instrument_id
+      WHERE i.symbol = 'AAPL' ORDER BY c.time`;
+    return new Map(rows.map((row) => [Math.round(row.time.getTime() / 1000), row.close]));
+  }
+
+  it('si lo guardado está en otra escala, recarga el histórico completo en la escala nueva', async () => {
+    const { catalogSync, provider, candles, instruments } = build(['AAPL']);
+    await catalogSync.run();
+    const aapl = (await instruments.listTracked()).find((entry) => entry.symbol === 'AAPL')!;
+    const full = await provider.getCandles('AAPL', '1d', { limit: 5000 });
+    // Histórico como lo dejó el proveedor antes del split: todo 4 veces más caro.
+    await candles.upsert(
+      '1d',
+      aapl.id,
+      full.map((candle) => ({
+        ...candle,
+        open: candle.open * 4,
+        high: candle.high * 4,
+        low: candle.low * 4,
+        close: candle.close * 4,
+      })),
+    );
+
+    const logger = recordingLogger();
+    const handler = new DailySyncHandler({
+      logger,
+      now: () => now,
+      isStopping: () => false,
+      provider,
+      instruments,
+      candles,
+      sink: new RedisQuoteSink(
+        redis,
+        new PrismaQuoteStore(prisma),
+        () => now,
+        TEST_CHANNELS.quotes,
+      ),
+      getDailyOnlySymbols: () => [],
+      marker: new RedisDailySyncMarker(redis, logger),
+      dataKind: 'mock',
+    });
+    const summary = await handler.run({ scope: 'markets' });
+
+    expect(summary).toMatchObject({ symbols: 1, failures: 0 });
+    expect(logger.text('warn')).toContain('AAPL parece haber tenido un split');
+    expect(logger.text('log')).toContain('histórico diario de AAPL recargado');
+    const stored = await seededCloses();
+    expect(stored.size).toBe(full.length);
+    for (const candle of full) {
+      expect(stored.get(candle.time)).toBeCloseTo(candle.close, 6);
+    }
+  });
+
+  it('con el histórico en la misma escala no recarga: solo escribe las 10 velas recientes', async () => {
+    const { catalogSync, provider, candles, instruments } = build(['AAPL']);
+    await catalogSync.run();
+    const aapl = (await instruments.listTracked()).find((entry) => entry.symbol === 'AAPL')!;
+    const full = await provider.getCandles('AAPL', '1d', { limit: 5000 });
+    // 30 sesiones en la escala del proveedor: coinciden con las 10 nuevas y no hay nada que recargar.
+    await candles.upsert('1d', aapl.id, full.slice(-30));
+    const logger = recordingLogger();
+    const handler = new DailySyncHandler({
+      logger,
+      now: () => now,
+      isStopping: () => false,
+      provider,
+      instruments,
+      candles,
+      sink: new RedisQuoteSink(
+        redis,
+        new PrismaQuoteStore(prisma),
+        () => now,
+        TEST_CHANNELS.quotes,
+      ),
+      getDailyOnlySymbols: () => [],
+      marker: new RedisDailySyncMarker(redis, logger),
+      dataKind: 'mock',
+    });
+
+    await handler.run({ scope: 'markets' });
+
+    expect(logger.text('warn')).not.toContain('split');
+
+    expect(await countForSymbol('candles_1d', 'AAPL')).toBe(30);
+    expect((await seededCloses()).size).toBe(30);
   });
 });
 

@@ -48,12 +48,19 @@ export function Tabs({ items, activeHref, className, 'aria-label': ariaLabel }: 
   }, [current]);
 
   return (
+    // `overflow-x-auto` obliga a que el eje vertical también recorte (`overflow-y` deja de ser
+    // `visible`): el `-mb-px` de la pestaña activa se salía 1 px del borde y aparecía una barra
+    // vertical. Por eso el borde inferior va en la lista (la pestaña lo tapa dentro de ella) y el
+    // eje vertical queda recortado de forma explícita. Solo se desplaza en horizontal, sin barra.
     <nav
       ref={navRef}
       aria-label={ariaLabel}
-      className={cx('relative overflow-x-auto border-b', className)}
+      className={cx(
+        'relative overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+        className,
+      )}
     >
-      <ul className="flex min-w-max gap-1">
+      <ul className="flex min-w-max gap-1 border-b">
         {items.map((item) => {
           const active = item.exact ? current === item.href : isActivePath(current, item.href);
           return (

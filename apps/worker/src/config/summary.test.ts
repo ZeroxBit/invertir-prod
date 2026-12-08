@@ -83,4 +83,70 @@ describe('buildStartupSummary', () => {
 
     expect(warnings.some((w) => w.includes('CSPX.L'))).toBe(true);
   });
+  it('cuenta cada origen del seguimiento con su singular o plural y lista los pares solo diarios', () => {
+    const config = parseWorkerConfig({ ...base, TRACK_IRISH_ETFS: 'false' });
+    const { lines } = buildStartupSummary(config, base, {
+      symbols: ['AAPL', 'AMD', 'MSFT', 'NVDA', 'KO'],
+      favorites: ['AMD'],
+      positions: ['MSFT', 'KO'],
+      alerts: ['NVDA'],
+      dailyOnly: ['GBP/USD', 'USD/MXN'],
+      quoteIntervalSeconds: 10,
+      intradayIntervalSeconds: 60,
+    });
+    const text = lines.join('\n');
+
+    expect(text).toContain(
+      'Símbolos seguidos: 5 (1 favorito, 2 posiciones abiertas, 1 con alerta activa y 0 ETF irlandeses',
+    );
+    expect(text).toContain('Pares de divisas solo con vela diaria');
+    expect(text).toContain('GBP/USD, USD/MXN');
+  });
+
+  it('lista los instrumentos de los que solo se carga el histórico y no los cuenta como seguidos', () => {
+    const config = parseWorkerConfig({ ...base, TRACK_IRISH_ETFS: 'false' });
+    const tracking = {
+      symbols: ['AAPL'],
+      favorites: [],
+      positions: [],
+      alerts: [],
+      dailyOnly: [],
+      quoteIntervalSeconds: 10,
+      intradayIntervalSeconds: 60,
+    };
+
+    const without = buildStartupSummary(config, base, tracking).lines.join('\n');
+    const withHistory = buildStartupSummary(config, base, {
+      ...tracking,
+      historyOnly: ['KO', 'DIS'],
+    }).lines.join('\n');
+
+    expect(without).not.toContain('operaciones pasadas');
+    expect(withHistory).toContain(
+      'Histórico diario de operaciones pasadas (una sola carga, sin seguimiento): KO, DIS',
+    );
+    expect(withHistory).toContain('Símbolos seguidos: 1 (');
+  });
+
+  it('con un proveedor real los pares solo diarios suman su crédito a la estimación', () => {
+    const env = { ...base, MARKET_DATA_PROVIDER: 'live', TWELVE_DATA_API_KEY: 'x' };
+    const config = parseWorkerConfig(env);
+    const tracking = {
+      symbols: config.trackedSymbols,
+      favorites: [],
+      positions: [],
+      alerts: [],
+      quoteIntervalSeconds: 900,
+      intradayIntervalSeconds: 3600,
+    };
+
+    const plain = buildStartupSummary(config, env, { ...tracking, dailyOnly: [] }).lines.join('\n');
+    const pairs = buildStartupSummary(config, env, {
+      ...tracking,
+      dailyOnly: ['USD/MXN', 'GBP/USD'],
+    }).lines.join('\n');
+
+    expect(plain).toContain('638 de 800');
+    expect(pairs).toContain('640 de 800');
+  });
 });

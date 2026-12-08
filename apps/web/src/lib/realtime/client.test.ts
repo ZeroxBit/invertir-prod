@@ -1,7 +1,7 @@
 import { WS_EVENTS } from '@invertir/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RealtimeClient, normalizeSymbols } from './client';
-import { FakeSocket, flushMicrotasks, makeQuote } from './test-utils';
+import { FakeSocket, flushMicrotasks, makeNotification, makeQuote } from './test-utils';
 
 let socket: FakeSocket;
 let createSocket: ReturnType<typeof vi.fn<() => FakeSocket>>;
@@ -319,6 +319,56 @@ describe('vistas (createView)', () => {
     unsubscribe();
     await flushMicrotasks();
     expect(socket.sentOf(WS_EVENTS.unsubscribe)).toEqual([{ symbols: ['AAPL'] }]);
+  });
+});
+
+describe('avisos de alertas (notification)', () => {
+  it('reparte cada aviso recibido a los oyentes sin suscribirse a nada en el servidor', async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    client.subscribeNotifications(first);
+    client.subscribeNotifications(second);
+    socket.receive('connect');
+    await flushMicrotasks();
+
+    const item = makeNotification(7);
+    socket.receive(WS_EVENTS.notification, item);
+
+    expect(first).toHaveBeenCalledExactlyOnceWith(item);
+    expect(second).toHaveBeenCalledExactlyOnceWith(item);
+    expect(socket.sentOf(WS_EVENTS.subscribe)).toEqual([]);
+  });
+
+  it('abre la conexión al escuchar y comparte el mismo socket con las cotizaciones', () => {
+    client.acquire(['AAPL']);
+    client.subscribeNotifications(() => {});
+    client.subscribeStatus(() => {});
+
+    expect(createSocket).toHaveBeenCalledTimes(1);
+  });
+
+  it('deja de avisar al que cancela y descarta lo que no tiene forma de aviso', () => {
+    const listener = vi.fn();
+    const stop = client.subscribeNotifications(listener);
+
+    socket.receive(WS_EVENTS.notification, { id: 'no' });
+    socket.receive(WS_EVENTS.notification, null);
+    socket.receive(WS_EVENTS.notification, { ...makeNotification(1), data: { symbol: 'AAPL' } });
+    expect(listener).not.toHaveBeenCalled();
+
+    stop();
+    socket.receive(WS_EVENTS.notification, makeNotification(2));
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('un oyente que se cancela a sí mismo mientras se reparte no rompe a los demás', () => {
+    const second = vi.fn();
+    const stop = client.subscribeNotifications(() => stop());
+    client.subscribeNotifications(second);
+
+    socket.receive(WS_EVENTS.notification, makeNotification(3));
+
+    expect(second).toHaveBeenCalledTimes(1);
   });
 });
 

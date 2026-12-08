@@ -5,11 +5,15 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from '../../src/app.module';
-import { QUEUE_NAME, REDIS_CLIENT } from '../../src/constants';
+import { JOB_QUEUE_PORT, QUEUE_NAME, REDIS_CHANNELS, REDIS_CLIENT } from '../../src/constants';
+import { JobsStartup } from '../../src/jobs/jobs.startup';
+import type { JobQueuePort } from '../../src/jobs/queue-port';
 import type { PrismaService } from '../../src/prisma/prisma.service';
+import { TrackingService } from '../../src/tracking/tracking.service';
+import { TEST_CHANNELS } from './constants';
 import { createPrisma, createRedis, resetDatabase, resetRedis, waitFor } from './helpers';
 
 /**
@@ -111,6 +115,74 @@ describe('arranque completo del worker', () => {
     expect(byKey['catalog-sync']?.tz).toBe('UTC');
     expect(byKey['daily-sync-irish']?.pattern).toBe('0 7 * * *');
     expect(byKey['daily-sync-markets']?.pattern).toBe('15 22 * * *');
+  });
+
+  it('escucha los canales con el índice de su conexión: lo publicado SIN sufijo (desarrollo) no le llega', async () => {
+    expect(app.get(REDIS_CHANNELS, { strict: false })).toEqual(TEST_CHANNELS);
+    // Las tres suscripciones del worker (favoritos, seguimiento y fundamentales) usan el nombre con sufijo.
+    const channels = (await redis.pubsub('CHANNELS', '*:db1')) as string[];
+    expect(channels).toEqual(
+      expect.arrayContaining([
+        TEST_CHANNELS.favorites,
+        TEST_CHANNELS.tracking,
+        TEST_CHANNELS.fundamentalsRequest,
+      ]),
+    );
+
+    const tracking = app.get(TrackingService, { strict: false });
+    const recalculate = vi.spyOn(tracking, 'recalculate');
+    const event = JSON.stringify({ reason: 'portfolio', at: new Date().toISOString() });
+    try {
+      await redis.publish('tracking', event);
+      await new Promise((resolve) => setTimeout(resolve, 3000)); // más que la ventana de 2 s
+      expect(recalculate).not.toHaveBeenCalled();
+
+      await redis.publish(TEST_CHANNELS.tracking, event);
+      await waitFor('recálculo por el aviso del índice 1', async () =>
+        recalculate.mock.calls.length > 0 ? true : undefined,
+      );
+    } finally {
+      recalculate.mockRestore();
+    }
+  });
+
+  it('sin marca previa recupera el daily-sync de mercados y de irlandeses al arrancar, y anota que terminaron (sin caducidad)', async () => {
+    for (const scope of ['markets', 'irish']) {
+      const key = `daily-sync:last-ok:${scope}`;
+      const raw = await waitFor(key, async () => (await redis.get(key)) ?? undefined);
+      const mark = JSON.parse(raw) as { kind: string; at: string };
+
+      expect(mark.kind).toBe('mock');
+      expect(new Date(mark.at).getTime()).toBeGreaterThan(Date.now() - 5 * 60_000);
+      expect(await redis.ttl(key)).toBe(-1); // sin caducidad: sobrevive a los reinicios
+    }
+  });
+
+  it('un reinicio con la marca al día no vuelve a encolar el daily-sync de mercados; con una marca de datos reales, sí', async () => {
+    const startup = app.get(JobsStartup, { strict: false });
+    const queue = app.get<JobQueuePort>(JOB_QUEUE_PORT, { strict: false });
+    const add = vi.spyOn(queue, 'add');
+    const marketsJobs = () =>
+      add.mock.calls.filter(
+        ([name, data]) =>
+          name === 'daily-sync' && (data as { scope?: string } | undefined)?.scope === 'markets',
+      );
+    try {
+      await startup.run();
+      expect(marketsJobs()).toHaveLength(0);
+      expect(add.mock.calls.map(([name]) => name)).toContain('backfill');
+
+      // Una marca de otro tipo de datos (p. ej. de antes de cambiar a datos reales) no cuenta.
+      await redis.set(
+        'daily-sync:last-ok:markets',
+        JSON.stringify({ kind: 'real', at: new Date().toISOString() }),
+      );
+      add.mockClear();
+      await startup.run();
+      expect(marketsJobs()).toHaveLength(1);
+    } finally {
+      add.mockRestore();
+    }
   });
 
   it('se apaga limpiamente: cierra Redis y no deja el job en curso a medias', async () => {

@@ -31,6 +31,17 @@ export const INSTRUMENT_SELECT = {
   },
 } as const satisfies Prisma.InstrumentSelect;
 
+/** Campos de un instrumento para su resumen (`InstrumentSummary`) y para identificarlo. */
+export const INSTRUMENT_SUMMARY_SELECT = {
+  id: true,
+  symbol: true,
+  name: true,
+  exchange: true,
+  micCode: true,
+  type: true,
+  currency: true,
+} as const satisfies Prisma.InstrumentSelect;
+
 /** Instrumento de la BD con su última cotización (`quoteLatest` es `null` si no hay). */
 export type InstrumentRecord = Prisma.InstrumentGetPayload<{ select: typeof INSTRUMENT_SELECT }>;
 

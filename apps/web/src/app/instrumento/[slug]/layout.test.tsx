@@ -36,6 +36,17 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   getFavorites: vi.fn(),
 }));
 
+// "Crear alerta" pide a la API las alertas del instrumento: aquí es una API simulada.
+vi.mock('@/lib/alerts/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/alerts/api')>()),
+  getAlerts: vi.fn(async () => ({
+    items: [],
+    max: 50,
+    quoteIntervalSeconds: null,
+    marketDataKind: null,
+  })),
+}));
+
 const getInstrumentMock = vi.mocked(getInstrument);
 const getFavoritesMock = vi.mocked(getFavorites);
 const params = (slug: string) => Promise.resolve({ slug });
@@ -297,7 +308,7 @@ describe('InstrumentLayout: favoritos', () => {
     getInstrumentMock.mockResolvedValue(makeForex());
     await renderWithFavorites('EUR_USD');
 
-    expect(within(header()).queryByRole('button')).toBeNull();
+    expect(within(header()).queryByRole('button', { name: /favoritos/ })).toBeNull();
   });
 
   it('un ETF sí se puede marcar', async () => {

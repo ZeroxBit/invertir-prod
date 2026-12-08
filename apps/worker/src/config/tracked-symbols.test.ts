@@ -1,7 +1,7 @@
 import { IRISH_ETFS } from '@invertir/market-data';
 import { describe, expect, it } from 'vitest';
 
-import { computeTrackedSymbols, withFavorites } from './tracked-symbols';
+import { computeTrackedSymbols, withSources } from './tracked-symbols';
 
 const IRISH_SYMBOLS = IRISH_ETFS.map((entry) => entry.instrument.symbol);
 
@@ -50,23 +50,40 @@ describe('computeTrackedSymbols', () => {
   });
 });
 
-describe('withFavorites', () => {
+describe('withSources', () => {
   const base = ['AAPL', 'EUR/USD', 'CSPX.L'];
+  const favorites = (symbols: string[]) => ({ label: 'favorito', symbols });
+  const positions = (symbols: string[]) => ({ label: 'posición abierta', symbols });
+  const alerts = (symbols: string[]) => ({ label: 'alerta activa', symbols });
 
   it('une los seguidos de la configuración con los favoritos, sin repetir y en orden', () => {
-    const { symbols, warnings } = withFavorites(base, ['AMD', 'AAPL', 'KO'], 'live');
+    const { symbols, warnings } = withSources(base, [favorites(['AMD', 'AAPL', 'KO'])], 'live');
 
     expect(symbols).toEqual(['AAPL', 'EUR/USD', 'CSPX.L', 'AMD', 'KO']);
     expect(warnings).toEqual([]);
   });
 
-  it('sin favoritos devuelve los de la configuración', () => {
-    expect(withFavorites(base, [], 'mock').symbols).toEqual(base);
+  it('une configuración, favoritos, posiciones y alertas, sin repetir y en ese orden', () => {
+    const { symbols, warnings } = withSources(
+      base,
+      [favorites(['AMD', 'KO']), positions(['KO', 'MSFT', 'AAPL']), alerts(['NVDA', 'AMD'])],
+      'live',
+    );
+
+    expect(symbols).toEqual(['AAPL', 'EUR/USD', 'CSPX.L', 'AMD', 'KO', 'MSFT', 'NVDA']);
+    expect(warnings).toEqual([]);
+  });
+
+  it('sin orígenes devuelve los de la configuración', () => {
+    expect(withSources(base, [], 'mock').symbols).toEqual(base);
+    expect(withSources(base, [favorites([]), positions([]), alerts([])], 'mock').symbols).toEqual(
+      base,
+    );
   });
 
   it('quitar un favorito deja los de la configuración (TRACKED_SYMBOLS e irlandeses)', () => {
-    const withAmd = withFavorites(base, ['AMD', 'AAPL', 'CSPX.L'], 'live').symbols;
-    const withoutFavorites = withFavorites(base, [], 'live').symbols;
+    const withAmd = withSources(base, [favorites(['AMD', 'AAPL', 'CSPX.L'])], 'live').symbols;
+    const withoutFavorites = withSources(base, [favorites([])], 'live').symbols;
 
     expect(withAmd).toContain('AMD');
     expect(withoutFavorites).not.toContain('AMD');
@@ -74,23 +91,28 @@ describe('withFavorites', () => {
     expect(withoutFavorites).toEqual(expect.arrayContaining(['AAPL', 'CSPX.L']));
   });
 
-  it('con twelvedata los ETF irlandeses favoritos se descartan con aviso', () => {
-    const { symbols, warnings } = withFavorites(
+  it('con twelvedata los ETF irlandeses de la BD se descartan con aviso que dice de qué origen vienen', () => {
+    const { symbols, warnings } = withSources(
       ['AAPL'],
-      ['CSPX.L', 'AMD', 'VUSA.L'],
+      [favorites(['CSPX.L', 'AMD']), positions(['VUSA.L']), alerts(['CSPX.L'])],
       'twelvedata',
     );
 
     expect(symbols).toEqual(['AAPL', 'AMD']);
-    expect(warnings).toHaveLength(2);
-    expect(warnings[0]).toContain('CSPX.L');
-    expect(warnings[1]).toContain('VUSA.L');
+    expect(warnings).toHaveLength(3);
+    expect(warnings[0]).toContain('CSPX.L (favorito)');
+    expect(warnings[1]).toContain('VUSA.L (posición abierta)');
+    expect(warnings[2]).toContain('CSPX.L (alerta activa)');
   });
 
-  it.each(['mock', 'live'] as const)('con %s los irlandeses favoritos sí se siguen', (provider) => {
-    const { symbols, warnings } = withFavorites(['AAPL'], ['CSPX.L'], provider);
+  it.each(['mock', 'live'] as const)('con %s los irlandeses de la BD sí se siguen', (provider) => {
+    const { symbols, warnings } = withSources(
+      ['AAPL'],
+      [favorites(['CSPX.L']), positions(['VUSA.L'])],
+      provider,
+    );
 
-    expect(symbols).toEqual(['AAPL', 'CSPX.L']);
+    expect(symbols).toEqual(['AAPL', 'CSPX.L', 'VUSA.L']);
     expect(warnings).toEqual([]);
   });
 });

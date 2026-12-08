@@ -7,6 +7,12 @@ const EQUITY_SESSION_HOURS = 6.5;
 export interface BudgetInput {
   /** Símbolos seguidos. Los ETF irlandeses se ignoran: van por Alpha Vantage. */
   symbols: readonly string[];
+  /**
+   * Pares de divisas que solo se cargan con vela diaria (los del portafolio): sin sondeo de
+   * cotizaciones ni intradía, 1 crédito al día en `daily-sync` y 1 en el `backfill` inicial. Los que
+   * ya estén en `symbols` no se cuentan dos veces.
+   */
+  dailyOnlySymbols?: readonly string[];
   quotePollIntervalSeconds: number;
   intradaySyncIntervalSeconds: number;
   /** Créditos por minuto del plan (8 en el plan gratuito). */
@@ -40,7 +46,8 @@ export interface BudgetEstimate {
  * al arrancar, no un contador: los símbolos con `/` (divisas y cripto) se tratan como de 24 horas
  * y el resto, como acciones y ETF de EE.UU. con sesión de 6,5 horas.
  *
- * Cada símbolo de `/quote` o `/time_series` cuesta 1 crédito por consulta.
+ * Cada símbolo de `/quote` o `/time_series` cuesta 1 crédito por consulta. Los pares de divisas
+ * solo diarios (`dailyOnlySymbols`) gastan 1 crédito al día: seguirlos las 24 horas costaría unos 121.
  */
 export function estimateTwelveDataBudget(input: BudgetInput): BudgetEstimate {
   const symbols = input.symbols.filter((symbol) => !isIrishListed(symbol));
@@ -59,9 +66,13 @@ export function estimateTwelveDataBudget(input: BudgetInput): BudgetEstimate {
     equities * (Math.ceil(EQUITY_SESSION_HOURS * syncsPerHour) + 1) +
       roundTheClock * Math.ceil(24 * syncsPerHour),
   );
-  const daily = symbols.length;
+  const dailyOnly = [...new Set(input.dailyOnlySymbols ?? [])].filter(
+    (symbol) => !isIrishListed(symbol) && !symbols.includes(symbol),
+  );
+  const daily = symbols.length + dailyOnly.length;
   const total = quotes + intraday + daily;
-  const backfillOnce = symbols.length * 2;
+  // Los solo diarios cargan solo la vela `1d` en el backfill.
+  const backfillOnce = symbols.length * 2 + dailyOnly.length;
   const pollDurationSeconds = Math.ceil(symbols.length / input.creditsPerMinute) * 60;
 
   const warnings: string[] = [];

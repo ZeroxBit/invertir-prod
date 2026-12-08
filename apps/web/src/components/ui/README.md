@@ -8,8 +8,8 @@ desde el índice:
 import { Card, PriceChange, Section, Sparkline, Table, Tabs } from '@/components/ui';
 ```
 
-Salvo `Tabs` y `FlashOnChange`, que son componentes de cliente (`'use client'`), todos sirven en
-componentes de servidor. Los ejemplos usan los formateadores de `@/lib/format`.
+Salvo `Tabs`, `FlashOnChange`, `Modal` y `ConfirmDialog`, que son componentes de cliente
+(`'use client'`), todos sirven en componentes de servidor. Los ejemplos usan los formateadores de `@/lib/format`.
 
 ## Cifras
 
@@ -154,6 +154,38 @@ texto que cambia. No destella con el primer valor y no hace nada con `prefers-re
 - `direction` fuerza el color (`'up' | 'down' | 'neutral'`) y `duration` la duración en ms (700).
 - Usa la Web Animations API; no necesita CSS global.
 
+## `Modal` y `ConfirmDialog`
+
+`Modal` es un diálogo modal accesible (portal, foco atrapado, Escape y clic fuera lo cierran, el
+fondo no se desplaza). `locked` impide cerrarlo mientras hay un envío en curso.
+
+```tsx
+<Modal open={open} onClose={close} title="Añadir operación" description="Ayuda" locked={busy}>
+  <form>…</form>
+</Modal>
+```
+
+`ConfirmDialog` es la confirmación de una acción destructiva sobre un `Modal`: botón rojo que
+ejecuta `onConfirm` una sola vez (los clics repetidos no la duplican), error visible si falla y
+diálogo abierto para reintentar. Quien lo usa decide cuándo cerrarlo.
+
+```tsx
+<ConfirmDialog
+  open={alert !== null}
+  onClose={close}
+  title="¿Borrar esta alerta?"
+  description="AAPL: precio por encima de 200"
+  confirmLabel="Borrar alerta"
+  onConfirm={async () => {
+    await deleteAlert(id);
+    close();
+  }}
+  describeError={(failure) => 'No se pudo borrar la alerta.'}
+>
+  No se puede deshacer.
+</ConfirmDialog>
+```
+
 ## `cx`
 
 `cx('a', cond && 'b')` une clases descartando los valores vacíos.
@@ -171,7 +203,7 @@ texto que cambia. No destella con el primer valor y no hace nada con `prefers-re
 | `@/lib/use-is-client` | `useIsClient()`: `false` en el servidor y al hidratar, `true` después                              |
 
 Reglas de formato: precios con los decimales del activo (divisas 4 o 5, cripto 2 o más, acciones 2),
-`GBX` como `GBp`, porcentajes ya en porcentaje (`changePercent` 0.66 → `+0.66%`), volumen compacto
+`GBX` (peniques de Londres) siempre como `GBX`, porcentajes ya en porcentaje (`changePercent` 0.66 → `+0.66%`), volumen compacto
 (`1.2 M`) y fechas de sesión siempre en UTC (`formatSessionDate`).
 
 ## Cómo probar un componente

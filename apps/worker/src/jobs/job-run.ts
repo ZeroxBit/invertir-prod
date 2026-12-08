@@ -40,6 +40,11 @@ export class JobRun {
     return this.successes;
   }
 
+  /** Fallos transitorios (los que se arreglarían reintentando), sin contar los propios del símbolo. */
+  get transientFailures(): number {
+    return this.failures.filter((failure) => failure.action === 'retry').length;
+  }
+
   /**
    * Ejecuta una unidad de trabajo. Devuelve su resultado, o `undefined` si falló de forma
    * recuperable (el fallo queda registrado).

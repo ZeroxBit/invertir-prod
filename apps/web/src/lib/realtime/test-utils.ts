@@ -1,4 +1,4 @@
-import type { Quote } from '@invertir/shared';
+import type { NotificationItem, Quote } from '@invertir/shared';
 import type { RealtimeSocket } from './client';
 
 type Listener = (...args: unknown[]) => void;
@@ -66,4 +66,29 @@ export function makeQuote(
 export async function flushMicrotasks(): Promise<void> {
   await Promise.resolve();
   await Promise.resolve();
+}
+
+/** Aviso de alerta de prueba (precio de AAPL por encima de 200). */
+export function makeNotification(
+  id: number,
+  overrides: Partial<NotificationItem> = {},
+): NotificationItem {
+  return {
+    id,
+    alertId: 10,
+    data: {
+      condition: { kind: 'price', direction: 'above', threshold: '200' },
+      symbol: 'AAPL',
+      name: 'Apple Inc.',
+      currency: 'USD',
+      value: 200.5,
+      reference: null,
+      price: 200.5,
+      quotedAt: '2026-12-02T15:00:00.000Z',
+    },
+    simulated: false,
+    createdAt: '2026-12-02T15:00:01.000Z',
+    readAt: null,
+    ...overrides,
+  };
 }

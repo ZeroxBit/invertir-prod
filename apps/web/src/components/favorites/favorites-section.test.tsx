@@ -112,7 +112,7 @@ describe('FavoritesSection: lista', () => {
 
     const row = screen.getByRole('link', { name: 'CSPX.L' }).closest('tr') as HTMLElement;
     expect(within(row).getByText('Cierre diario')).toBeTruthy();
-    expect(row.textContent).toContain('61,531.50\u00a0GBp');
+    expect(row.textContent).toContain('61,531.50\u00a0GBX');
   });
 
   it('las filas se actualizan en vivo con el tiempo real', async () => {

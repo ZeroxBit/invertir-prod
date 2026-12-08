@@ -130,6 +130,7 @@ describe('MockMarketDataProvider: catálogo', () => {
       'IWM',
       'EUR/USD',
       'USD/MXN',
+      'GBP/USD',
       'BTC/USD',
       'ETH/USD',
     ]) {
@@ -154,6 +155,7 @@ describe('MockMarketDataProvider: catálogo', () => {
     for (const etf of ['SPY', 'QQQ', 'DIA', 'IWM']) expect(by.get(etf)?.type).toBe('etf');
     expect(by.get('EUR/USD')).toMatchObject({ type: 'forex', currency: 'USD', exchange: 'FOREX' });
     expect(by.get('USD/MXN')).toMatchObject({ type: 'forex', currency: 'MXN' });
+    expect(by.get('GBP/USD')).toMatchObject({ type: 'forex', currency: 'USD', exchange: 'FOREX' });
     expect(by.get('BTC/USD')).toMatchObject({
       type: 'crypto',
       currency: 'USD',
@@ -199,6 +201,8 @@ describe('MockMarketDataProvider: catálogo', () => {
     const base = (symbol: string) => MOCK_CATALOG.find((s) => s.symbol === symbol)!.basePrice;
     expect(base('EUR/USD')).toBeGreaterThan(0.8);
     expect(base('EUR/USD')).toBeLessThan(1.5);
+    expect(base('GBP/USD')).toBeGreaterThan(1);
+    expect(base('GBP/USD')).toBeLessThan(1.7);
     expect(base('USD/MXN')).toBeGreaterThan(15);
     expect(base('USD/MXN')).toBeLessThan(25);
     expect(base('BTC/USD')).toBeGreaterThan(10_000);
@@ -240,6 +244,7 @@ describe('MockMarketDataProvider.searchInstruments', () => {
   it('encuentra pares de divisas por una parte del símbolo', async () => {
     expect((await provider.searchInstruments('eur'))[0]?.symbol).toBe('EUR/USD');
     expect((await provider.searchInstruments('eur/usd'))[0]?.symbol).toBe('EUR/USD');
+    expect((await provider.searchInstruments('gbp'))[0]?.symbol).toBe('GBP/USD');
   });
 
   it('respeta el límite (10 por defecto)', async () => {

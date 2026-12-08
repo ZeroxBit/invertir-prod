@@ -27,6 +27,10 @@ async function setup(tracked: string[] = TRACKED) {
     ...world.context,
     provider: world.provider,
     candles: world.candles,
+    getDailyOnlySymbols: world.getDailyOnlySymbols,
+    getHistoryOnlySymbols: world.getHistoryOnlySymbols,
+    retryGuard: world.retryGuard,
+    portfolio: world.portfolio,
   });
   return { world, intraday, backfill };
 }
@@ -53,6 +57,32 @@ describe('IntradaySyncHandler', () => {
     expect(summary).toMatchObject({ symbols: 1, failures: 0 });
     expect(summary.rows).toBeGreaterThanOrEqual(10);
     expect(world.candles.lastTime('1m', 'AAPL')).toBeGreaterThanOrEqual(lastBefore + 10 * MINUTE);
+  });
+
+  it('tras un hueco largo se pide desde la última vela y llegan las más recientes: un solo crédito y datos reales, pero el tramo intermedio queda sin velas de 1 minuto', async () => {
+    const { world, intraday } = await setup(['BTC/USD']);
+    // La última vela de 1 minuto guardada es de hace 30 días (la cripto cotiza 24 h: 43 200 minutos).
+    const monthAgo = new Date(world.now().getTime() - 30 * 86_400_000);
+    world.setNow(monthAgo);
+    await seedMinuteCandles(world, 'BTC/USD');
+    const lastBefore = world.candles.lastTime('1m', 'BTC/USD') as number;
+    world.setNow(IN_SESSION);
+
+    const summary = await intraday.run();
+
+    expect(world.provider.calls.getCandles).toHaveLength(1);
+    expect(summary.failures).toBe(0);
+    // El proveedor devuelve como mucho 5000 velas y siempre las más recientes: llegan hasta ahora...
+    const newest = world.candles.lastTime('1m', 'BTC/USD') as number;
+    expect(newest).toBeGreaterThanOrEqual(IN_SESSION.getTime() / 1000 - 60);
+    // ... pero lo que hay entre la antigua y las nuevas (unos 26 días) no se rellena.
+    const stored = [
+      ...(world.candles.candles['1m'].get(world.instruments.idOf('BTC/USD'))?.keys() ?? []),
+    ]
+      .sort((a, b) => a - b)
+      .filter((time) => time > lastBefore);
+    expect(stored.length).toBeLessThanOrEqual(5000);
+    expect(stored[0]).toBeGreaterThan(lastBefore + 20 * 86_400);
   });
 
   it('con la cripto sincroniza aunque sea fin de semana', async () => {

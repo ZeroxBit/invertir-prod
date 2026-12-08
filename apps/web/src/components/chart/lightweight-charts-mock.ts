@@ -217,5 +217,6 @@ export const mock = {
   HistogramSeries: { kind: 'Histogram' },
   ColorType: { Solid: 'solid', VerticalGradient: 'gradient' },
   CrosshairMode: { Normal: 0, Magnet: 1 },
+  LineType: { Simple: 0, WithSteps: 1, Curved: 2 },
   LineStyle: { Solid: 0, Dotted: 1, Dashed: 2, LargeDashed: 3, SparseDotted: 4 },
 };

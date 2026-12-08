@@ -54,4 +54,13 @@ export class PrismaInstrumentStore implements InstrumentStore {
       orderBy: { id: 'asc' },
     });
   }
+
+  async listActiveBySymbols(symbols: readonly string[]): Promise<TrackedInstrument[]> {
+    if (symbols.length === 0) return [];
+    return this.prisma.instrument.findMany({
+      where: { symbol: { in: [...symbols] }, isActive: true },
+      select: { id: true, symbol: true, type: true },
+      orderBy: { id: 'asc' },
+    });
+  }
 }

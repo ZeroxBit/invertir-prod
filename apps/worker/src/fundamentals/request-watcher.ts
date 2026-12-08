@@ -1,9 +1,4 @@
-import {
-  FUNDAMENTALS_REQUEST_CHANNEL,
-  isValidSymbol,
-  normalizeSymbol,
-  type FundamentalsRequest,
-} from '@invertir/shared';
+import { isValidSymbol, normalizeSymbol, type FundamentalsRequest } from '@invertir/shared';
 import {
   BeforeApplicationShutdown,
   Inject,
@@ -19,11 +14,13 @@ import {
   FUNDAMENTALS_QUEUE_PORT,
   FUNDAMENTALS_STORE,
   FUNDAMENTALS_STUCK_LOADING_MS,
+  REDIS_CHANNELS,
   WORKER_CONFIG,
 } from '../constants';
 import { describeError } from '../jobs/errors';
 import type { JobLogger } from '../jobs/types';
 import { RedisChannelSubscription, type ChannelSubscription } from '../redis/channel-subscription';
+import type { RedisChannels } from '../redis/redis-options';
 import type { FundamentalsQueuePort } from './queue-port';
 import type { FundamentalsStore } from './store';
 
@@ -167,6 +164,7 @@ export class FundamentalsWatcherService
     @Inject(WORKER_CONFIG) private readonly config: WorkerConfig,
     @Inject(FUNDAMENTALS_STORE) private readonly store: FundamentalsStore,
     @Inject(FUNDAMENTALS_QUEUE_PORT) private readonly queue: FundamentalsQueuePort,
+    @Inject(REDIS_CHANNELS) private readonly channels: RedisChannels,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -193,7 +191,7 @@ export class FundamentalsWatcherService
     this.watcher = new FundamentalsRequestWatcher({
       subscription: new RedisChannelSubscription(
         this.config.redisUrl,
-        FUNDAMENTALS_REQUEST_CHANNEL,
+        this.channels.fundamentalsRequest,
         'worker-fundamentals',
       ),
       store: this.store,

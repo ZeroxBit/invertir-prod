@@ -12,6 +12,7 @@ import {
   WS_NAMESPACE,
   quoteCacheKey,
   quoteRoom,
+  type NotificationItem,
   type Quote,
   type SubscribePayload,
   type WsErrorPayload,
@@ -101,6 +102,11 @@ export class RealtimeGateway {
   /** Envía una cotización a todos los clientes suscritos a su símbolo (y solo a ellos). */
   broadcastQuote(quote: Quote): void {
     this.server?.to(quoteRoom(quote.symbol)).emit(WS_EVENTS.quote, quote);
+  }
+
+  /** Envía un aviso de alerta a TODOS los clientes conectados (no hace falta suscribirse; no hay usuarios). */
+  broadcastNotification(notification: NotificationItem): void {
+    this.server?.emit(WS_EVENTS.notification, notification);
   }
 
   /** Envía a UN cliente la última cotización guardada en Redis de cada símbolo que la tenga. */

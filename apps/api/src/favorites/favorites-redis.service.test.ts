@@ -6,11 +6,17 @@ import {
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createChannelNamer } from '../redis/redis-channel';
 import {
   FavoritesRedisService,
   parseQuoteInterval,
   type FavoritesRedis,
 } from './favorites-redis.service';
+
+/** Nombre de canales en el índice 0 (el de desarrollo): los nombres de siempre. */
+const DB_0 = createChannelNamer({});
+/** Nombre de canales en el índice 2 (el de los tests de integración de la API). */
+const DB_2 = createChannelNamer({ options: { db: 2 } });
 
 const EVENT: FavoritesEvent = { action: 'added', symbol: 'AAPL', at: '2026-12-02T10:00:00.000Z' };
 
@@ -37,18 +43,27 @@ describe('FavoritesRedisService', () => {
     it('publica el evento en JSON en el canal favorites', async () => {
       const redis = createRedis();
 
-      await expect(new FavoritesRedisService(redis).publish(EVENT)).resolves.toBe(true);
+      await expect(new FavoritesRedisService(redis, DB_0).publish(EVENT)).resolves.toBe(true);
 
       expect(redis.publish).toHaveBeenCalledTimes(1);
       expect(redis.publish).toHaveBeenCalledWith(FAVORITES_CHANNEL, JSON.stringify(EVENT));
       expect(FAVORITES_CHANNEL).toBe('favorites');
     });
 
+    it('en otro índice de base de datos publica en el canal con su sufijo, no en el de siempre', async () => {
+      const redis = createRedis();
+
+      await new FavoritesRedisService(redis, DB_2).publish(EVENT);
+
+      expect(redis.publish).toHaveBeenCalledTimes(1);
+      expect(redis.publish).toHaveBeenCalledWith('favorites:db2', JSON.stringify(EVENT));
+    });
+
     it('un evento sin símbolo (reordenado) no lleva la clave symbol', async () => {
       const redis = createRedis();
       const event: FavoritesEvent = { action: 'reordered', at: EVENT.at };
 
-      await new FavoritesRedisService(redis).publish(event);
+      await new FavoritesRedisService(redis, DB_0).publish(event);
 
       const message = JSON.parse(
         (redis.publish as ReturnType<typeof vi.fn>).mock.calls[0]?.[1],
@@ -60,7 +75,7 @@ describe('FavoritesRedisService', () => {
     it('con Redis caído no lo intenta (no espera) y devuelve false, con un aviso', async () => {
       const redis = createRedis({ status: 'reconnecting' });
 
-      await expect(new FavoritesRedisService(redis).publish(EVENT)).resolves.toBe(false);
+      await expect(new FavoritesRedisService(redis, DB_0).publish(EVENT)).resolves.toBe(false);
 
       expect(redis.publish).not.toHaveBeenCalled();
       expect(warn).toHaveBeenCalledTimes(1);
@@ -72,14 +87,14 @@ describe('FavoritesRedisService', () => {
         publish: vi.fn().mockRejectedValue(new Error('Command timed out')),
       });
 
-      await expect(new FavoritesRedisService(redis).publish(EVENT)).resolves.toBe(false);
+      await expect(new FavoritesRedisService(redis, DB_0).publish(EVENT)).resolves.toBe(false);
 
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('Command timed out'));
     });
 
     it('limita los avisos: mil fallos seguidos escriben uno solo', async () => {
       const redis = createRedis({ status: 'end' });
-      const service = new FavoritesRedisService(redis);
+      const service = new FavoritesRedisService(redis, DB_0);
 
       for (let i = 0; i < 1000; i++) await service.publish(EVENT);
 
@@ -92,7 +107,7 @@ describe('FavoritesRedisService', () => {
       const get = vi.fn().mockResolvedValue('900');
 
       await expect(
-        new FavoritesRedisService(createRedis({ get })).readQuoteInterval(),
+        new FavoritesRedisService(createRedis({ get }), DB_0).readQuoteInterval(),
       ).resolves.toBe(900);
 
       expect(get).toHaveBeenCalledWith(WORKER_QUOTE_INTERVAL_KEY);
@@ -101,7 +116,7 @@ describe('FavoritesRedisService', () => {
 
     it('si la clave no existe devuelve null', async () => {
       await expect(
-        new FavoritesRedisService(createRedis()).readQuoteInterval(),
+        new FavoritesRedisService(createRedis(), DB_0).readQuoteInterval(),
       ).resolves.toBeNull();
     });
 
@@ -111,7 +126,7 @@ describe('FavoritesRedisService', () => {
         const get = vi.fn().mockResolvedValue(value);
 
         await expect(
-          new FavoritesRedisService(createRedis({ get })).readQuoteInterval(),
+          new FavoritesRedisService(createRedis({ get }), DB_0).readQuoteInterval(),
         ).resolves.toBeNull();
       },
     );
@@ -119,7 +134,7 @@ describe('FavoritesRedisService', () => {
     it('con Redis caído devuelve null sin consultar', async () => {
       const redis = createRedis({ status: 'reconnecting' });
 
-      await expect(new FavoritesRedisService(redis).readQuoteInterval()).resolves.toBeNull();
+      await expect(new FavoritesRedisService(redis, DB_0).readQuoteInterval()).resolves.toBeNull();
 
       expect(redis.get).not.toHaveBeenCalled();
     });
@@ -128,7 +143,7 @@ describe('FavoritesRedisService', () => {
       const redis = createRedis({
         get: vi.fn().mockRejectedValue(new Error('Connection is closed.')),
       });
-      const service = new FavoritesRedisService(redis);
+      const service = new FavoritesRedisService(redis, DB_0);
 
       await expect(service.readQuoteInterval()).resolves.toBeNull();
       await expect(service.readQuoteInterval()).resolves.toBeNull();

@@ -6,6 +6,7 @@ import { MarketDataBadge } from '@/components/market-data-badge';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { ThemeProvider } from '@/components/theme-provider';
+import { NotificationsProvider } from '@/lib/alerts/provider';
 import { FavoritesProvider } from '@/lib/favorites';
 import './globals.css';
 
@@ -42,18 +43,20 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             Saltar al contenido
           </a>
           <FavoritesProvider>
-            <SiteHeader
-              marketBadge={
-                <Suspense fallback={null}>
-                  <MarketDataBadge />
-                </Suspense>
-              }
-            />
-            <main id="contenido" className="flex-1">
-              {children}
-            </main>
-            <SiteFooter />
-            <FavoritesNotice />
+            <NotificationsProvider>
+              <SiteHeader
+                marketBadge={
+                  <Suspense fallback={null}>
+                    <MarketDataBadge />
+                  </Suspense>
+                }
+              />
+              <main id="contenido" className="flex-1">
+                {children}
+              </main>
+              <SiteFooter />
+              <FavoritesNotice />
+            </NotificationsProvider>
           </FavoritesProvider>
         </ThemeProvider>
       </body>

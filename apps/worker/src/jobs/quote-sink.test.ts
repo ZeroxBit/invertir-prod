@@ -1,4 +1,4 @@
-import type { Quote } from '@invertir/shared';
+import { QUOTES_CHANNEL, channelForDb, type Quote } from '@invertir/shared';
 import { describe, expect, it } from 'vitest';
 
 import { FakeQuoteStore, FakeRedis } from '../../test/helpers/fakes';
@@ -22,7 +22,7 @@ describe('RedisQuoteSink', () => {
   it('hace SET con vida de 2 días y PUBLISH con el JSON de cada cotización, y guarda en BD', async () => {
     const redis = new FakeRedis();
     const store = new FakeQuoteStore();
-    const sink = new RedisQuoteSink(redis, store, () => NOW);
+    const sink = new RedisQuoteSink(redis, store, () => NOW, QUOTES_CHANNEL);
     const aapl = quote('AAPL', 356.1);
     const eur = quote('EUR/USD', 1.16);
 
@@ -45,11 +45,30 @@ describe('RedisQuoteSink', () => {
     expect(store.quotes.get(2)?.writtenAt).toEqual(NOW);
   });
 
+  it('publica en el canal de su índice de Redis: el de los tests no es el de desarrollo', async () => {
+    const redis = new FakeRedis();
+    const sink = new RedisQuoteSink(
+      redis,
+      new FakeQuoteStore(),
+      () => NOW,
+      channelForDb(QUOTES_CHANNEL, 1),
+    );
+    const aapl = quote('AAPL');
+
+    await sink.write([aapl], new Map([['AAPL', 1]]));
+
+    expect(redis.commands.filter(([command]) => command === 'PUBLISH')).toEqual([
+      ['PUBLISH', 'quotes:db1', JSON.stringify(aapl)],
+    ]);
+  });
+
   it('con una lista vacía no toca Redis ni la BD', async () => {
     const redis = new FakeRedis();
     const store = new FakeQuoteStore();
 
-    expect(await new RedisQuoteSink(redis, store, () => NOW).write([], new Map())).toBe(0);
+    expect(
+      await new RedisQuoteSink(redis, store, () => NOW, QUOTES_CHANNEL).write([], new Map()),
+    ).toBe(0);
     expect(redis.commands).toEqual([]);
     expect(store.quotes.size).toBe(0);
   });
@@ -58,7 +77,7 @@ describe('RedisQuoteSink', () => {
     const redis = new FakeRedis();
     redis.failWith = new Error("READONLY You can't write against a read only replica");
     const store = new FakeQuoteStore();
-    const sink = new RedisQuoteSink(redis, store, () => NOW);
+    const sink = new RedisQuoteSink(redis, store, () => NOW, QUOTES_CHANNEL);
 
     await expect(sink.write([quote('AAPL')], new Map([['AAPL', 1]]))).rejects.toThrow(/Redis/);
     expect(store.quotes.size).toBe(0);

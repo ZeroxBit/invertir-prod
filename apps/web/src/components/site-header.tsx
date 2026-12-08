@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { NAV_ITEMS, isActivePath } from '@/lib/navigation';
 import { CloseIcon, MenuIcon } from './icons';
+import { NotificationBell } from './notifications/notification-bell';
 import { SearchBox, SearchIcon } from './search';
 import { ThemeToggle } from './theme-toggle';
 
@@ -23,9 +24,9 @@ function NavLinks({
   const base =
     'rounded-md font-medium transition-colors aria-[current=page]:bg-accent/10 aria-[current=page]:text-accent';
   const idle = 'text-muted-foreground hover:bg-surface-muted hover:text-foreground';
-  // Entre 768 y 1023 px la cabecera también lleva el botón de búsqueda: enlaces algo más juntos.
-  const size =
-    variant === 'desktop' ? 'px-2 py-1.5 text-sm lg:px-3' : 'block px-3 py-2.5 text-base';
+  // Con siete secciones, los enlaces en línea solo caben desde 1280 px junto al buscador: menos
+  // que eso, la navegación vive en el menú.
+  const size = variant === 'desktop' ? 'px-2 py-1.5 text-sm' : 'block px-3 py-2.5 text-base';
 
   return (
     <ul className={variant === 'desktop' ? 'flex items-center gap-1' : 'flex flex-col gap-1'}>
@@ -50,8 +51,8 @@ function NavLinks({
 
 export interface SiteHeaderProps {
   /**
-   * Insignia que va junto al logotipo (por ejemplo, "Precios simulados"). En el móvil queda
-   * debajo del logotipo para no quitarle sitio a los botones.
+   * Insignia que va junto al logotipo (por ejemplo, "Precios simulados"). Queda siempre debajo del
+   * logotipo para no quitarle sitio a los botones ni a la navegación de siete secciones.
    */
   marketBadge?: ReactNode;
 }
@@ -92,7 +93,7 @@ export function SiteHeader({ marketBadge }: SiteHeaderProps = {}) {
   return (
     <header onKeyDown={handleKeyDown} className="sticky top-0 z-40 border-b bg-surface">
       <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-4 px-4 sm:px-6">
-        <div className="flex min-w-0 shrink-0 flex-col items-start gap-0.5 md:flex-row md:items-center md:gap-3">
+        <div className="flex min-w-0 shrink-0 flex-col items-start gap-0.5">
           <Link
             href="/"
             className="rounded-md text-lg leading-6 font-bold tracking-tight text-foreground"
@@ -103,7 +104,7 @@ export function SiteHeader({ marketBadge }: SiteHeaderProps = {}) {
           {marketBadge}
         </div>
 
-        <nav aria-label="Principal" className="hidden md:block">
+        <nav aria-label="Principal" className="hidden xl:block">
           <NavLinks pathname={pathname} variant="desktop" />
         </nav>
 
@@ -126,7 +127,11 @@ export function SiteHeader({ marketBadge }: SiteHeaderProps = {}) {
           >
             <SearchIcon />
           </button>
-          <ThemeToggle />
+          {/* Con menos de 640 px no cabe junto al resto: ahí va dentro del menú. */}
+          <div className="hidden sm:block">
+            <ThemeToggle />
+          </div>
+          <NotificationBell />
           <button
             ref={menuButtonRef}
             type="button"
@@ -137,7 +142,7 @@ export function SiteHeader({ marketBadge }: SiteHeaderProps = {}) {
               setSearchOpen(false);
               setOpen((value) => !value);
             }}
-            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-md border text-foreground hover:bg-surface-muted md:hidden"
+            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-md border text-foreground hover:bg-surface-muted xl:hidden"
           >
             {open ? <CloseIcon /> : <MenuIcon />}
           </button>
@@ -148,9 +153,13 @@ export function SiteHeader({ marketBadge }: SiteHeaderProps = {}) {
         id={MOBILE_MENU_ID}
         aria-label="Principal"
         hidden={!open}
-        className="absolute inset-x-0 top-full border-b bg-surface px-4 py-2 shadow-sm md:hidden"
+        className="absolute inset-x-0 top-full border-b bg-surface px-4 py-2 shadow-sm xl:hidden"
       >
         <NavLinks pathname={pathname} variant="mobile" onNavigate={() => setOpen(false)} />
+        <div className="mt-2 flex items-center justify-between gap-3 border-t px-3 pt-3 pb-1 sm:hidden">
+          <span className="text-sm text-muted-foreground">Tema</span>
+          <ThemeToggle />
+        </div>
       </nav>
 
       {searchOpen ? (

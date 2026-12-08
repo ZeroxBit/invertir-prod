@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { AlertsModule } from './alerts/alerts.module';
 import { ClockModule } from './common/clock';
 import { AppConfigModule } from './config/config.module';
 import { FavoritesModule } from './favorites/favorites.module';
@@ -7,6 +8,8 @@ import { FundamentalsModule } from './fundamentals/fundamentals.module';
 import { HealthModule } from './health/health.module';
 import { InstrumentsModule } from './instruments/instruments.module';
 import { MarketsModule } from './markets/markets.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { PortfolioModule } from './portfolio/portfolio.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { RedisModule } from './redis/redis.module';
@@ -20,9 +23,12 @@ import { TechnicalModule } from './technical/technical.module';
     RedisModule,
     HealthModule,
     InstrumentsModule,
+    AlertsModule,
     FavoritesModule,
     FundamentalsModule,
     MarketsModule,
+    NotificationsModule,
+    PortfolioModule,
     RealtimeModule,
     TechnicalModule,
   ],

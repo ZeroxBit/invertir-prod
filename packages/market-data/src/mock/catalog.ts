@@ -286,6 +286,17 @@ const US_AND_MARKET_SPECS: readonly MockInstrumentSpec[] = [
     avgDailyVolume: 0,
   },
   {
+    symbol: 'GBP/USD',
+    name: 'British Pound / US Dollar',
+    exchange: 'FOREX',
+    type: 'forex',
+    currency: 'USD',
+    basePrice: 1.2745,
+    decimals: 5,
+    volatility: 0.35,
+    avgDailyVolume: 0,
+  },
+  {
     symbol: 'BTC/USD',
     name: 'Bitcoin / US Dollar',
     exchange: 'CRYPTO',
@@ -347,7 +358,7 @@ const IRISH_SPECS: readonly MockInstrumentSpec[] = IRISH_ETFS.map(({ instrument 
 });
 
 /**
- * Catálogo fijo del mock: acciones y ETF de EE.UU., dos pares de divisas, dos criptomonedas y los
+ * Catálogo fijo del mock: acciones y ETF de EE.UU., tres pares de divisas, dos criptomonedas y los
  * ETF irlandeses de la lista curada.
  */
 export const MOCK_CATALOG: readonly MockInstrumentSpec[] = [...US_AND_MARKET_SPECS, ...IRISH_SPECS];

@@ -2,6 +2,8 @@
 import type { InstrumentSummary } from '@invertir/shared';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NotificationsProvider } from '@/lib/alerts/provider';
+import { makeHarness, note } from './notifications/test-helpers';
 import { SiteHeader } from './site-header';
 
 const pathname = vi.hoisted(() => ({ current: '/' }));
@@ -332,10 +334,11 @@ describe('SiteHeader: insignia de precios simulados', () => {
     const badge = screen.getByTestId('badge');
     const logo = screen.getByRole('link', { name: 'Invertir Pro, ir a la portada' });
     expect(badge.parentElement).toBe(logo.parentElement);
-    // Sin `hidden`: no se oculta en el móvil; ahí queda debajo del logotipo (columna) y desde md al lado.
+    // Sin `hidden`: no se oculta en el móvil. Con siete secciones no cabe junto al logotipo: va
+    // siempre debajo (columna).
     expect(badge.closest('.hidden')).toBeNull();
     expect(logo.parentElement?.className).toContain('flex-col');
-    expect(logo.parentElement?.className).toContain('md:flex-row');
+    expect(logo.parentElement?.className).not.toContain('flex-row');
     expect(logo.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -345,5 +348,106 @@ describe('SiteHeader: insignia de precios simulados', () => {
     const badge = screen.getByTestId('badge');
     const nav = screen.getByRole('navigation', { name: 'Principal' });
     expect(badge.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('SiteHeader: Portafolio, Alertas y campana de avisos', () => {
+  it('la navegación de escritorio y el menú móvil enlazan a /portafolio y /alertas', () => {
+    render(<SiteHeader />);
+
+    const desktop = screen.getAllByRole('navigation', { name: 'Principal' })[0]!;
+    expect(within(desktop).getByRole('link', { name: 'Portafolio' }).getAttribute('href')).toBe(
+      '/portafolio',
+    );
+    expect(within(desktop).getByRole('link', { name: 'Alertas' }).getAttribute('href')).toBe(
+      '/alertas',
+    );
+
+    fireEvent.click(menuButton());
+    const menu = document.getElementById('menu-movil')!;
+    expect(within(menu).getByRole('link', { name: 'Portafolio' }).getAttribute('href')).toBe(
+      '/portafolio',
+    );
+    expect(within(menu).getByRole('link', { name: 'Alertas' }).getAttribute('href')).toBe(
+      '/alertas',
+    );
+  });
+
+  it('marca Alertas como sección activa en /alertas y cierra el menú al elegirla', () => {
+    pathname.current = '/alertas';
+    render(<SiteHeader />);
+    fireEvent.click(menuButton());
+    const menu = document.getElementById('menu-movil')!;
+    const link = within(menu).getByRole('link', { name: 'Alertas' });
+
+    expect(link.getAttribute('aria-current')).toBe('page');
+    fireEvent.click(link);
+    expect(menu.hidden).toBe(true);
+  });
+
+  it('con siete secciones, la navegación en línea solo aparece desde 1280 px y por debajo hay menú', () => {
+    render(<SiteHeader />);
+
+    const desktop = screen.getAllByRole('navigation', { name: 'Principal' })[0]!;
+    expect(desktop.className).toContain('hidden');
+    expect(desktop.className).toContain('xl:block');
+    expect(menuButton().className).toContain('xl:hidden');
+    expect(document.getElementById('menu-movil')?.className).toContain('xl:hidden');
+  });
+
+  it('el tema vive en la cabecera desde 640 px y, por debajo, dentro del menú (la cabecera no se desborda a 375 px)', () => {
+    render(<SiteHeader />);
+    const header = screen.getByRole('group', { name: 'Tema de color' });
+    expect(header.parentElement?.className).toContain('hidden');
+    expect(header.parentElement?.className).toContain('sm:block');
+
+    fireEvent.click(menuButton());
+
+    const menu = document.getElementById('menu-movil')!;
+    const inMenu = within(menu).getByRole('group', { name: 'Tema de color' });
+    expect(inMenu.parentElement?.className).toContain('sm:hidden');
+  });
+
+  it('sin proveedor de avisos no hay campana (la cabecera sigue igual)', () => {
+    render(<SiteHeader />);
+
+    expect(screen.queryByRole('button', { name: /^Avisos de alertas/ })).toBeNull();
+  });
+
+  it('con proveedor, la campana va entre el tema y el botón del menú, con su contador', async () => {
+    const harness = makeHarness([note(1), note(2)]);
+    render(
+      <NotificationsProvider store={harness.store} browser={harness.browser}>
+        <SiteHeader />
+      </NotificationsProvider>,
+    );
+    await act(async () => {
+      await harness.store.refetch();
+    });
+
+    const bell = screen.getByRole('button', { name: 'Avisos de alertas, 2 sin leer' });
+    const theme = screen.getByRole('group', { name: 'Tema de color' });
+    expect(theme.compareDocumentPosition(bell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      bell.compareDocumentPosition(menuButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('la cabecera sigue funcionando si la API de avisos no responde', async () => {
+    const harness = makeHarness();
+    harness.list.mockRejectedValue(new Error('caída'));
+    render(
+      <NotificationsProvider store={harness.store} browser={harness.browser}>
+        <SiteHeader />
+      </NotificationsProvider>,
+    );
+    await act(async () => {
+      await harness.store.refetch();
+    });
+
+    expect(screen.getByRole('button', { name: 'Avisos de alertas' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Invertir Pro, ir a la portada' })).toBeTruthy();
+    fireEvent.click(menuButton());
+    expect(document.getElementById('menu-movil')?.hidden).toBe(false);
   });
 });

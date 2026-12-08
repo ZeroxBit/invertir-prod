@@ -19,13 +19,15 @@ describe('isActivePath', () => {
 });
 
 describe('NAV_ITEMS', () => {
-  it('define las cinco secciones principales', () => {
+  it('define las siete secciones principales, con Portafolio y Alertas al final', () => {
     expect(NAV_ITEMS.map((item) => item.href)).toEqual([
       '/',
       '/acciones',
       '/screener',
       '/calendario',
       '/noticias',
+      '/portafolio',
+      '/alertas',
     ]);
   });
 });

@@ -3,8 +3,8 @@ import { FUNDAMENTALS_REQUEST_CHANNEL, type FundamentalsRequest } from '@inverti
 
 import { describeError } from '../common/redact';
 import { throttle } from '../common/throttle';
-import { REDIS_COMMANDS } from '../redis/redis.constants';
-import { isRedisReady } from '../redis/redis.types';
+import { REDIS_CHANNEL_NAME, REDIS_COMMANDS } from '../redis/redis.constants';
+import { isRedisReady, type ChannelName } from '../redis/redis.types';
 
 /** Parte de ioredis que usan los fundamentales. */
 export interface FundamentalsRedis {
@@ -31,7 +31,15 @@ export class FundamentalsRedisService {
     );
   }, WARN_INTERVAL_MS);
 
-  constructor(@Inject(REDIS_COMMANDS) private readonly redis: FundamentalsRedis) {}
+  /** Nombre del canal en la base de datos de la conexión (con sufijo si no es la 0). */
+  private readonly channel: string;
+
+  constructor(
+    @Inject(REDIS_COMMANDS) private readonly redis: FundamentalsRedis,
+    @Inject(REDIS_CHANNEL_NAME) channelName: ChannelName,
+  ) {
+    this.channel = channelName(FUNDAMENTALS_REQUEST_CHANNEL);
+  }
 
   /** Publica la solicitud. Devuelve `true` si se publicó. */
   async publishRequest(request: FundamentalsRequest): Promise<boolean> {
@@ -40,7 +48,7 @@ export class FundamentalsRedisService {
       return false;
     }
     try {
-      await this.redis.publish(FUNDAMENTALS_REQUEST_CHANNEL, JSON.stringify(request));
+      await this.redis.publish(this.channel, JSON.stringify(request));
       return true;
     } catch (error) {
       this.warn(error);

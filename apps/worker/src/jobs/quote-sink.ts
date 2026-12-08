@@ -1,4 +1,4 @@
-import { QUOTES_CHANNEL, quoteCacheKey, type Quote } from '@invertir/shared';
+import { quoteCacheKey, type Quote } from '@invertir/shared';
 
 import { QUOTE_TTL_SECONDS } from '../constants';
 import type { QuoteStore } from '../db/ports';
@@ -29,7 +29,8 @@ export interface QuoteSink {
  * Por cada cotización:
  *
  * 1. `SET quote:<símbolo> <Quote en JSON> EX 172800` (la fuente rápida que lee la API);
- * 2. `PUBLISH quotes <Quote en JSON>` (tiempo real);
+ * 2. `PUBLISH <canal de cotizaciones> <Quote en JSON>` (tiempo real; el canal lleva el índice de la
+ *    conexión, ver `redisChannels`);
  * 3. upsert en `quotes_latest` (respaldo en BD).
  */
 export class RedisQuoteSink implements QuoteSink {
@@ -37,6 +38,7 @@ export class RedisQuoteSink implements QuoteSink {
     private readonly redis: RedisLike,
     private readonly store: QuoteStore,
     private readonly now: () => Date,
+    private readonly channel: string,
   ) {}
 
   async write(quotes: readonly Quote[], idBySymbol: ReadonlyMap<string, number>): Promise<number> {
@@ -46,7 +48,7 @@ export class RedisQuoteSink implements QuoteSink {
     for (const quote of quotes) {
       const json = JSON.stringify(quote);
       pipeline.set(quoteCacheKey(quote.symbol), json, 'EX', QUOTE_TTL_SECONDS);
-      pipeline.publish(QUOTES_CHANNEL, json);
+      pipeline.publish(this.channel, json);
     }
     const results = await pipeline.exec();
     const failed = results?.find(([error]) => error !== null);
