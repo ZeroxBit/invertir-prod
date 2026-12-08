@@ -111,3 +111,48 @@ describe('LivePrice', () => {
     expect(text()).toContain('USD 200.00');
   });
 });
+
+describe('LivePrice: cotización guardada (instrumento sin seguimiento)', () => {
+  it('con tracked = false dice "Última cotización guardada" y "Cotización del <fecha>"', () => {
+    render(<LivePrice instrument={makeInstrument({ tracked: false })} />);
+
+    expect(screen.getByTestId('saved-quote').textContent).toBe('Última cotización guardada');
+    expect(text()).toContain('USD 353.20');
+    expect(text()).toContain('Cotización del');
+    expect(text()).not.toContain('Actualizado:');
+    expect(document.querySelector('time')?.getAttribute('datetime')).toBe(
+      '2026-12-01T15:00:00.000Z',
+    );
+  });
+
+  it('un instrumento en seguimiento no lleva la etiqueta y sigue diciendo "Actualizado:"', () => {
+    render(<LivePrice instrument={makeInstrument({ tracked: true })} />);
+
+    expect(screen.queryByTestId('saved-quote')).toBeNull();
+    expect(text()).toContain('Actualizado:');
+    expect(text()).not.toContain('Cotización del');
+  });
+
+  it('sin la propiedad tracked (otras pantallas) se comporta como en seguimiento', () => {
+    render(
+      <LivePrice
+        instrument={{
+          symbol: 'AAPL',
+          currency: 'USD',
+          type: 'stock',
+          quote: makeInstrument().quote,
+        }}
+      />,
+    );
+
+    expect(screen.queryByTestId('saved-quote')).toBeNull();
+    expect(text()).toContain('Actualizado:');
+  });
+
+  it('sin cotización no hay nada que etiquetar: solo "Sin cotización disponible"', () => {
+    render(<LivePrice instrument={makeInstrument({ tracked: false, quote: null })} />);
+
+    expect(screen.queryByTestId('saved-quote')).toBeNull();
+    expect(screen.getByText('Sin cotización disponible')).toBeTruthy();
+  });
+});

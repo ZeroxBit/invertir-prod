@@ -1,0 +1,16 @@
+{
+  "ticker": "T",
+  "name": "AT&T Inc.",
+  "country": "US",
+  "currency": "USD",
+  "estimateCurrency": "USD",
+  "exchange": "NEW YORK STOCK EXCHANGE, INC.",
+  "ipo": "1983-11-21",
+  "marketCapitalization": 154265.24207753167,
+  "logo": "https://static2.finnhub.io/file/publicdatany/finnhubimage/stock_logo/T.png",
+  "shareOutstanding": 6736.47,
+  "finnhubIndustry": "Telecommunication",
+  "phone": "12108214105",
+  "weburl": "https://www.att.com/",
+  "floatingShare": 6728.1
+}

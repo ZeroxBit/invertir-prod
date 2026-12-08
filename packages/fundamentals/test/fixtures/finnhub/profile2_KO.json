@@ -1,0 +1,16 @@
+{
+  "ticker": "KO",
+  "name": "Coca-Cola Co",
+  "country": "US",
+  "currency": "USD",
+  "estimateCurrency": "USD",
+  "exchange": "NEW YORK STOCK EXCHANGE, INC.",
+  "ipo": "1950-01-26",
+  "marketCapitalization": 411778.0857198579,
+  "logo": "https://static2.finnhub.io/file/publicdatany/finnhubimage/stock_logo/KO.png",
+  "shareOutstanding": 4301.9,
+  "finnhubIndustry": "Beverages",
+  "phone": "13026587581",
+  "weburl": "https://www.coca-colacompany.com/",
+  "floatingShare": 3875.13
+}

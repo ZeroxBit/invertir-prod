@@ -67,3 +67,44 @@ export const CANDLE_STORE = Symbol('CANDLE_STORE');
 export const QUOTE_STORE = Symbol('QUOTE_STORE');
 export const FAVORITE_STORE = Symbol('FAVORITE_STORE');
 export const TRACKING_STATE = Symbol('TRACKING_STATE');
+
+// ---------------------------------------------------------------------------------------------
+// Fundamentales (Fase 4)
+// ---------------------------------------------------------------------------------------------
+
+/** Cola de BullMQ de los fundamentales, separada de `market-data`: esa puede quedarse minutos esperando al limitador de créditos. */
+export const FUNDAMENTALS_QUEUE = 'fundamentals';
+
+/** Nombres de los jobs de la cola de fundamentales. */
+export const FUNDAMENTALS_JOB_NAMES = {
+  /** Carga (o recarga) de los fundamentales de UNA acción. */
+  load: 'fundamentals-load',
+  /** Comprobación diaria de informes nuevos de las acciones seguidas y favoritas. */
+  daily: 'fundamentals-daily',
+} as const;
+
+/** Por qué se carga una acción: la pidió la API, se recupera un `loading` atascado, informe nuevo, o solo Finnhub. */
+export type FundamentalsTrigger = 'request' | 'recovery' | 'daily' | 'finnhub';
+
+/** Datos de un job `fundamentals-load`. */
+export interface FundamentalsLoadData {
+  symbol: string;
+  trigger: FundamentalsTrigger;
+}
+
+/** Ejercicios y trimestres que se guardan de cada acción. */
+export const FUNDAMENTALS_ANNUAL_LIMIT = 12;
+export const FUNDAMENTALS_QUARTER_LIMIT = 24;
+
+/** Un `loading` más viejo que esto se considera atascado y se recupera. */
+export const FUNDAMENTALS_STUCK_LOADING_MS = 10 * 60 * 1000;
+/** Cada cuánto se recogen las solicitudes pendientes de la BD. */
+export const FUNDAMENTALS_PENDING_POLL_MS = 60 * 1000;
+
+/** Tokens de inyección de dependencias de los fundamentales. */
+export const SEC_SOURCE = Symbol('SEC_SOURCE');
+export const FINNHUB_SOURCE = Symbol('FINNHUB_SOURCE');
+export const FUNDAMENTALS_STORE = Symbol('FUNDAMENTALS_STORE');
+export const FUNDAMENTALS_QUEUE_PORT = Symbol('FUNDAMENTALS_QUEUE_PORT');
+export const FUNDAMENTALS_LOADER = Symbol('FUNDAMENTALS_LOADER');
+export const FUNDAMENTALS_DAILY_CHECK = Symbol('FUNDAMENTALS_DAILY_CHECK');

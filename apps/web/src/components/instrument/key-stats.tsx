@@ -7,39 +7,26 @@ import { formatNumber, formatPrice, formatVolume, NO_VALUE } from '@/lib/format'
 import { useLiveQuote } from '@/lib/realtime';
 import { hasPositive } from './lib/key-stats';
 import { INSTRUMENT_TYPE_LABELS } from './lib/labels';
+import { KeyStatsRow } from './key-stats-row';
 import { RangeBar } from './range-bar';
-
-function Row({
-  label,
-  wide = false,
-  children,
-}: {
-  label: string;
-  /** El valor es una barra de rango: va debajo de la etiqueta, a todo el ancho. */
-  wide?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className={
-        wide ? 'flex flex-col gap-1.5 py-2.5' : 'flex items-baseline justify-between gap-4 py-2.5'
-      }
-    >
-      <dt className="shrink-0 text-sm text-muted-foreground">{label}</dt>
-      <dd className={`tabular min-w-0 text-sm font-medium ${wide ? '' : 'text-right'}`}>
-        {children}
-      </dd>
-    </div>
-  );
-}
 
 /**
  * Datos clave del resumen, en una lista de definiciones: precio y cierre anterior, rango del día y
  * de 52 semanas (con una barra que marca el precio actual), volumen y volumen medio (ocultos si
  * no hay: divisas y cripto) y los datos fijos del instrumento. El precio, el rango del día y el
- * volumen se actualizan en vivo.
+ * volumen se actualizan en vivo. `extraRows` admite filas adicionales (los fundamentales).
  */
-export function KeyStats({ instrument }: { instrument: InstrumentDetail }) {
+export function KeyStats({
+  instrument,
+  extraRows,
+}: {
+  instrument: InstrumentDetail;
+  /**
+   * Filas que se añaden tras los volúmenes y antes de los datos fijos (por ejemplo, los
+   * fundamentales de una acción, que llegan en streaming y no retrasan el resto).
+   */
+  extraRows?: ReactNode;
+}) {
   const { symbol, currency, type, stats } = instrument;
   const quote = useLiveQuote(symbol, instrument.quote);
   const titleId = useId();
@@ -53,10 +40,10 @@ export function KeyStats({ instrument }: { instrument: InstrumentDetail }) {
         Datos clave
       </h2>
       <dl className="divide-y">
-        <Row label="Precio">{money(price)}</Row>
-        <Row label="Cierre anterior">{money(quote?.previousClose)}</Row>
+        <KeyStatsRow label="Precio">{money(price)}</KeyStatsRow>
+        <KeyStatsRow label="Cierre anterior">{money(quote?.previousClose)}</KeyStatsRow>
         {quote && (
-          <Row label="Rango del día" wide>
+          <KeyStatsRow label="Rango del día" wide>
             <RangeBar
               label="Posición del precio en el rango del día"
               low={quote.dayLow}
@@ -66,10 +53,10 @@ export function KeyStats({ instrument }: { instrument: InstrumentDetail }) {
               highLabel={money(quote.dayHigh)}
               valueLabel={money(quote.price)}
             />
-          </Row>
+          </KeyStatsRow>
         )}
         {stats && (
-          <Row label="Rango de 52 semanas" wide>
+          <KeyStatsRow label="Rango de 52 semanas" wide>
             <RangeBar
               label="Posición del precio en el rango de 52 semanas"
               low={stats.fiftyTwoWeekLow}
@@ -79,21 +66,28 @@ export function KeyStats({ instrument }: { instrument: InstrumentDetail }) {
               highLabel={money(stats.fiftyTwoWeekHigh)}
               valueLabel={money(price)}
             />
-          </Row>
+          </KeyStatsRow>
         )}
-        {hasPositive(quote?.volume) && <Row label="Volumen">{formatVolume(quote.volume)}</Row>}
+        {hasPositive(quote?.volume) && (
+          <KeyStatsRow label="Volumen">{formatVolume(quote.volume)}</KeyStatsRow>
+        )}
         {hasPositive(stats?.averageVolume30d) && (
-          <Row label="Volumen medio (30 sesiones)">{formatVolume(stats.averageVolume30d)}</Row>
+          <KeyStatsRow label="Volumen medio (30 sesiones)">
+            {formatVolume(stats.averageVolume30d)}
+          </KeyStatsRow>
         )}
-        <Row label="Divisa">{currency || NO_VALUE}</Row>
-        <Row label="Bolsa">
+        {extraRows}
+        <KeyStatsRow label="Divisa">{currency || NO_VALUE}</KeyStatsRow>
+        <KeyStatsRow label="Bolsa">
           {instrument.micCode
             ? `${instrument.exchange} (${instrument.micCode})`
             : instrument.exchange}
-        </Row>
-        {instrument.isin && <Row label="ISIN">{instrument.isin}</Row>}
-        <Row label="Tipo">{INSTRUMENT_TYPE_LABELS[type]}</Row>
-        {stats && <Row label="Sesiones con datos">{formatNumber(stats.sessions)}</Row>}
+        </KeyStatsRow>
+        {instrument.isin && <KeyStatsRow label="ISIN">{instrument.isin}</KeyStatsRow>}
+        <KeyStatsRow label="Tipo">{INSTRUMENT_TYPE_LABELS[type]}</KeyStatsRow>
+        {stats && (
+          <KeyStatsRow label="Sesiones con datos">{formatNumber(stats.sessions)}</KeyStatsRow>
+        )}
       </dl>
     </Card>
   );

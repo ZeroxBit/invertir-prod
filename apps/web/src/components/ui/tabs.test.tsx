@@ -70,3 +70,61 @@ describe('Tabs', () => {
     expect(current()).toEqual([]);
   });
 });
+
+describe('Tabs: la pestaña activa a la vista (móvil)', () => {
+  /** Simula un `<nav>` de 300 px de ancho con las pestañas de 100 px cada una. */
+  function layout(nav: HTMLElement, tabWidth = 100, navWidth = 300) {
+    Object.defineProperty(nav, 'clientWidth', { value: navWidth, configurable: true });
+    nav.querySelectorAll<HTMLElement>('li a').forEach((link, index) => {
+      Object.defineProperty(link, 'offsetLeft', { value: index * tabWidth, configurable: true });
+      Object.defineProperty(link, 'offsetWidth', { value: tabWidth, configurable: true });
+    });
+  }
+
+  const MANY: TabItem[] = Array.from({ length: 8 }, (_, index) => ({
+    href: `/x/${index}`,
+    label: `Pestaña ${index}`,
+  }));
+
+  it('centra la pestaña activa en el área visible de la lista', () => {
+    pathname.current = '/x/6';
+    const view = render(<Tabs items={MANY} aria-label="Secciones" />);
+    const nav = view.container.querySelector('nav') as HTMLElement;
+    layout(nav);
+
+    // Se vuelve a calcular al cambiar de ruta.
+    pathname.current = '/x/5';
+    view.rerender(<Tabs items={MANY} aria-label="Secciones" />);
+
+    // offsetLeft 500 - (300 - 100) / 2 = 400
+    expect(nav.scrollLeft).toBe(400);
+  });
+
+  it('la lista es el offsetParent de las pestañas (relative) y se desplaza en horizontal', () => {
+    const { container } = render(<Tabs items={MANY} aria-label="Secciones" />);
+
+    const nav = container.querySelector('nav') as HTMLElement;
+    expect(nav.className).toContain('relative');
+    expect(nav.className).toContain('overflow-x-auto');
+  });
+
+  it('no mueve la lista por debajo de cero (la primera pestaña activa)', () => {
+    pathname.current = '/x/0';
+    const view = render(<Tabs items={MANY} aria-label="Secciones" />);
+    const nav = view.container.querySelector('nav') as HTMLElement;
+    layout(nav);
+    pathname.current = '/x/1';
+    view.rerender(<Tabs items={MANY} aria-label="Secciones" />);
+    pathname.current = '/x/0';
+    view.rerender(<Tabs items={MANY} aria-label="Secciones" />);
+
+    expect(nav.scrollLeft).toBe(0);
+  });
+
+  it('sin pestaña activa no toca el scroll', () => {
+    pathname.current = '/otra-cosa';
+    const { container } = render(<Tabs items={MANY} aria-label="Secciones" />);
+
+    expect((container.querySelector('nav') as HTMLElement).scrollLeft).toBe(0);
+  });
+});

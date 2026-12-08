@@ -1,11 +1,17 @@
 import type {
   CandlesQuery,
   CandlesResponse,
+  EarningsResponse,
   FavoriteItem,
   FavoritesResponse,
+  FinancialsResponse,
+  FundamentalsOverview,
   InstrumentDetail,
   MarketOverview,
+  PeriodType,
   Quote,
+  RatiosHistoryResponse,
+  RecommendationsResponse,
   ReorderFavoritesPayload,
   SearchResponse,
   TechnicalAnalysis,
@@ -132,4 +138,68 @@ export function reorderFavorites(
     method: 'PUT',
     body: JSON.stringify(payload),
   });
+}
+
+/**
+ * `GET /instruments/:symbol/fundamentals`: estado de la carga, perfil y ratios de una acción. Es el
+ * único endpoint de fundamentales que PIDE la carga desde la SEC (2 a 6 s la primera vez): mientras
+ * tanto responde `pending` o `loading`. Las demás cosas que no son acciones dan 400.
+ */
+export function getFundamentals(
+  symbol: string,
+  options: ApiRequestOptions = {},
+): Promise<FundamentalsOverview> {
+  return fetchJson<FundamentalsOverview>(`${instrumentPath(symbol)}/fundamentals`, options);
+}
+
+/** Parámetros de {@link getFinancials}. */
+export interface FinancialsQuery {
+  /** Anual (`annual`, por defecto en la API) o trimestral (`quarter`). */
+  period?: PeriodType;
+  /** Número de periodos (la API usa 10 anuales o 12 trimestrales si no se indica). */
+  limit?: number;
+}
+
+/**
+ * `GET /instruments/:symbol/financials?period=&limit=`: los tres estados financieros de cada
+ * periodo, del más reciente al más antiguo.
+ */
+export function getFinancials(
+  symbol: string,
+  query: FinancialsQuery = {},
+  options: ApiRequestOptions = {},
+): Promise<FinancialsResponse> {
+  const { period, limit } = query;
+  return fetchJson<FinancialsResponse>(`${instrumentPath(symbol)}/financials`, {
+    ...options,
+    query: { period, limit },
+  });
+}
+
+/** `GET /instruments/:symbol/ratios/history?period=`: márgenes, ROE, ROA y deuda por periodo. */
+export function getRatiosHistory(
+  symbol: string,
+  period?: PeriodType,
+  options: ApiRequestOptions = {},
+): Promise<RatiosHistoryResponse> {
+  return fetchJson<RatiosHistoryResponse>(`${instrumentPath(symbol)}/ratios/history`, {
+    ...options,
+    query: { period },
+  });
+}
+
+/** `GET /instruments/:symbol/earnings`: próxima fecha de resultados y los últimos trimestres. */
+export function getEarnings(
+  symbol: string,
+  options: ApiRequestOptions = {},
+): Promise<EarningsResponse> {
+  return fetchJson<EarningsResponse>(`${instrumentPath(symbol)}/earnings`, options);
+}
+
+/** `GET /instruments/:symbol/recommendations`: recomendaciones de analistas por mes. */
+export function getRecommendations(
+  symbol: string,
+  options: ApiRequestOptions = {},
+): Promise<RecommendationsResponse> {
+  return fetchJson<RecommendationsResponse>(`${instrumentPath(symbol)}/recommendations`, options);
 }

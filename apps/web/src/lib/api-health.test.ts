@@ -1,6 +1,6 @@
 import type { HealthStatus } from '@invertir/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { describeApiHealth, getApiHealth } from './api-health';
+import { describeApiHealth, getApiHealth, marketDataKindOf } from './api-health';
 
 const okBody: HealthStatus = {
   status: 'ok',
@@ -151,5 +151,61 @@ describe('describeApiHealth', () => {
     expect(describeApiHealth({ state: 'degraded', health: bothDown })).toBe(
       'API con problemas (base de datos, Redis)',
     );
+  });
+});
+
+describe('marketDataKindOf', () => {
+  const online = (marketDataKind?: 'mock' | 'real' | null) => ({
+    state: 'online' as const,
+    health: { ...okBody, ...(marketDataKind === undefined ? {} : { marketDataKind }) },
+  });
+
+  it('devuelve el origen de las cotizaciones que dice la API', () => {
+    expect(marketDataKindOf(online('mock'))).toBe('mock');
+    expect(marketDataKindOf(online('real'))).toBe('real');
+  });
+
+  it('es null si la API no lo dice (versión antigua) o lo da como null', () => {
+    expect(marketDataKindOf(online())).toBeNull();
+    expect(marketDataKindOf(online(null))).toBeNull();
+  });
+
+  it('es null con la API caída', () => {
+    expect(marketDataKindOf({ state: 'offline', health: null })).toBeNull();
+  });
+
+  it('también se lee con la API degradada', () => {
+    expect(
+      marketDataKindOf({ state: 'degraded', health: { ...degradedBody, marketDataKind: 'mock' } }),
+    ).toBe('mock');
+  });
+});
+
+describe('getApiHealth: marketDataKind', () => {
+  const fetchMock = vi.fn<typeof fetch>();
+
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://api.test');
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    fetchMock.mockReset();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('conserva marketDataKind del cuerpo de /health', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ ...okBody, marketDataKind: 'mock' }, 200));
+
+    const result = await getApiHealth();
+
+    expect(marketDataKindOf(result)).toBe('mock');
+  });
+
+  it('un cuerpo sin marketDataKind sigue siendo válido', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(okBody, 200));
+
+    expect(marketDataKindOf(await getApiHealth())).toBeNull();
   });
 });

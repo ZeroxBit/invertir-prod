@@ -1,5 +1,7 @@
 import type { InstrumentDetail } from '@invertir/shared';
+import { Suspense } from 'react';
 import { FavoriteButton } from '@/components/favorites/favorite-button';
+import { MarketDataBadge } from '@/components/market-data-badge';
 import { Badge } from '@/components/ui';
 import { itemFromInstrument } from '@/lib/favorites';
 import { INSTRUMENT_TYPE_LABELS, indexProxyName } from './lib/labels';
@@ -40,7 +42,13 @@ export function InstrumentHeader({ instrument }: { instrument: InstrumentDetail 
           <span>Divisa: {instrument.currency}</span>
         </p>
       </div>
-      <LivePrice instrument={instrument} />
+      <div className="flex flex-col gap-1.5 sm:items-end">
+        <LivePrice instrument={instrument} />
+        {/* Si las cotizaciones son de prueba, junto al precio grande lo dice. */}
+        <Suspense fallback={null}>
+          <MarketDataBadge align="end" />
+        </Suspense>
+      </div>
     </header>
   );
 }

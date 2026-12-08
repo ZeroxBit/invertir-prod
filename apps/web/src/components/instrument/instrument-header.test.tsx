@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RealtimeClient, setRealtimeClient } from '@/lib/realtime';
 import { FakeSocket } from '@/lib/realtime/test-utils';
 import { InstrumentHeader } from './instrument-header';
-import { UntrackedNotice } from './untracked-notice';
 import { makeForex, makeInstrument } from './test-fixtures';
+
+// El distintivo de precios simulados es un componente de servidor asíncrono (lee /health): no se
+// pinta en jsdom. Su comportamiento se prueba aparte (market-data-badge.test.tsx).
+vi.mock('@/components/market-data-badge', () => ({
+  MarketDataBadge: ({ align }: { align?: string }) => (
+    <span data-testid="market-data-badge" data-align={align} />
+  ),
+}));
 
 beforeEach(() => {
   setRealtimeClient(new RealtimeClient({ createSocket: () => new FakeSocket() }));
@@ -75,18 +82,18 @@ describe('InstrumentHeader', () => {
   });
 });
 
-describe('UntrackedNotice', () => {
-  it('explica cómo seguir el instrumento (TRACKED_SYMBOLS y reiniciar el worker)', () => {
-    render(<UntrackedNotice />);
+describe('InstrumentHeader: precios simulados', () => {
+  it('junto al precio grande va el distintivo de precios simulados (si el servidor lo pinta)', () => {
+    render(<InstrumentHeader instrument={makeInstrument()} />);
 
-    const note = screen.getByRole('note');
-    const text = (note.textContent ?? '').replace(/\s+/g, ' ');
-    expect(text).toContain(
-      'Este instrumento no está en seguimiento: no hay cotizaciones ni velas.',
-    );
-    expect(text).toContain(
-      'Para seguirlo, añádelo a TRACKED_SYMBOLS en el .env y reinicia el worker.',
-    );
-    expect(note.querySelectorAll('code')).toHaveLength(2);
+    const badge = screen.getByTestId('market-data-badge');
+    expect(badge.getAttribute('data-align')).toBe('end');
+    expect(badge.parentElement).toBe(screen.getByTestId('live-price').parentElement);
+  });
+
+  it('con un instrumento sin seguimiento, el precio guardado lo dice', () => {
+    render(<InstrumentHeader instrument={makeInstrument({ tracked: false })} />);
+
+    expect(screen.getByTestId('saved-quote').textContent).toBe('Última cotización guardada');
   });
 });

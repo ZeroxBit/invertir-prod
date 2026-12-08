@@ -71,6 +71,16 @@ export const envSchema = z.object({
   QUOTE_POLL_INTERVAL_SECONDS: intervalSeconds(),
   INTRADAY_SYNC_INTERVAL_SECONDS: intervalSeconds(),
   TRACK_IRISH_ETFS: z.stringbool({ error: 'debe ser true o false' }).default(true),
+  // Fundamentales (Fase 4). Ambas son opcionales y contienen datos personales o secretos: nunca se
+  // escriben en los logs. Se recortan los espacios; una vacía equivale a no definida.
+  SEC_USER_AGENT: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined),
+  FINNHUB_API_KEY: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined),
 });
 
 /** Configuración ya validada y con los valores derivados. */
@@ -83,6 +93,13 @@ export interface WorkerConfig {
   trackIrishEtfs: boolean;
   quotePollIntervalSeconds: number;
   intradaySyncIntervalSeconds: number;
+  /**
+   * Identificación que exige la SEC (nombre y correo de contacto). Contiene un dato personal:
+   * NUNCA se escribe en los logs. Sin ella los fundamentales no están disponibles.
+   */
+  secUserAgent: string | undefined;
+  /** Clave de Finnhub (secreta, nunca en los logs). Sin ella se omite la parte de Finnhub. */
+  finnhubApiKey: string | undefined;
   /** Avisos de configuración para el log de arranque. */
   warnings: string[];
 }
@@ -122,6 +139,8 @@ export function parseWorkerConfig(env: Readonly<Record<string, string | undefine
     quotePollIntervalSeconds: data.QUOTE_POLL_INTERVAL_SECONDS ?? defaults.quotePollSeconds,
     intradaySyncIntervalSeconds:
       data.INTRADAY_SYNC_INTERVAL_SECONDS ?? defaults.intradaySyncSeconds,
+    secUserAgent: data.SEC_USER_AGENT,
+    finnhubApiKey: data.FINNHUB_API_KEY,
     warnings: tracked.warnings,
   };
 }

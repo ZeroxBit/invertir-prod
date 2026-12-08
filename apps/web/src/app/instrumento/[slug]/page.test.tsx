@@ -21,6 +21,13 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   getInstrument: vi.fn(),
 }));
 
+// Componente de servidor asíncrono (con su propio test): aquí solo se comprueba que se monta.
+vi.mock('@/components/fundamentals/summary-rows', () => ({
+  FundamentalSummaryRows: (props: { symbol: string; type: string }) => (
+    <div data-testid="fundamental-rows" data-symbol={props.symbol} data-type={props.type} />
+  ),
+}));
+
 vi.mock('@/components/chart', () => ({
   PriceChart: (props: Record<string, unknown>) => (
     <div data-testid="price-chart" data-props={JSON.stringify(props)} />
@@ -112,5 +119,23 @@ describe('ResumenPage', () => {
     await expect(ResumenPage(params('no es un símbolo'))).rejects.toThrow(NotFoundError);
     getInstrumentMock.mockRejectedValue(new ApiError(404));
     await expect(ResumenPage(params('ZZZZ'))).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe('ResumenPage: fundamentales', () => {
+  it('monta las filas de fundamentales con el símbolo y el tipo (dentro de los datos clave)', async () => {
+    await renderPage();
+
+    const rows = screen.getByTestId('fundamental-rows');
+    expect(rows.dataset.symbol).toBe('AAPL');
+    expect(rows.dataset.type).toBe('stock');
+    expect(rows.closest('dl')).not.toBeNull();
+  });
+
+  it('también en un ETF (el componente decide que no pinta nada)', async () => {
+    getInstrumentMock.mockResolvedValue(makeInstrument({ symbol: 'SPY', type: 'etf' }));
+    await renderPage('SPY');
+
+    expect(screen.getByTestId('fundamental-rows').dataset.type).toBe('etf');
   });
 });

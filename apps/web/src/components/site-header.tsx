@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { NAV_ITEMS, isActivePath } from '@/lib/navigation';
 import { CloseIcon, MenuIcon } from './icons';
 import { SearchBox, SearchIcon } from './search';
@@ -48,7 +48,15 @@ function NavLinks({
   );
 }
 
-export function SiteHeader() {
+export interface SiteHeaderProps {
+  /**
+   * Insignia que va junto al logotipo (por ejemplo, "Precios simulados"). En el móvil queda
+   * debajo del logotipo para no quitarle sitio a los botones.
+   */
+  marketBadge?: ReactNode;
+}
+
+export function SiteHeader({ marketBadge }: SiteHeaderProps = {}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -84,13 +92,16 @@ export function SiteHeader() {
   return (
     <header onKeyDown={handleKeyDown} className="sticky top-0 z-40 border-b bg-surface">
       <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-4 px-4 sm:px-6">
-        <Link
-          href="/"
-          className="rounded-md text-lg font-bold tracking-tight text-foreground"
-          aria-label="Invertir Pro, ir a la portada"
-        >
-          Invertir <span className="text-accent">Pro</span>
-        </Link>
+        <div className="flex min-w-0 shrink-0 flex-col items-start gap-0.5 md:flex-row md:items-center md:gap-3">
+          <Link
+            href="/"
+            className="rounded-md text-lg leading-6 font-bold tracking-tight text-foreground"
+            aria-label="Invertir Pro, ir a la portada"
+          >
+            Invertir <span className="text-accent">Pro</span>
+          </Link>
+          {marketBadge}
+        </div>
 
         <nav aria-label="Principal" className="hidden md:block">
           <NavLinks pathname={pathname} variant="desktop" />

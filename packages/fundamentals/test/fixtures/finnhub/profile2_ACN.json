@@ -1,0 +1,16 @@
+{
+  "ticker": "ACN",
+  "name": "Accenture PLC",
+  "country": "IE",
+  "currency": "USD",
+  "estimateCurrency": "USD",
+  "exchange": "NEW YORK STOCK EXCHANGE, INC.",
+  "ipo": "2001-07-19",
+  "marketCapitalization": 151678.1213502282,
+  "logo": "https://static2.finnhub.io/file/publicdatany/finnhubimage/stock_logo/ACN.png",
+  "shareOutstanding": 590.74,
+  "finnhubIndustry": "Technology",
+  "phone": "35316462000",
+  "weburl": "https://www.accenture.com/ie-en/",
+  "floatingShare": 590.39
+}

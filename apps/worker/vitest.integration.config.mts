@@ -18,6 +18,10 @@ export default defineConfig({
       REDIS_URL: 'redis://localhost:6390/1',
       // Siempre el mock: estas pruebas nunca deben gastar créditos de un proveedor real.
       MARKET_DATA_PROVIDER: 'mock',
+      // Nunca la SEC ni Finnhub reales desde las pruebas (las de fundamentales usan clientes con
+      // las fixtures de packages/fundamentals).
+      SEC_USER_AGENT: '',
+      FINNHUB_API_KEY: '',
     },
   },
   plugins: [swc.vite({ module: { type: 'es6' } })],

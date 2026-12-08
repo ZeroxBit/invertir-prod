@@ -43,6 +43,9 @@ export function buildStartupSummary(
     `Sondeo de cotizaciones cada ${tracking.quoteIntervalSeconds} s; velas de 1 minuto cada ` +
       `${tracking.intradayIntervalSeconds} s`,
     `PostgreSQL: ${redactUrl(config.databaseUrl)}; Redis: ${redactUrl(config.redisUrl)}`,
+    // Solo si están definidas, nunca sus valores: el User-Agent lleva un correo personal.
+    `Fundamentales: SEC ${config.secUserAgent ? 'configurada' : 'SIN configurar (falta SEC_USER_AGENT)'}; ` +
+      `Finnhub ${config.finnhubApiKey ? 'configurado' : 'sin clave (se omite)'}`,
   ];
   const warnings = [...config.warnings];
 

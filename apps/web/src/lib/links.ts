@@ -1,7 +1,8 @@
 import { symbolToSlug } from '@invertir/shared';
 
 /** Pestañas de la ficha de un instrumento que son rutas propias (el resumen es la ruta base). */
-export type InstrumentTab = 'grafico' | 'tecnico' | 'historicos';
+export type InstrumentTab =
+  'grafico' | 'tecnico' | 'finanzas' | 'ratios' | 'resultados' | 'perfil' | 'historicos';
 
 /**
  * Ruta de la ficha de un instrumento: `/instrumento/<slug>` (`EUR/USD` → `/instrumento/EUR_USD`).

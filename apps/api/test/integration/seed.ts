@@ -1,6 +1,7 @@
 import type { Candle, InstrumentType } from '@invertir/shared';
 import type { PrismaClient } from '@prisma/client';
 
+import { seedFundamentals } from './fundamentals-seed';
 import { TEST_DATABASE_NAME } from './test-db';
 
 /**
@@ -509,6 +510,23 @@ export const INSTRUMENTS: readonly SeedInstrument[] = [
     type: 'stock',
     currency: 'USD',
   },
+  // Fundamentales (ver fundamentals-seed.ts): JPM y WMT no tienen cotización en la semilla.
+  {
+    symbol: 'JPM',
+    name: 'JPMorgan Chase & Co.',
+    exchange: 'NYSE',
+    micCode: 'XNYS',
+    type: 'stock',
+    currency: 'USD',
+  },
+  {
+    symbol: 'WMT',
+    name: 'Walmart Inc.',
+    exchange: 'NASDAQ',
+    micCode: 'XNGS',
+    type: 'stock',
+    currency: 'USD',
+  },
   // Sin velas ni cotización.
   {
     symbol: 'NODATA',
@@ -691,7 +709,7 @@ export async function assertTestDatabase(prisma: PrismaClient): Promise<void> {
 /** Vacía la base de pruebas y la rellena con los datos deterministas de este archivo. */
 export async function seedDatabase(prisma: PrismaClient): Promise<void> {
   await assertTestDatabase(prisma);
-  await prisma.$executeRaw`TRUNCATE TABLE favorites, quotes_latest, candles_1m, candles_1d, instruments RESTART IDENTITY CASCADE`;
+  await prisma.$executeRaw`TRUNCATE TABLE app_settings, favorites, fundamentals_status, analyst_recommendations, earnings_reports, financial_statements, company_profiles, quotes_latest, candles_1m, candles_1d, instruments RESTART IDENTITY CASCADE`;
 
   await prisma.instrument.createMany({
     data: [
@@ -772,4 +790,6 @@ export async function seedDatabase(prisma: PrismaClient): Promise<void> {
       quotedAt: QUOTED_AT,
     })),
   });
+
+  await seedFundamentals(prisma, idOf, NOW);
 }

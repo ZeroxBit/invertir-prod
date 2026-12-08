@@ -1,0 +1,16 @@
+{
+  "ticker": "MSFT",
+  "name": "Microsoft Corporation",
+  "country": "US",
+  "currency": "USD",
+  "estimateCurrency": "USD",
+  "exchange": "NASDAQ NMS - GLOBAL MARKET",
+  "ipo": "1986-03-13",
+  "marketCapitalization": 3341787.34637473,
+  "logo": "https://static2.finnhub.io/file/publicdatany/finnhubimage/stock_logo/MSFT.png",
+  "shareOutstanding": 7426.19,
+  "finnhubIndustry": "Technology",
+  "phone": "14258828080",
+  "weburl": "https://www.microsoft.com/en-in/",
+  "floatingShare": 7419.07
+}

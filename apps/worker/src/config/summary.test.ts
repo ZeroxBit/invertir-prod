@@ -62,6 +62,21 @@ describe('buildStartupSummary', () => {
     expect(lines.join('\n')).toContain('de 5000');
   });
 
+  it('indica si los fundamentales están configurados, sin revelar el correo ni la clave', () => {
+    const env = {
+      ...base,
+      SEC_USER_AGENT: 'Persona Prueba persona.prueba@ejemplo.invalid',
+      FINNHUB_API_KEY: 'fh_clave_secreta',
+    };
+    const configured = buildStartupSummary(parseWorkerConfig(env), env).lines.join('\n');
+    const missing = buildStartupSummary(parseWorkerConfig(base), base).lines.join('\n');
+
+    expect(configured).toContain('Fundamentales: SEC configurada; Finnhub configurado');
+    expect(configured).not.toContain('persona.prueba');
+    expect(configured).not.toContain('fh_clave_secreta');
+    expect(missing).toContain('SEC SIN configurar (falta SEC_USER_AGENT); Finnhub sin clave');
+  });
+
   it('pasa los avisos de configuración', () => {
     const env = { ...base, MARKET_DATA_PROVIDER: 'twelvedata', TRACKED_SYMBOLS: 'AAPL,CSPX.L' };
     const { warnings } = buildStartupSummary(parseWorkerConfig(env), env);

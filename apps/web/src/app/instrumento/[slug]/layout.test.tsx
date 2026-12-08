@@ -15,11 +15,19 @@ import InstrumentLayout, { generateMetadata } from './layout';
 class NotFoundError extends Error {}
 
 const pathname = vi.hoisted(() => ({ current: '/instrumento/AAPL' }));
+const refreshMock = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new NotFoundError('NEXT_NOT_FOUND');
   },
   usePathname: () => pathname.current,
+  useRouter: () => ({ refresh: refreshMock }),
+}));
+
+// El distintivo de precios simulados es un componente de servidor asíncrono (lee /health): no se
+// pinta en jsdom. Su comportamiento se prueba aparte (market-data-badge.test.tsx).
+vi.mock('@/components/market-data-badge', () => ({
+  MarketDataBadge: () => <span data-testid="market-data-badge" />,
 }));
 
 vi.mock('@/lib/api', async (importOriginal) => ({
@@ -134,7 +142,7 @@ describe('InstrumentLayout: seguimiento', () => {
     expect(screen.queryByRole('note')).toBeNull();
   });
 
-  it('uno no seguido muestra el aviso con TRACKED_SYMBOLS y el reinicio del worker', async () => {
+  it('sin proveedor de favoritos, uno no seguido muestra la explicación de TRACKED_SYMBOLS', async () => {
     getInstrumentMock.mockResolvedValue(
       makeInstrument({ tracked: false, quote: null, stats: null }),
     );
@@ -154,7 +162,7 @@ describe('InstrumentLayout: seguimiento', () => {
 describe('InstrumentLayout: pestañas', () => {
   const tabs = () => within(screen.getByRole('navigation', { name: 'Secciones de AAPL' }));
 
-  it('Resumen, Gráfico, Análisis técnico e Históricos, con las rutas de la ficha', async () => {
+  it('en una acción: Resumen, Gráfico, Análisis técnico, Finanzas, Ratios, Resultados, Perfil e Históricos', async () => {
     await renderLayout();
 
     expect(
@@ -165,14 +173,44 @@ describe('InstrumentLayout: pestañas', () => {
       ['Resumen', '/instrumento/AAPL'],
       ['Gráfico', '/instrumento/AAPL/grafico'],
       ['Análisis técnico', '/instrumento/AAPL/tecnico'],
+      ['Finanzas', '/instrumento/AAPL/finanzas'],
+      ['Ratios', '/instrumento/AAPL/ratios'],
+      ['Resultados', '/instrumento/AAPL/resultados'],
+      ['Perfil', '/instrumento/AAPL/perfil'],
       ['Históricos', '/instrumento/AAPL/historicos'],
     ]);
+  });
+
+  it.each([
+    [
+      'un ETF',
+      makeInstrument({ symbol: 'SPY', name: 'SPDR S&P 500 ETF Trust', type: 'etf' }),
+      'SPY',
+    ],
+    ['una divisa', makeForex(), 'EUR/USD'],
+    [
+      'una cripto',
+      makeInstrument({ symbol: 'BTC/USD', name: 'Bitcoin', type: 'crypto' }),
+      'BTC/USD',
+    ],
+  ])('en %s no salen las pestañas de fundamentales', async (_name, instrument, symbol) => {
+    getInstrumentMock.mockResolvedValue(instrument);
+    await renderLayout(symbol.replace('/', '_'));
+
+    const links = within(screen.getByRole('navigation', { name: `Secciones de ${symbol}` }))
+      .getAllByRole('link')
+      .map((link) => link.textContent);
+    expect(links).toEqual(['Resumen', 'Gráfico', 'Análisis técnico', 'Históricos']);
   });
 
   it.each([
     ['/instrumento/AAPL', 'Resumen'],
     ['/instrumento/AAPL/grafico', 'Gráfico'],
     ['/instrumento/AAPL/tecnico', 'Análisis técnico'],
+    ['/instrumento/AAPL/finanzas', 'Finanzas'],
+    ['/instrumento/AAPL/ratios', 'Ratios'],
+    ['/instrumento/AAPL/resultados', 'Resultados'],
+    ['/instrumento/AAPL/perfil', 'Perfil'],
     ['/instrumento/AAPL/historicos', 'Históricos'],
   ])('en %s la pestaña activa es %s (y solo esa)', async (path, label) => {
     pathname.current = path;
@@ -284,6 +322,49 @@ describe('InstrumentLayout: favoritos', () => {
     await renderWithFavorites();
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('AAPL');
+  });
+
+  it('un instrumento sin seguimiento con una cotización vieja la presenta como guardada', async () => {
+    getInstrumentMock.mockResolvedValue(makeInstrument({ tracked: false }));
+    await renderWithFavorites();
+
+    expect(screen.getByTestId('saved-quote').textContent).toBe('Última cotización guardada');
+    expect(screen.getByTestId('live-price').textContent?.replaceAll('\u00a0', ' ')).toContain(
+      'USD 353.20',
+    );
+  });
+
+  it('el aviso de una acción sin seguimiento ofrece seguirla con un botón, sin hablar de TRACKED_SYMBOLS', async () => {
+    getInstrumentMock.mockResolvedValue(
+      makeInstrument({ tracked: false, quote: null, stats: null }),
+    );
+    await renderWithFavorites();
+
+    const note = screen.getByRole('note');
+    expect(
+      [...note.querySelectorAll('p')].map((p) => (p.textContent ?? '').replace(/\s+/g, ' ')),
+    ).toEqual([
+      'Este instrumento no está en seguimiento: sus precios y gráficos no se actualizan.',
+      'Pulsa la estrella para seguirlo; tendrá datos en unos segundos.',
+    ]);
+    expect(within(note).getByRole('button', { name: 'Seguir AAPL' })).toBeTruthy();
+    expect(note.textContent).not.toContain('TRACKED_SYMBOLS');
+  });
+
+  it('una divisa sin seguimiento sigue con la explicación de TRACKED_SYMBOLS', async () => {
+    getInstrumentMock.mockResolvedValue(makeForex({ tracked: false, quote: null, stats: null }));
+    await renderWithFavorites('EUR_USD');
+
+    const note = screen.getByRole('note');
+    expect(note.textContent).toContain('TRACKED_SYMBOLS');
+    expect(within(note).queryByRole('button')).toBeNull();
+  });
+
+  it('un instrumento seguido no tiene botón de seguir ni aviso', async () => {
+    await renderWithFavorites();
+
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Seguir AAPL' })).toBeNull();
   });
 
   it('sin seguimiento sigue pudiéndose marcar (al marcarlo el worker lo empieza a seguir)', async () => {

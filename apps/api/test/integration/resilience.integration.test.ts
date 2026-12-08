@@ -85,6 +85,8 @@ describe('Resiliencia (integración: servicios caídos)', () => {
 
     expect((health.body as HealthStatus).status).toBe('degraded');
     expect((health.body as HealthStatus).services).toEqual({ database: 'up', redis: 'down' });
+    // El tipo de datos viene de la base de datos: con Redis caído sigue disponible (aquí, sin valor).
+    expect(health.body).toHaveProperty('marketDataKind', null);
     // No espera al límite de 2 s: la conexión caída se detecta al instante.
     expect(elapsed).toBeLessThan(1000);
 
@@ -149,6 +151,8 @@ describe('Resiliencia (integración: servicios caídos)', () => {
       });
     }
     expect((health.body as HealthStatus).services).toEqual({ database: 'down', redis: 'up' });
+    // Sin base de datos no se puede saber el tipo de datos, y /health no falla por eso.
+    expect(health.body).toHaveProperty('marketDataKind', null);
   });
 
   it('con la base de datos caída los errores de validación siguen siendo 400', async () => {
@@ -166,6 +170,7 @@ describe('Resiliencia (integración: servicios caídos)', () => {
     const health = await request(api.getHttpServer()).get('/health').expect(503);
 
     expect((health.body as HealthStatus).services).toEqual({ database: 'down', redis: 'down' });
+    expect(health.body).toHaveProperty('marketDataKind', null);
   });
 
   it('con Redis caído los favoritos funcionan igual: se añade (201), se lista y el intervalo es null', async () => {
@@ -204,5 +209,42 @@ describe('Resiliencia (integración: servicios caídos)', () => {
       .put('/api/v1/favorites/order')
       .send({ symbols: [] })
       .expect(503);
+  });
+
+  it('con Redis caído los fundamentales se piden igual: la solicitud queda escrita en la BD (el worker la verá) y la respuesta es 200', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn');
+    const api = await startApi({ database: 'up', redis: 'down' });
+    await seeder.fundamentalsStatus.deleteMany({ where: { instrument: { symbol: 'NVDA' } } });
+
+    const response = await request(api.getHttpServer())
+      .get('/api/v1/instruments/NVDA/fundamentals')
+      .expect(200);
+    const row = await seeder.fundamentalsStatus.findFirst({
+      where: { instrument: { symbol: 'NVDA' } },
+    });
+
+    expect((response.body as { status: string }).status).toBe('pending');
+    expect(row).toMatchObject({ status: 'pending' });
+    expect(row?.requestedAt).not.toBeNull();
+    expect(
+      warn.mock.calls.filter(([message]) => String(message).includes('solicitud de fundamentales')),
+    ).toHaveLength(1);
+
+    await seeder.fundamentalsStatus.deleteMany({ where: { instrument: { symbol: 'NVDA' } } });
+  });
+
+  it('con la base de datos caída los fundamentales responden 503, no 500', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const api = await startApi({ database: 'down', redis: 'up' });
+
+    for (const path of [
+      'fundamentals',
+      'financials',
+      'ratios/history',
+      'earnings',
+      'recommendations',
+    ]) {
+      await request(api.getHttpServer()).get(`/api/v1/instruments/AAPL/${path}`).expect(503);
+    }
   });
 });

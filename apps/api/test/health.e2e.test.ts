@@ -6,6 +6,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { CLOCK } from '../src/common/clock';
+import { MARKET_DATA_KIND_TTL_MS } from '../src/market-data/market-data-kind.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { createFakeRedis, withFakeRedis } from './helpers/fake-redis';
 
@@ -14,13 +16,18 @@ const CORS_ORIGIN = 'http://localhost:3200';
 describe('API (e2e)', () => {
   let app: INestApplication;
   const isHealthy = vi.fn<() => Promise<boolean>>();
+  const findSetting = vi.fn<(args: unknown) => Promise<{ value: string } | null>>();
   const redis = createFakeRedis();
+  // Reloj controlable: avanzarlo más allá del TTL vacía la caché del tipo de datos entre tests.
+  let nowMs = Date.parse('2026-12-07T12:00:00.000Z');
 
   beforeAll(async () => {
     const moduleRef = await withFakeRedis(
       Test.createTestingModule({ imports: [AppModule] })
         .overrideProvider(PrismaService)
-        .useValue({ isHealthy }),
+        .useValue({ isHealthy, appSetting: { findUnique: findSetting } })
+        .overrideProvider(CLOCK)
+        .useValue(() => new Date(nowMs)),
       redis,
     ).compile();
 
@@ -35,6 +42,8 @@ describe('API (e2e)', () => {
 
   beforeEach(() => {
     isHealthy.mockReset();
+    nowMs += MARKET_DATA_KIND_TTL_MS + 1;
+    findSetting.mockReset().mockResolvedValue({ value: 'real' });
     redis.commands.status = 'ready';
     redis.commands.ping.mockReset().mockResolvedValue('PONG');
   });
@@ -53,6 +62,7 @@ describe('API (e2e)', () => {
         timestamp: expect.any(String),
         uptimeSeconds: expect.any(Number),
         services: { database: 'up', redis: 'up' },
+        marketDataKind: 'real',
       });
       expect(new Date(body.timestamp).toISOString()).toBe(body.timestamp);
       expect(Number.isInteger(body.uptimeSeconds)).toBe(true);
@@ -69,6 +79,7 @@ describe('API (e2e)', () => {
         timestamp: expect.any(String),
         uptimeSeconds: expect.any(Number),
         services: { database: 'down', redis: 'up' },
+        marketDataKind: null,
       });
     });
 
@@ -83,6 +94,7 @@ describe('API (e2e)', () => {
         timestamp: expect.any(String),
         uptimeSeconds: expect.any(Number),
         services: { database: 'up', redis: 'down' },
+        marketDataKind: 'real',
       });
 
       redis.commands.status = 'ready';
@@ -98,6 +110,52 @@ describe('API (e2e)', () => {
       const response = await request(app.getHttpServer()).get('/health').expect(503);
 
       expect((response.body as HealthStatus).services).toEqual({ database: 'down', redis: 'down' });
+    });
+
+    it.each([
+      ['mock', 'mock'],
+      ['real', 'real'],
+    ])('con %s en app_settings devuelve marketDataKind %s', async (value, expected) => {
+      isHealthy.mockResolvedValue(true);
+      findSetting.mockResolvedValue({ value });
+
+      const response = await request(app.getHttpServer()).get('/health').expect(200);
+
+      expect((response.body as HealthStatus).marketDataKind).toBe(expected);
+      expect(findSetting).toHaveBeenCalledWith({
+        where: { key: 'market_data_kind' },
+        select: { value: true },
+      });
+    });
+
+    it('sin valor en app_settings devuelve marketDataKind null (la clave está presente)', async () => {
+      isHealthy.mockResolvedValue(true);
+      findSetting.mockResolvedValue(null);
+
+      const response = await request(app.getHttpServer()).get('/health').expect(200);
+
+      expect(response.body).toHaveProperty('marketDataKind', null);
+    });
+
+    it('con la base de datos caída devuelve marketDataKind null y 503', async () => {
+      isHealthy.mockResolvedValue(false);
+      findSetting.mockRejectedValue(new Error('connection refused'));
+
+      const response = await request(app.getHttpServer()).get('/health').expect(503);
+
+      expect(response.body).toHaveProperty('marketDataKind', null);
+    });
+
+    it('no consulta app_settings en cada petición: recuerda el valor unos segundos', async () => {
+      isHealthy.mockResolvedValue(true);
+      findSetting.mockResolvedValue({ value: 'mock' });
+
+      await request(app.getHttpServer()).get('/health').expect(200);
+      await request(app.getHttpServer()).get('/health').expect(200);
+      const third = await request(app.getHttpServer()).get('/health').expect(200);
+
+      expect((third.body as HealthStatus).marketDataKind).toBe('mock');
+      expect(findSetting).toHaveBeenCalledTimes(1);
     });
 
     it('queda fuera del prefijo api/v1', async () => {

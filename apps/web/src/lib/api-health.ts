@@ -1,4 +1,5 @@
-import type { HealthStatus } from '@invertir/shared';
+import type { HealthStatus, MarketDataKind } from '@invertir/shared';
+import { cache } from 'react';
 
 /** Estado normalizado de la API, pensado para mostrarlo en la interfaz. */
 export type ApiHealthState = 'online' | 'degraded' | 'offline';
@@ -43,7 +44,7 @@ function isHealthStatus(value: unknown): value is HealthStatus {
  * - `offline`: sin URL configurada, error de red, tiempo agotado, código HTTP inesperado o
  *   cuerpo que no es un `HealthStatus`.
  */
-export async function getApiHealth(): Promise<ApiHealthResult> {
+async function fetchApiHealth(): Promise<ApiHealthResult> {
   const baseUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
   if (!baseUrl) return OFFLINE;
 
@@ -66,6 +67,18 @@ export async function getApiHealth(): Promise<ApiHealthResult> {
     // Error de red, tiempo agotado o JSON inválido.
     return OFFLINE;
   }
+}
+
+/**
+ * Consulta `GET /health` (ver {@link fetchApiHealth}). Envuelta en `cache()` de React: el pie de
+ * página, la insignia de "Precios simulados" de la cabecera y la de la ficha piden lo mismo en una
+ * misma petición de la página y la API recibe una sola llamada.
+ */
+export const getApiHealth: () => Promise<ApiHealthResult> = cache(fetchApiHealth);
+
+/** Origen de las cotizaciones según la API (`mock`, `real`), o `null` si no se sabe. */
+export function marketDataKindOf(result: ApiHealthResult): MarketDataKind | null {
+  return result.health?.marketDataKind ?? null;
 }
 
 /** Texto que se muestra al usuario para cada resultado. */

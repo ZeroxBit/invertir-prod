@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import { isActivePath } from '@/lib/navigation';
 import { cx } from './cx';
 
@@ -35,9 +36,23 @@ export interface TabsProps {
 export function Tabs({ items, activeHref, className, 'aria-label': ariaLabel }: TabsProps) {
   const pathname = usePathname();
   const current = activeHref ?? pathname ?? '';
+  const navRef = useRef<HTMLElement>(null);
+
+  // Si las pestañas no caben (móvil), la activa se centra en el área visible. Se mueve el scroll de
+  // la propia lista (no de la página).
+  useEffect(() => {
+    const nav = navRef.current;
+    const link = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !link) return;
+    nav.scrollLeft = Math.max(0, link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2);
+  }, [current]);
 
   return (
-    <nav aria-label={ariaLabel} className={cx('overflow-x-auto border-b', className)}>
+    <nav
+      ref={navRef}
+      aria-label={ariaLabel}
+      className={cx('relative overflow-x-auto border-b', className)}
+    >
       <ul className="flex min-w-max gap-1">
         {items.map((item) => {
           const active = item.exact ? current === item.href : isActivePath(current, item.href);

@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { Inter } from 'next/font/google';
 import { FavoritesNotice } from '@/components/favorites/favorites-notice';
+import { MarketDataBadge } from '@/components/market-data-badge';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { ThemeProvider } from '@/components/theme-provider';
@@ -40,7 +42,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             Saltar al contenido
           </a>
           <FavoritesProvider>
-            <SiteHeader />
+            <SiteHeader
+              marketBadge={
+                <Suspense fallback={null}>
+                  <MarketDataBadge />
+                </Suspense>
+              }
+            />
             <main id="contenido" className="flex-1">
               {children}
             </main>

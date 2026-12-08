@@ -1,0 +1,42 @@
+[
+  {
+    "symbol": "RIVN",
+    "estimate": -0.6366,
+    "actual": -0.48,
+    "period": "2026-09-30",
+    "surprise": 0.1566,
+    "surprisePercent": 24.5994,
+    "year": 2026,
+    "quarter": 3
+  },
+  {
+    "symbol": "RIVN",
+    "estimate": -0.643,
+    "actual": -0.46,
+    "period": "2026-06-30",
+    "surprise": 0.183,
+    "surprisePercent": 28.4603,
+    "year": 2026,
+    "quarter": 2
+  },
+  {
+    "symbol": "RIVN",
+    "estimate": -0.6293,
+    "actual": -0.57,
+    "period": "2026-03-31",
+    "surprise": 0.0593,
+    "surprisePercent": 9.4232,
+    "year": 2026,
+    "quarter": 1
+  },
+  {
+    "symbol": "RIVN",
+    "estimate": -0.6939,
+    "actual": -0.54,
+    "period": "2025-12-31",
+    "surprise": 0.1539,
+    "surprisePercent": 22.179,
+    "year": 2025,
+    "quarter": 4
+  }
+]

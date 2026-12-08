@@ -8,7 +8,8 @@ import { useLiveQuote } from '@/lib/realtime';
 
 export interface LivePriceProps {
   /** Instrumento tal como lo devolvió la API (su `quote` es la cotización inicial). */
-  instrument: Pick<InstrumentDetail, 'symbol' | 'currency' | 'type' | 'quote'>;
+  instrument: Pick<InstrumentDetail, 'symbol' | 'currency' | 'type' | 'quote'> &
+    Partial<Pick<InstrumentDetail, 'tracked'>>;
 }
 
 /**
@@ -16,6 +17,10 @@ export interface LivePriceProps {
  * actualizó (en la zona horaria del navegador). Parte de la cotización con la que se pintó la
  * página y se actualiza sola por WebSocket; cada cambio destella en verde o rojo. Sin cotización
  * lo dice.
+ *
+ * Si el instrumento no está en seguimiento (`tracked` es `false`) la cotización es una guardada
+ * de hace tiempo y no se actualiza: el precio lo dice ("Última cotización guardada") para que no
+ * parezca actual.
  */
 export function LivePrice({ instrument }: LivePriceProps) {
   const { symbol, currency, type } = instrument;
@@ -26,8 +31,15 @@ export function LivePrice({ instrument }: LivePriceProps) {
   }
 
   const options = { symbol, type };
+  // Sin seguimiento no llegan cotizaciones nuevas: la que hay es la última que se guardó.
+  const saved = instrument.tracked === false;
   return (
     <div className="sm:text-right" data-testid="live-price">
+      {saved && (
+        <p className="mb-0.5 text-xs font-medium text-warning" data-testid="saved-quote">
+          Última cotización guardada
+        </p>
+      )}
       <p className="tabular text-3xl font-bold sm:text-4xl">
         <FlashOnChange value={quote.price}>
           {formatPrice(quote.price, currency, options)}
@@ -44,7 +56,7 @@ export function LivePrice({ instrument }: LivePriceProps) {
         </FlashOnChange>
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
-        Actualizado: <LocalTime iso={quote.updatedAt} />
+        {saved ? 'Cotización del' : 'Actualizado:'} <LocalTime iso={quote.updatedAt} />
       </p>
     </div>
   );

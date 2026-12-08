@@ -61,6 +61,13 @@ model Instrument {
   quoteLatest QuoteLatest?
   favorite    Favorite?
 
+  // Fundamentales (Fase 4): solo las acciones tienen filas en estas tablas.
+  companyProfile         CompanyProfile?
+  financialStatements    FinancialStatement[]
+  earningsReports        EarningsReport[]
+  analystRecommendations AnalystRecommendation[]
+  fundamentalsStatus     FundamentalsStatus?
+
   // Búsqueda por similitud (pg_trgm) en `GET /instruments/search`.
   @@index([symbol(ops: raw("gin_trgm_ops"))], type: Gin, map: "instruments_symbol_trgm_idx")
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "instruments_name_trgm_idx")
@@ -141,4 +148,141 @@ model Favorite {
 
   @@index([position])
   @@map("favorites")
+}
+
+/// Tipo de periodo de un estado financiero. Debe coincidir con `PERIOD_TYPES` de `@invertir/shared`.
+enum PeriodType {
+  annual
+  quarter
+
+  @@map("period_type")
+}
+
+/// Estado de la carga de los fundamentales de un instrumento. Debe coincidir con
+/// `FUNDAMENTALS_STATUSES` de `@invertir/shared`.
+enum FundamentalsState {
+  pending
+  loading
+  ready
+  unavailable
+  error
+
+  @@map("fundamentals_state")
+}
+
+/// Perfil de la empresa: datos de la SEC (EDGAR) y, si hay clave, de Finnhub. Solo acciones.
+model CompanyProfile {
+  instrumentId         Int        @id @map("instrument_id")
+  /// Número CIK de la SEC, de 10 dígitos con ceros a la izquierda (por ejemplo, `0000320193`).
+  cik                  String
+  legalName            String     @map("legal_name")
+  /// Código SIC de la SEC (4 dígitos).
+  sicCode              String?    @map("sic_code")
+  sicDescription       String?    @map("sic_description")
+  /// Industria según Finnhub.
+  industry             String?
+  /// Cierre del año fiscal en formato MMDD (por ejemplo, `0928`).
+  fiscalYearEnd        String?    @map("fiscal_year_end")
+  stateOfIncorporation String?    @map("state_of_incorporation")
+  website              String?
+  /// Fecha de la salida a bolsa (día de calendario, sin hora).
+  ipoDate              DateTime?  @map("ipo_date") @db.Date
+  /// Acciones en circulación (unidades, no millones).
+  sharesOutstanding    Float?     @map("shares_outstanding")
+  /// Capitalización de mercado en dólares (unidades, no millones: Finnhub la da en millones).
+  marketCap            Float?     @map("market_cap")
+  beta                 Float?
+  updatedAt            DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  instrument           Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@map("company_profiles")
+}
+
+/// Estado financiero normalizado (anual o trimestral) de una acción. Las consultas de la API son por
+/// instrumento y tipo de periodo, ordenadas por `periodEnd` descendente: la clave primaria
+/// (instrument_id, period_type, period_end) ya las cubre (PostgreSQL recorre un btree al revés), así
+/// que no hay un índice adicional `(..., period_end DESC)`.
+model FinancialStatement {
+  instrumentId Int        @map("instrument_id")
+  periodType   PeriodType @map("period_type")
+  /// Fin del periodo (día de calendario, sin hora).
+  periodEnd    DateTime   @map("period_end") @db.Date
+  /// Año fiscal al que pertenece el periodo.
+  fiscalYear   Int        @map("fiscal_year")
+  /// `FY` (anual), `Q1`, `Q2`, `Q3` o `Q4`.
+  fiscalPeriod String     @map("fiscal_period")
+  /// Formulario de la SEC del que sale: `10-K`, `10-Q`...
+  form         String?
+  filedAt      DateTime?  @map("filed_at") @db.Timestamptz(3)
+  /// Número de acceso del informe en la SEC.
+  accession    String?
+  /// `true` si el periodo no viene en un informe sino calculado: el T4 (año completo menos T1, T2 y
+  /// T3) o cualquier trimestre obtenido restando flujos acumulados.
+  derived      Boolean    @default(false)
+  /// Partidas normalizadas: `{ income: {...}, balance: {...}, cashflow: {...} }`, con las claves de
+  /// `INCOME_ITEMS`, `BALANCE_ITEMS` y `CASHFLOW_ITEMS` de `@invertir/shared` (forma
+  /// `FinancialStatementData`). Una partida ausente o `null` es "sin dato".
+  data         Json
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@id([instrumentId, periodType, periodEnd])
+  @@map("financial_statements")
+}
+
+/// Resultados trimestrales de una acción: los pasados (con `epsActual`) y la próxima fecha (con
+/// `epsActual` nulo). Fuente: Finnhub.
+model EarningsReport {
+  instrumentId    Int        @map("instrument_id")
+  fiscalYear      Int        @map("fiscal_year")
+  /// Trimestre fiscal, de 1 a 4.
+  fiscalQuarter   Int        @map("fiscal_quarter")
+  /// Fin del trimestre (día de calendario, sin hora).
+  periodEnd       DateTime?  @map("period_end") @db.Date
+  /// Día en que se presentan (o presentaron) los resultados.
+  reportDate      DateTime?  @map("report_date") @db.Date
+  epsActual       Float?     @map("eps_actual")
+  epsEstimate     Float?     @map("eps_estimate")
+  revenueActual   Float?     @map("revenue_actual")
+  revenueEstimate Float?     @map("revenue_estimate")
+  updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  instrument      Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@id([instrumentId, fiscalYear, fiscalQuarter])
+  @@map("earnings_reports")
+}
+
+/// Recomendaciones de analistas por mes (número de analistas en cada categoría). Fuente: Finnhub.
+model AnalystRecommendation {
+  instrumentId Int        @map("instrument_id")
+  /// Primer día del mes al que corresponde la recomendación.
+  period       DateTime   @db.Date
+  strongBuy    Int        @map("strong_buy")
+  buy          Int
+  hold         Int
+  sell         Int
+  strongSell   Int        @map("strong_sell")
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@id([instrumentId, period])
+  @@map("analyst_recommendations")
+}
+
+/// Estado de la carga de los fundamentales de cada acción (los pide la API y los carga el worker).
+model FundamentalsStatus {
+  instrumentId     Int               @id @map("instrument_id")
+  status           FundamentalsState @default(pending)
+  /// Motivo legible cuando el estado es `unavailable` o `error`.
+  message          String?
+  /// Cuándo se pidió la última carga.
+  requestedAt      DateTime?         @map("requested_at") @db.Timestamptz(3)
+  secFetchedAt     DateTime?         @map("sec_fetched_at") @db.Timestamptz(3)
+  finnhubFetchedAt DateTime?         @map("finnhub_fetched_at") @db.Timestamptz(3)
+  /// Fecha del último informe de la SEC visto, para detectar informes nuevos.
+  lastFiledAt      DateTime?         @map("last_filed_at") @db.Timestamptz(3)
+  updatedAt        DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  instrument       Instrument        @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@map("fundamentals_status")
 }

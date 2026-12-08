@@ -87,7 +87,14 @@ describe('Favoritos (integración: API real + PostgreSQL + Redis)', () => {
     subscriber = new Redis(TEST_REDIS_URL);
     events = [];
     subscriber.on('message', (channel, message) => {
-      if (channel === FAVORITES_CHANNEL) events.push(JSON.parse(message) as FavoritesEvent);
+      if (channel !== FAVORITES_CHANNEL) return;
+      const received = JSON.parse(message) as FavoritesEvent;
+      // Los canales de pub/sub son de TODO el servidor Redis, no de un índice: si otra API (la de
+      // desarrollo) publica en el mismo canal, su aviso llegaría aquí. Los de esta API llevan la hora
+      // del reloj de los tests (NOW); los demás, la real.
+      if (Math.abs(Date.parse(received.at) - NOW.getTime()) < 24 * 60 * 60 * 1000) {
+        events.push(received);
+      }
     });
     await subscriber.subscribe(FAVORITES_CHANNEL);
   });

@@ -136,6 +136,37 @@ describe('parseWorkerConfig', () => {
     );
   });
 
+  it('SEC_USER_AGENT y FINNHUB_API_KEY son opcionales y se recortan', () => {
+    expect(parseWorkerConfig(base)).toMatchObject({
+      secUserAgent: undefined,
+      finnhubApiKey: undefined,
+    });
+    expect(
+      parseWorkerConfig({
+        ...base,
+        SEC_USER_AGENT: '  Persona Prueba persona.prueba@ejemplo.invalid ',
+        FINNHUB_API_KEY: ' fh_clave ',
+      }),
+    ).toMatchObject({
+      secUserAgent: 'Persona Prueba persona.prueba@ejemplo.invalid',
+      finnhubApiKey: 'fh_clave',
+    });
+    expect(
+      parseWorkerConfig({ ...base, SEC_USER_AGENT: '   ', FINNHUB_API_KEY: '' }).secUserAgent,
+    ).toBeUndefined();
+  });
+
+  it('los fundamentales funcionan igual con el proveedor mock', () => {
+    const config = parseWorkerConfig({
+      ...base,
+      MARKET_DATA_PROVIDER: 'mock',
+      SEC_USER_AGENT: 'Persona Prueba persona.prueba@ejemplo.invalid',
+    });
+
+    expect(config.marketDataProvider).toBe('mock');
+    expect(config.secUserAgent).toBeDefined();
+  });
+
   it('no incluye claves ni URLs en los mensajes de error', () => {
     let message = '';
     try {

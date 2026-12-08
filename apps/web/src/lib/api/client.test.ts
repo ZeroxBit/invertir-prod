@@ -11,10 +11,15 @@ import {
   fetchJson,
   addFavorite,
   getCandles,
+  getEarnings,
   getFavorites,
+  getFinancials,
+  getFundamentals,
   getInstrument,
   getMarketOverview,
   getQuote,
+  getRatiosHistory,
+  getRecommendations,
   getTechnical,
   getTechnicalSummary,
   isAbortError,
@@ -406,5 +411,67 @@ describe('favoritos', () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 
     await expect(fetchJson('/favorites/AAPL', { method: 'DELETE' })).resolves.toBeUndefined();
+  });
+});
+
+describe('fundamentales', () => {
+  it('getFundamentals pide /fundamentals y codifica el símbolo', async () => {
+    const overview = { symbol: 'BRK.B', status: 'pending', profile: null, ratios: null };
+    fetchMock.mockResolvedValue(json(overview));
+
+    await expect(getFundamentals('BRK.B', { cache: 'no-store' })).resolves.toEqual(overview);
+
+    expect(lastRequest().url).toBe('http://api.test/api/v1/instruments/BRK.B/fundamentals');
+    expect(lastRequest().init.cache).toBe('no-store');
+  });
+
+  it('getFundamentals propaga el 400 de lo que no es una acción', async () => {
+    fetchMock.mockResolvedValue(
+      json({ statusCode: 400, message: 'Solo las acciones tienen datos fundamentales' }, 400),
+    );
+
+    const error = await getFundamentals('SPY').catch((e: unknown) => e);
+
+    expect(isApiError(error, 400)).toBe(true);
+    expect((error as ApiError).message).toBe('Solo las acciones tienen datos fundamentales');
+  });
+
+  it('getFinancials pide /financials con period y limit', async () => {
+    fetchMock.mockResolvedValue(json({ symbol: 'AMD', rows: [] }));
+
+    await getFinancials('AMD', { period: 'quarter', limit: 24 });
+
+    expect(lastRequest().url).toBe(
+      'http://api.test/api/v1/instruments/AMD/financials?period=quarter&limit=24',
+    );
+  });
+
+  it('getFinancials sin parámetros no envía query (la API usa anual y 10 periodos)', async () => {
+    fetchMock.mockResolvedValue(json({ symbol: 'AMD', rows: [] }));
+
+    await getFinancials('AMD');
+
+    expect(lastRequest().url).toBe('http://api.test/api/v1/instruments/AMD/financials');
+  });
+
+  it('getRatiosHistory pide /ratios/history?period=', async () => {
+    fetchMock.mockResolvedValue(json({ symbol: 'AMD', points: [] }));
+
+    await getRatiosHistory('AMD', 'annual', { cache: 'no-store' });
+
+    expect(lastRequest().url).toBe(
+      'http://api.test/api/v1/instruments/AMD/ratios/history?period=annual',
+    );
+    expect(lastRequest().init.cache).toBe('no-store');
+  });
+
+  it('getEarnings y getRecommendations piden sus rutas', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(json({})));
+
+    await getEarnings('KO');
+    expect(lastRequest().url).toBe('http://api.test/api/v1/instruments/KO/earnings');
+
+    await getRecommendations('KO');
+    expect(lastRequest().url).toBe('http://api.test/api/v1/instruments/KO/recommendations');
   });
 });

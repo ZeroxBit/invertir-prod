@@ -1,0 +1,33 @@
+{
+  "name": "@invertir/fundamentals",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Fundamentales de Invertir Pro: cliente de la SEC (EDGAR), normalización de estados financieros, cliente de Finnhub y ratios",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "lint": "eslint src test",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "fixtures:trim": "node scripts/trim-fixtures.mjs",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@invertir/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "vitest": "^5.1.2"
+  }
+}

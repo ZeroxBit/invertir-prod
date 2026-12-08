@@ -1,5 +1,7 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { PriceChart } from '@/components/chart';
+import { FundamentalSummaryRows } from '@/components/fundamentals/summary-rows';
 import { KeyStats } from '@/components/instrument/key-stats';
 import { Card } from '@/components/ui';
 import { instrumentHref } from '@/lib/links';
@@ -39,7 +41,15 @@ export default async function ResumenPage({ params }: { params: Promise<{ slug: 
           </Link>
         </p>
       </section>
-      <KeyStats instrument={instrument} />
+      <KeyStats
+        instrument={instrument}
+        extraRows={
+          // Los fundamentales llegan en streaming: no retrasan el gráfico ni el resto de los datos.
+          <Suspense fallback={null}>
+            <FundamentalSummaryRows symbol={instrument.symbol} type={instrument.type} />
+          </Suspense>
+        }
+      />
     </div>
   );
 }

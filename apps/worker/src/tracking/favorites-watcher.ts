@@ -6,8 +6,6 @@ import {
   Logger,
   OnApplicationBootstrap,
 } from '@nestjs/common';
-import { Redis } from 'ioredis';
-
 import { Coalescer } from '../common/coalescer';
 import { redactUrl } from '../common/redact';
 import { throttle } from '../common/throttle';
@@ -16,7 +14,7 @@ import { STOP_SIGNAL, WORKER_CONFIG } from '../constants';
 import { describeError } from '../jobs/errors';
 import type { StopSignal } from '../jobs/stop-signal';
 import type { JobLogger } from '../jobs/types';
-import { parseRedisUrl } from '../redis/redis-options';
+import { RedisChannelSubscription, type ChannelSubscription } from '../redis/channel-subscription';
 import { TrackingService } from './tracking.service';
 
 /** Ventana en la que se agrupan los avisos de favoritos (alternar varias estrellas seguidas). */
@@ -25,64 +23,13 @@ export const FAVORITES_COALESCE_MS = 2000;
 export const FAVORITES_REFRESH_MS = 5 * 60 * 1000;
 
 /** Conexión de suscripción al canal de favoritos. */
-export interface FavoritesSubscription {
-  /**
-   * Se suscribe al canal. `onMessage` recibe cada mensaje en bruto; `onReconnect`, cada vez que la
-   * conexión se restablece tras una caída (no la primera conexión).
-   */
-  start(handlers: {
-    onMessage(raw: string): void;
-    onReconnect(): void;
-    onError(error: unknown): void;
-  }): Promise<void>;
-  /** Cierra la conexión. */
-  stop(): Promise<void>;
-}
+export type FavoritesSubscription = ChannelSubscription;
 
 /** {@link FavoritesSubscription} sobre una conexión de ioredis dedicada (`SUBSCRIBE favorites`). */
-export class RedisFavoritesSubscription implements FavoritesSubscription {
-  private client: Redis | undefined;
-
+export class RedisFavoritesSubscription extends RedisChannelSubscription {
   /** @param connectionName Nombre de la conexión en `CLIENT LIST` (los tests usan uno propio). */
-  constructor(
-    private readonly redisUrl: string,
-    private readonly connectionName = 'worker-favorites',
-  ) {}
-
-  async start(handlers: {
-    onMessage(raw: string): void;
-    onReconnect(): void;
-    onError(error: unknown): void;
-  }): Promise<void> {
-    const client = new Redis({
-      ...parseRedisUrl(this.redisUrl),
-      connectionName: this.connectionName,
-      // Una conexión en modo suscriptor no puede dar error por reintentos de comandos: espera a Redis.
-      maxRetriesPerRequest: null,
-    });
-    this.client = client;
-    let connections = 0;
-    client.on('message', (channel: string, message: string) => {
-      if (channel === FAVORITES_CHANNEL) handlers.onMessage(message);
-    });
-    // ioredis se vuelve a suscribir solo al reconectar; aquí solo se avisa de que pudo perderse algo.
-    client.on('ready', () => {
-      connections++;
-      if (connections > 1) handlers.onReconnect();
-    });
-    client.on('error', (error: Error) => handlers.onError(error));
-    await client.subscribe(FAVORITES_CHANNEL);
-  }
-
-  async stop(): Promise<void> {
-    const client = this.client;
-    this.client = undefined;
-    if (!client) return;
-    try {
-      await client.quit();
-    } catch {
-      client.disconnect();
-    }
+  constructor(redisUrl: string, connectionName = 'worker-favorites') {
+    super(redisUrl, FAVORITES_CHANNEL, connectionName);
   }
 }
 

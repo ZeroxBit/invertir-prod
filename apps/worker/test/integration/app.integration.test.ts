@@ -37,6 +37,10 @@ beforeAll(async () => {
   process.env.TRACK_IRISH_ETFS = 'false';
   process.env.QUOTE_POLL_INTERVAL_SECONDS = '2';
   process.env.INTRADAY_SYNC_INTERVAL_SECONDS = '60';
+  // Los fundamentales nunca deben salir a la SEC ni a Finnhub desde las pruebas, aunque el .env de la
+  // raíz tenga las claves: vacías cuentan como no definidas.
+  process.env.SEC_USER_AGENT = '';
+  process.env.FINNHUB_API_KEY = '';
 
   app = await NestFactory.createApplicationContext(AppModule, {
     logger: ['error', 'warn'],

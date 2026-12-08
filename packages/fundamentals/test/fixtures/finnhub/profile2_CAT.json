@@ -1,0 +1,16 @@
+{
+  "ticker": "CAT",
+  "name": "Caterpillar Inc",
+  "country": "US",
+  "currency": "USD",
+  "estimateCurrency": "USD",
+  "exchange": "NEW YORK STOCK EXCHANGE, INC.",
+  "ipo": "1929-12-02",
+  "marketCapitalization": 268351.52270976803,
+  "logo": "https://static2.finnhub.io/file/publicdatany/finnhubimage/stock_logo/CAT.png",
+  "shareOutstanding": 459.67,
+  "finnhubIndustry": "Machinery",
+  "phone": "18009279800",
+  "weburl": "https://www.caterpillar.com",
+  "floatingShare": 458.57
+}

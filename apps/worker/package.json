@@ -16,6 +16,7 @@
     "market-data:reset": "dotenv -e ../../.env -- node dist/cli/market-data-reset.js"
   },
   "dependencies": {
+    "@invertir/fundamentals": "workspace:*",
     "@invertir/market-data": "workspace:*",
     "@invertir/shared": "workspace:*",
     "@nestjs/bullmq": "^11.0.5",

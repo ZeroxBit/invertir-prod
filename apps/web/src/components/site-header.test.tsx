@@ -318,3 +318,32 @@ describe('SiteHeader: menú móvil (sin cambios de comportamiento)', () => {
     expect(screen.getByRole('group', { name: 'Tema de color' })).toBeTruthy();
   });
 });
+
+describe('SiteHeader: insignia de precios simulados', () => {
+  it('sin insignia no añade nada junto al logotipo', () => {
+    render(<SiteHeader />);
+
+    expect(screen.queryByTestId('badge')).toBeNull();
+  });
+
+  it('pinta la insignia junto al logotipo, en el mismo bloque, y es visible también en el móvil', () => {
+    render(<SiteHeader marketBadge={<span data-testid="badge">Precios simulados</span>} />);
+
+    const badge = screen.getByTestId('badge');
+    const logo = screen.getByRole('link', { name: 'Invertir Pro, ir a la portada' });
+    expect(badge.parentElement).toBe(logo.parentElement);
+    // Sin `hidden`: no se oculta en el móvil; ahí queda debajo del logotipo (columna) y desde md al lado.
+    expect(badge.closest('.hidden')).toBeNull();
+    expect(logo.parentElement?.className).toContain('flex-col');
+    expect(logo.parentElement?.className).toContain('md:flex-row');
+    expect(logo.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('la insignia queda antes de la navegación y de los botones', () => {
+    render(<SiteHeader marketBadge={<span data-testid="badge" />} />);
+
+    const badge = screen.getByTestId('badge');
+    const nav = screen.getByRole('navigation', { name: 'Principal' });
+    expect(badge.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

@@ -17,5 +17,8 @@ describe('instrumentHref', () => {
     expect(instrumentHref('EUR/USD', 'historicos')).toBe('/instrumento/EUR_USD/historicos');
     expect(instrumentHref('AAPL', 'tecnico')).toBe('/instrumento/AAPL/tecnico');
     expect(instrumentHref('EUR/USD', 'tecnico')).toBe('/instrumento/EUR_USD/tecnico');
+    for (const tab of ['finanzas', 'ratios', 'resultados', 'perfil'] as const) {
+      expect(instrumentHref('KO', tab)).toBe(`/instrumento/KO/${tab}`);
+    }
   });
 });

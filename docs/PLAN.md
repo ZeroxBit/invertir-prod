@@ -333,11 +333,29 @@ Marcar acciones y ETF como favoritos y verlos al principio de la portada.
 | FB.4 ⇄ | Web: botón estrella accesible en la cabecera de la ficha, en las filas de las tablas y en los resultados del buscador; sección "Mis favoritos" al principio de la portada (en vivo, con estado vacío que explica cómo añadirlos) y reordenación | `apps/web/src/components/favorites/**`, portada, ficha | Marcar y desmarcar se refleja al instante en la portada |
 
 ### Fase 4 — Fundamentales
+**Fuentes** (decididas el 2026-12-04; el plan gratuito de Twelve Data no incluye fundamentales):
+- **SEC EDGAR** (oficial, gratuita y sin clave): estados financieros anuales (10-K) y trimestrales (10-Q), BPA real, dividendo por acción, acciones en circulación y datos básicos de la empresa.
+  - `data.sec.gov/api/xbrl/companyfacts/CIK##########.json`, `data.sec.gov/submissions/CIK##########.json` y `www.sec.gov/files/company_tickers.json` (ticker → CIK).
+  - Exige identificarse en cada petición: variable `SEC_USER_AGENT` con nombre y correo de contacto, que pone el usuario. Como mucho 5 peticiones/s (la SEC permite 10).
+- **Finnhub** (plan gratuito, 60/min, uso personal; variable `FINNHUB_API_KEY`): sector y perfil, métricas clave (beta…), próximas fechas de resultados con BPA estimado, sorpresas de los últimos 4 trimestres y recomendaciones de analistas. Es opcional: sin clave, esas partes salen como "no disponibles".
+- Sin cubrir en ninguna fuente gratuita: historial de dividendos con fechas y estimaciones a futuro.
+
+**Decisiones**:
+- **Cualquier acción de EE.UU., no solo las seguidas**: la SEC no gasta cuota, así que los fundamentales se cargan bajo demanda la primera vez que se abre la ficha (en segundos) y se guardan en la BD. La API pide la carga al worker por Redis, como los favoritos.
+- **Actualización**: a diario se comprueba si hay un informe nuevo de las acciones seguidas y favoritas (`submissions`); el resto, al abrir la ficha si los datos tienen más de 7 días.
+- **Solo acciones**: los ETF, divisas y cripto no presentan estados financieros; no muestran estas pestañas.
+- **Conceptos contables con alternativas**: cada partida normalizada tiene una lista ordenada de conceptos us-gaap (por ejemplo, ingresos: `RevenueFromContractWithCustomerExcludingAssessedTax`, `Revenues`, `SalesRevenueNet`…). Si ninguno existe, la partida queda vacía; nunca se inventa.
+- **Trimestres**: los flujos de los 10-Q vienen acumulados en el año fiscal; el valor del trimestre se obtiene restando. El T4 = año completo (10-K) − T1 − T2 − T3. El balance se toma al cierre de cada periodo.
+- **Ratios**: se calculan en la API con los estados (TTM = suma de los 4 últimos trimestres) y la última cotización: P/E, P/S, P/B, EV/EBITDA, márgenes, ROE, ROA, deuda/patrimonio, liquidez corriente, flujo de caja libre, rentabilidad y pago de dividendo, y crecimiento anual de ingresos y BPA.
+- **Gráficos**: componentes SVG propios (barras y líneas) con los tokens de diseño, en lugar de ECharts, para no añadir una dependencia pesada.
+
 | ID | Subtarea | Archivos | Terminado cuando |
 |---|---|---|---|
-| F4.1 | Ingesta de estados financieros, ratios, perfil, dividendos y resultados | `apps/worker/src/jobs/fundamentals*`, `prisma/**` | Las tablas se llenan desde el proveedor y desde el mock |
-| F4.2 | Endpoints de fundamentales | `apps/api/src/fundamentals/**` | Tests e2e en verde |
-| F4.3 | Pestañas Finanzas, Ratios, Dividendos, Resultados y Perfil, con gráficos ECharts | `apps/web/src/app/acciones/[symbol]/**` | Alterna anual/trimestral; los gráficos cuadran con las tablas |
+| F4.1 | Tablas `company_profiles`, `financial_statements`, `earnings_reports`, `analyst_recommendations` y `fundamentals_status`; contratos en shared | `prisma/**`, `packages/shared/**` | Migración sin deriva; tipos con tests |
+| F4.2 | Paquete `fundamentals`: cliente de la SEC (con límite de velocidad y User-Agent obligatorio), normalización de conceptos y trimestres, cliente de Finnhub y cálculo de ratios (puro) | `packages/fundamentals/**` | Tests con datos reales de varias empresas |
+| F4.3 ⇄ | Worker: carga bajo demanda, comprobación diaria de informes nuevos y resultados/recomendaciones de Finnhub | `apps/worker/**` | Una acción no seguida tiene fundamentales segundos después de pedirla |
+| F4.4 ⇄ | API: `/fundamentals` (estado, perfil y ratios), `/financials`, `/earnings` y `/recommendations` | `apps/api/**` | Tests unitarios y de integración |
+| F4.5 | Web: pestañas Finanzas, Ratios, Resultados y Perfil en la ficha de acciones | `apps/web/**` | Alterna anual/trimestral; los gráficos cuadran con las tablas |
 
 ### Fase 5 — Usuarios
 | ID | Subtarea | Archivos | Terminado cuando |
