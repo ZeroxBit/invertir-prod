@@ -26,10 +26,13 @@ export function createRedis(): Redis {
   return new Redis(TEST_REDIS_URL);
 }
 
-/** Vacía las tablas de mercado (las velas caen en cascada), los ajustes y reinicia los ids. */
+/**
+ * Vacía las tablas de mercado (las velas caen en cascada), los ajustes y las noticias, y reinicia los
+ * ids. Las noticias y sus categorías generales no cuelgan de `instruments`, así que van por su lado.
+ */
 export async function resetDatabase(prisma: PrismaService): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE instruments, app_settings RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE instruments, app_settings, news_articles, news_feeds RESTART IDENTITY CASCADE',
   );
 }
 

@@ -8,9 +8,16 @@ import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from '../../src/app.module';
-import { JOB_QUEUE_PORT, QUEUE_NAME, REDIS_CHANNELS, REDIS_CLIENT } from '../../src/constants';
+import {
+  JOB_QUEUE_PORT,
+  NEWS_QUEUE,
+  QUEUE_NAME,
+  REDIS_CHANNELS,
+  REDIS_CLIENT,
+} from '../../src/constants';
 import { JobsStartup } from '../../src/jobs/jobs.startup';
 import type { JobQueuePort } from '../../src/jobs/queue-port';
+import { MSG_NO_KEY } from '../../src/news/messages';
 import type { PrismaService } from '../../src/prisma/prisma.service';
 import { TrackingService } from '../../src/tracking/tracking.service';
 import { TEST_CHANNELS } from './constants';
@@ -119,15 +126,18 @@ describe('arranque completo del worker', () => {
 
   it('escucha los canales con el índice de su conexión: lo publicado SIN sufijo (desarrollo) no le llega', async () => {
     expect(app.get(REDIS_CHANNELS, { strict: false })).toEqual(TEST_CHANNELS);
-    // Las tres suscripciones del worker (favoritos, seguimiento y fundamentales) usan el nombre con sufijo.
+    // Las cuatro suscripciones del worker (favoritos, seguimiento, fundamentales y noticias) usan el
+    // nombre con sufijo.
     const channels = (await redis.pubsub('CHANNELS', '*:db1')) as string[];
     expect(channels).toEqual(
       expect.arrayContaining([
         TEST_CHANNELS.favorites,
         TEST_CHANNELS.tracking,
         TEST_CHANNELS.fundamentalsRequest,
+        TEST_CHANNELS.newsRequest,
       ]),
     );
+    expect(TEST_CHANNELS.newsRequest).toBe('news-request:db1');
 
     const tracking = app.get(TrackingService, { strict: false });
     const recalculate = vi.spyOn(tracking, 'recalculate');
@@ -226,6 +236,25 @@ describe('arranque completo del worker', () => {
     } finally {
       add.mockRestore();
     }
+  });
+
+  it('sin FINNHUB_API_KEY las noticias no salen a la red: las cuatro categorías quedan unavailable con el mensaje de la clave', async () => {
+    const feeds = await waitFor('categorías de noticias', async () => {
+      const rows = await prisma.$queryRawUnsafe<
+        Array<{ category: string; status: string; message: string | null }>
+      >(`SELECT category::text, status::text, message FROM news_feeds ORDER BY category::text`);
+      return rows.length === 4 ? rows : undefined;
+    });
+
+    expect(feeds.map((feed) => feed.category)).toEqual(['crypto', 'forex', 'general', 'merger']);
+    for (const feed of feeds) {
+      expect(feed).toMatchObject({ status: 'unavailable', message: MSG_NO_KEY });
+    }
+    expect(await count('SELECT count(*)::int AS n FROM news_articles')).toBe(0);
+    // Sin clave no se registra el job periódico ni se encola nada en la cola de noticias.
+    const news = app.get<Queue>(getQueueToken(NEWS_QUEUE), { strict: false });
+    expect(await news.getJobSchedulers()).toEqual([]);
+    expect(await news.getWaitingCount()).toBe(0);
   });
 
   it('se apaga limpiamente: cierra Redis y no deja el job en curso a medias', async () => {

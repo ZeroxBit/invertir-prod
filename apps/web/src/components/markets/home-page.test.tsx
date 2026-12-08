@@ -3,11 +3,26 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HomePage, { metadata } from '@/app/page';
 import { getMarketOverview } from '@/lib/api';
+import { makePage } from '@/lib/news/test-fixtures';
 import { RealtimeClient, setRealtimeClient } from '@/lib/realtime';
 import { FakeSocket } from '@/lib/realtime/test-utils';
 import { SAMPLE_OVERVIEW } from './fixtures';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
+// El bloque de noticias es un componente de servidor asíncrono (con su propio test): aquí solo se
+// comprueba dónde se monta y qué petición recibe.
+vi.mock('@/components/news/news-blocks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/components/news/news-blocks')>();
+  return {
+    ...actual,
+    MarketNewsBlock: (props: { request: Promise<unknown> }) => {
+      newsRequests.push(props.request);
+      return <div data-testid="home-news" />;
+    },
+  };
+});
+const newsRequests = vi.hoisted(() => [] as Promise<unknown>[]);
 
 // Por defecto `getMarketOverview` es el real (que pide a `fetch`); un test puede hacerlo fallar.
 vi.mock('@/lib/api', async (importOriginal) => {
@@ -29,7 +44,19 @@ function respondWith(overview: unknown, favorites: unknown = emptyFavorites) {
   );
 }
 
+/** Como `respondWith`, y además `GET /news` con lo que devuelva `news` (por defecto, una página). */
+function respondWithNews(news: () => Promise<Response>) {
+  fetchMock.mockImplementation((input) => {
+    const url = String(input);
+    if (url.includes('/news')) return news();
+    return Promise.resolve(
+      Response.json(url.includes('/favorites') ? emptyFavorites : SAMPLE_OVERVIEW),
+    );
+  });
+}
+
 beforeEach(() => {
+  newsRequests.length = 0;
   vi.stubGlobal('fetch', fetchMock);
   setRealtimeClient(new RealtimeClient({ createSocket: () => new FakeSocket() }));
 });
@@ -126,5 +153,68 @@ describe('página de la portada (/)', () => {
     // Solo una API caída se convierte en el estado de error; cualquier otro fallo debe llegar al
     // límite de errores de Next en lugar de pintarse como "no se pudieron cargar los mercados".
     await expect(HomePage()).rejects.toThrow('bug');
+  });
+});
+
+describe('página de la portada: noticias', () => {
+  it('pone el bloque de noticias justo después de los movers y antes de las tablas', async () => {
+    respondWith(SAMPLE_OVERVIEW);
+
+    await renderPage();
+
+    const movers = screen.getByRole('region', { name: 'Los que más se mueven' });
+    const news = screen.getByTestId('home-news');
+    const firstTable = screen.getByRole('table', { name: 'Acciones' });
+    expect(movers.compareDocumentPosition(news) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      news.compareDocumentPosition(firstTable) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('pide 6 titulares de Mercados (general) sin caché y se los pasa al bloque', async () => {
+    respondWithNews(() => Promise.resolve(Response.json(makePage([3, 2, 1]))));
+
+    await renderPage();
+
+    const [url, init] =
+      fetchMock.mock.calls.find(([input]) => String(input).includes('/news')) ?? [];
+    expect(String(url)).toBe('http://api.test/api/v1/news?category=general&limit=6');
+    expect(init?.cache).toBe('no-store');
+    expect(await newsRequests[0]).toEqual(makePage([3, 2, 1]));
+  });
+
+  it('no espera a las noticias: la portada está lista aunque /news no responda', async () => {
+    respondWithNews(() => new Promise(() => {}));
+
+    await renderPage();
+
+    expect(screen.getByRole('table', { name: 'Acciones' })).toBeTruthy();
+    expect(screen.getByTestId('home-news')).toBeTruthy();
+  });
+
+  it.each([
+    ['la API responde con un error', () => Promise.resolve(Response.json({}, { status: 500 }))],
+    ['no hay red', () => Promise.reject(new TypeError('fetch failed'))],
+    ['responde algo que no es una página', () => Promise.resolve(Response.json({ hola: 1 }))],
+  ])(
+    'si falla /news (%s) la portada se pinta igual y el bloque recibe null',
+    async (_name, news) => {
+      respondWithNews(news);
+
+      await renderPage();
+
+      expect(screen.getByRole('table', { name: 'Acciones' })).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(await newsRequests[0]).toBeNull();
+    },
+  );
+
+  it('si la portada falla no hay bloque de noticias', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(Response.json({}, { status: 500 })));
+
+    await renderPage();
+
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryByTestId('home-news')).toBeNull();
   });
 });

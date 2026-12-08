@@ -7,6 +7,7 @@ import { FundamentalsModule } from './fundamentals/fundamentals.module';
 import { HeartbeatModule } from './heartbeat/heartbeat.module';
 import { JobsModule } from './jobs/jobs.module';
 import { MarketDataModule } from './market-data/market-data.module';
+import { NewsModule } from './news/news.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
 import { TrackingStateModule } from './tracking/tracking-state';
@@ -23,6 +24,7 @@ import { TrackingStateModule } from './tracking/tracking-state';
     HeartbeatModule,
     JobsModule,
     FundamentalsModule,
+    NewsModule,
   ],
 })
 export class AppModule {}

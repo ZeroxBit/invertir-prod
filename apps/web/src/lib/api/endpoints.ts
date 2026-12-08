@@ -7,7 +7,10 @@ import type {
   FinancialsResponse,
   FundamentalsOverview,
   InstrumentDetail,
+  InstrumentNewsResponse,
   MarketOverview,
+  NewsQuery,
+  NewsResponse,
   PeriodType,
   Quote,
   RatiosHistoryResponse,
@@ -202,4 +205,37 @@ export function getRecommendations(
   options: ApiRequestOptions = {},
 ): Promise<RecommendationsResponse> {
   return fetchJson<RecommendationsResponse>(`${instrumentPath(symbol)}/recommendations`, options);
+}
+
+/** Parámetros de {@link getInstrumentNews}: la categoría la decide el tipo de instrumento. */
+export type InstrumentNewsQuery = Omit<NewsQuery, 'category'>;
+
+/**
+ * `GET /news?category=&limit=&cursor=`: una página de noticias generales, de la más reciente a la
+ * más antigua. Sin `category` salen las cuatro categorías generales. Nunca pide la descarga al
+ * worker; `state.refreshing` avisa de que hay una en marcha.
+ */
+export function getNews(
+  query: NewsQuery = {},
+  options: ApiRequestOptions = {},
+): Promise<NewsResponse> {
+  const { category, limit, cursor } = query;
+  return fetchJson<NewsResponse>('/news', { ...options, query: { category, limit, cursor } });
+}
+
+/**
+ * `GET /instruments/:symbol/news?limit=&cursor=`: una página de las noticias de la ficha de un
+ * instrumento (las suyas, las de un ETF parecido o las de unas categorías: ver `scope`). La primera
+ * página de las de un valor pide la descarga al worker si los datos tienen más de 15 minutos.
+ */
+export function getInstrumentNews(
+  symbol: string,
+  query: InstrumentNewsQuery = {},
+  options: ApiRequestOptions = {},
+): Promise<InstrumentNewsResponse> {
+  const { limit, cursor } = query;
+  return fetchJson<InstrumentNewsResponse>(`${instrumentPath(symbol)}/news`, {
+    ...options,
+    query: { limit, cursor },
+  });
 }

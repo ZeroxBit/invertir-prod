@@ -7,6 +7,7 @@ import { Tabs } from '@/components/ui';
 import { FavoritesSeed } from '@/lib/favorites';
 import { loadFavorites } from '@/lib/favorites/server';
 import { instrumentHref } from '@/lib/links';
+import { TITLE_TEMPLATE } from '@/lib/site';
 import { loadInstrument } from './instrument';
 
 interface LayoutProps {
@@ -18,7 +19,9 @@ export async function generateMetadata({ params }: Pick<LayoutProps, 'params'>):
   const { slug } = await params;
   const instrument = await loadInstrument(slug);
   return {
-    title: `${instrument.symbol} · ${instrument.name}`,
+    // Con `default` el título del Resumen (que no define el suyo) lleva la plantilla del raíz y con
+    // `template` las demás pestañas (Gráfico, Noticias…) la conservan: un `title` de texto la cortaba.
+    title: { default: `${instrument.symbol} · ${instrument.name}`, template: TITLE_TEMPLATE },
     description: `${instrument.name} (${instrument.symbol}) en ${instrument.exchange}: cotización en vivo, gráfico y datos históricos.`,
   };
 }
@@ -26,7 +29,7 @@ export async function generateMetadata({ params }: Pick<LayoutProps, 'params'>):
 /**
  * Ficha de un instrumento: cabecera con el precio en vivo, aviso si no está en seguimiento y las
  * pestañas Resumen, Gráfico, Análisis técnico, Finanzas, Ratios, Resultados, Perfil (estas cuatro
- * solo en las acciones) e Históricos (rutas hijas de `/instrumento/<slug>`).
+ * solo en las acciones), Noticias e Históricos (rutas hijas de `/instrumento/<slug>`).
  */
 export default async function InstrumentLayout({ children, params }: LayoutProps) {
   const { slug } = await params;
@@ -58,6 +61,7 @@ export default async function InstrumentLayout({ children, params }: LayoutProps
           { href: instrumentHref(symbol, 'grafico'), label: 'Gráfico' },
           { href: instrumentHref(symbol, 'tecnico'), label: 'Análisis técnico' },
           ...fundamentalTabs,
+          { href: instrumentHref(symbol, 'noticias'), label: 'Noticias' },
           { href: instrumentHref(symbol, 'historicos'), label: 'Históricos' },
         ]}
       />

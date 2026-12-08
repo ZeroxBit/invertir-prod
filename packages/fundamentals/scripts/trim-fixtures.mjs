@@ -87,6 +87,9 @@ const EXPLANATION_CONCEPTS = [
 const keptConcepts = new Set([...concepts.allConceptNames(), ...EXPLANATION_CONCEPTS]);
 const keptDei = new Set([concepts.DEI_SHARES_CONCEPT]);
 const keptIfrs = new Set(['Revenue', 'ProfitLoss', 'Assets']);
+/** Fixtures de Finnhub inventadas a mano, que este script no borra ni regenera. */
+const INVENTED_FINNHUB_FIXTURES = /^(news|company-news)_.*\.json$/;
+
 const keptFields = ['start', 'end', 'val', 'accn', 'fy', 'fp', 'form', 'filed'];
 
 const DAY = 86_400_000;
@@ -207,7 +210,14 @@ function write(relative, data, { compress = false } = {}) {
 }
 
 rmSync(join(options.out, 'sec'), { recursive: true, force: true });
-rmSync(join(options.out, 'finnhub'), { recursive: true, force: true });
+// En `finnhub` solo se borran las capturas: las noticias (`news_*`, `company-news_*`) son
+// INVENTADAS a mano (el repositorio es público) y no salen de ninguna captura.
+const finnhubOut = join(options.out, 'finnhub');
+if (existsSync(finnhubOut)) {
+  for (const file of readdirSync(finnhubOut)) {
+    if (!INVENTED_FINNHUB_FIXTURES.test(file)) rmSync(join(finnhubOut, file), { force: true });
+  }
+}
 
 const secDir = join(input, 'sec');
 for (const file of readdirSync(secDir).sort()) {
@@ -249,7 +259,7 @@ function trimMetricSeries(series = {}) {
 const finnhubDir = join(input, 'finnhub');
 if (existsSync(finnhubDir)) {
   for (const file of readdirSync(finnhubDir).sort()) {
-    if (!file.endsWith('.json')) continue;
+    if (!file.endsWith('.json') || INVENTED_FINNHUB_FIXTURES.test(file)) continue;
     const raw = read(join(finnhubDir, file));
     if (file.startsWith('metric_')) raw.series = trimMetricSeries(raw.series);
     write(`finnhub/${file}`, raw);

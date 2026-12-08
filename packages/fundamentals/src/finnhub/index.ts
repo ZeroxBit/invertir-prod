@@ -5,6 +5,7 @@ export {
   FINNHUB_REQUESTS_PER_MINUTE,
   FinnhubClient,
   type FinnhubClientOptions,
+  type FinnhubNewsRange,
 } from './finnhub-client';
 export {
   alignEarningsToQuarters,
@@ -12,3 +13,16 @@ export {
   type FinnhubMetrics,
   type FinnhubProfile,
 } from './mappers';
+export {
+  FINNHUB_NEWS_CATEGORIES,
+  NEWS_SUMMARY_MAX_LENGTH,
+  cleanNewsSummary,
+  cleanNewsText,
+  mapNewsArticle,
+  mapNewsArticles,
+  repairMojibake,
+  stripSourceSuffix,
+  truncateNewsText,
+  type FinnhubNewsArticle,
+  type FinnhubNewsCategory,
+} from './news-mapper';

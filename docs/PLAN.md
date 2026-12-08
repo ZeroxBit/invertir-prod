@@ -147,7 +147,8 @@ Todo el acceso a datos pasa por una interfaz `MarketDataProvider` (cotizaciones,
 |---|---|
 | Cotizaciones y velas (acciones y ETF de EE.UU.) | **Twelve Data** |
 | Fundamentales (estados financieros) | Twelve Data, plan Pro o superior; alternativa: Financial Modeling Prep |
-| Calendario económico y noticias | Por definir en la Fase 6 (Finnhub o Financial Modeling Prep) |
+| Noticias y calendario de resultados | **Finnhub**, plan gratuito (comprobado el 2026-12-07) |
+| Calendario económico | Fuera: no hay fuente gratuita |
 | Tipo de cambio USD/MXN (conversor) | API SIE de Banxico (oficial y gratuita, con token; hay que citar la fuente) |
 
 Lo que se comprobó de Twelve Data (2026-11-30):
@@ -180,7 +181,7 @@ Variables de entorno (las añade el usuario en `.env`; nunca se suben al reposit
 - `quotes_latest` (respaldo en BD; la fuente rápida es Redis)
 - `financial_statements` (tipo, periodo, fecha fiscal y datos en jsonb), `ratios_snapshot`, `company_profiles`
 - `dividends`, `splits`, `earnings` (estimado y real de EPS e ingresos)
-- `economic_events`, `news_articles` + `news_instruments`
+- `news_articles` + `news_instruments`, `news_feeds` (estado de cada categoría general) y `news_status` (estado de la carga por instrumento)
 - `favorites`
 - `transactions` (compra, venta, dividendo o split; cantidad, precio, comisión, fecha y tipo de cambio opcional)
 - `alerts` (tipo, condición, umbral, estado, si está en espera y último disparo), `notifications`
@@ -193,7 +194,7 @@ Variables de entorno (las añade el usuario en `.env`; nunca se suben al reposit
 - `GET /markets/overview`, `GET /markets/movers?type=gainers|losers|active`, `GET /markets/heatmap?index=`
 - `POST /screener`
 - `GET /calendar/economic|earnings|dividends?from=&to=&country=`
-- `GET /news`
+- `GET /news?category=&limit=&cursor=` y `GET /instruments/:symbol/news?limit=&cursor=`
 - `GET /portfolio?currency=USD|MXN`, `GET /portfolio/history` y CRUD de `/portfolio/transactions`
 - CRUD de `/alerts`, con `POST /alerts/preview` para saber si la condición ya se cumple antes de guardar
 - `GET /notifications`, `POST /notifications/read`
@@ -205,7 +206,7 @@ Variables de entorno (las añade el usuario en `.env`; nunca se suben al reposit
   - Todos los clientes reciben un evento `notification` cuando se dispara una alerta.
   - Las entradas inválidas emiten `error`.
   - Solo se aceptan conexiones del origen de la web (`CORS_ORIGIN`).
-- **Redis por índices**: 0 desarrollo, 1 tests del worker, 2 tests de la API. Claves `quote:<símbolo>` (JSON de `Quote`, 48 h), `worker:heartbeat` y canales pub/sub `quotes`, `notifications`, `favorites`, `tracking` y `fundamentals-request`. El pub/sub de Redis no distingue índices, así que fuera del 0 cada canal lleva un sufijo (`quotes:db1`): los tests no se mezclan con la app abierta.
+- **Redis por índices**: 0 desarrollo, 1 tests del worker, 2 tests de la API. Claves `quote:<símbolo>` (JSON de `Quote`, 48 h), `worker:heartbeat` y canales pub/sub `quotes`, `notifications`, `favorites`, `tracking`, `fundamentals-request` y `news-request`. El pub/sub de Redis no distingue índices, así que fuera del 0 cada canal lleva un sufijo (`quotes:db1`): los tests no se mezclan con la app abierta.
 
 ### 3.5 Jobs del worker
 | Job | Frecuencia |
@@ -216,7 +217,8 @@ Variables de entorno (las añade el usuario en `.env`; nunca se suben al reposit
 | Carga del histórico de velas al dar de alta un símbolo | Bajo demanda |
 | Fundamentales, ratios y perfil | Semanal y tras cada reporte |
 | Calendarios | Diario |
-| Noticias | Cada 10 minutos |
+| Noticias generales | Cada 10 minutos, y al arrancar si las guardadas tienen más de 10 minutos |
+| Noticias de un valor | Bajo demanda, al abrir su ficha |
 | Resumen técnico de símbolos populares (precalculado) | Cada minuto por temporalidad |
 | Evaluación de alertas | Con cada actualización de cotización |
 
@@ -418,12 +420,43 @@ Decidido con el usuario el 2026-12-07: primero lo útil para un uso local de una
 | F5B.3 ⇄ | Guardado de la configuración de gráficos | `apps/api/src/chart-layouts/**`, componente del gráfico | Al recargar se restaura el layout |
 
 ### Fase 6 — Descubrimiento
+**Orden** (acordado el 2026-12-07): 6A noticias, 6B calendario de resultados, 6C filtro de acciones, y 6D mapa de calor y conversor de divisas. El calendario económico queda fuera porque no hay fuente gratuita.
+
+#### 6A — Noticias
+**Lo que da Finnhub** (medido con la clave del proyecto el 2026-12-07):
+- `GET /news?category=`: `general` (100 noticias, unas 20 h), `crypto` (87, 4 días), `merger` (35, 5 días) y `forex` (1). A veces responde 200 con una lista vacía y a los pocos segundos vuelve a dar 100.
+- `GET /company-news?symbol=&from=&to=`: las 250 más recientes del rango, como mucho. Funciona con acciones y ETF de EE.UU. (`BRK.B` con punto). Un símbolo desconocido devuelve una lista vacía y los de Londres, un 403.
+- Una noticia conserva su ID y su URL aunque aparezca en varios valores. Los enlaces de empresa pasan por `finnhub.io`, que redirige al medio sin pedir clave.
+- Los textos están en inglés. Algunos traen HTML o entidades, resúmenes de miles de caracteres o UTF-8 leído como Latin-1 (SeekingAlpha), que se repara. Los titulares de Reuters terminan en " - Reuters" y su resumen repite el titular.
+
+**Decisiones**:
+- **Solo titular, medio, hora, un resumen corto y el enlace al original**. Nunca el artículo completo. El texto se guarda ya limpio: sin HTML ni entidades, sin el sufijo del medio, con el resumen recortado a 280 caracteres y descartado si solo repite el titular.
+- **Sin imágenes**: casi todas las generales traen la misma, y cargarlas avisaría a terceros de lo que se consulta.
+- **Generales**: el worker pide las cuatro categorías cada 10 minutos. Al arrancar solo las pide si las guardadas son más viejas.
+- **Por valor, bajo demanda**: al abrir la ficha, la API pide la carga si los datos tienen más de 15 minutos, y mientras sirve lo que hay. Mismo mecanismo que los fundamentales (la BD es la fuente de verdad; Redis solo avisa), con cola propia para no esperar a la SEC.
+- **Qué noticias ve cada tipo**:
+  - Acciones y ETF de EE.UU.: las suyas.
+  - ETF irlandeses: las de un ETF de EE.UU. con el mismo índice o uno parecido, y la ficha lo dice. CSPX, VUAA, VUSA y SXR8 → SPY; EQQQ y CNDX → QQQ; IWDA → URTH; VWRA → VT.
+  - Cripto: la categoría de cripto. Divisas: las de divisas y las generales. El resto: las generales.
+- **`general` se llama «Generales» en la web**, no «Mercados»: Reuters mezcla ahí economía, política y sucesos con la misma etiqueta.
+- **Una lista vacía no se cree a la primera**: se vuelve a preguntar una vez. Nunca borra lo guardado.
+- **Un solo cliente de Finnhub en el worker**, compartido con los fundamentales, para respetar el límite conjunto (50 de las 60 peticiones por minuto). Sin `FINNHUB_API_KEY`, la web lo explica en lugar de quedarse cargando.
+- **Retención**: 30 días.
+
 | ID | Subtarea | Archivos | Terminado cuando |
 |---|---|---|---|
-| F6.1 | Screener: filtros dinámicos en la API, UI y filtros guardados | `apps/api/src/screener/**`, `apps/web/src/app/screener/**` | Combina filtros; responde en menos de 500 ms |
-| F6.2 ⇄ | Calendarios económico, de resultados y de dividendos | `apps/api/src/calendar/**`, `apps/web/src/app/calendario/**` | Filtra por fecha, país e importancia |
-| F6.3 ⇄ | Noticias (general y por símbolo) | `apps/api/src/news/**`, `apps/web/src/app/noticias/**` | Lista paginada con fuente y enlace |
-| F6.4 | Mapa de calor y conversor de divisas | `apps/web/src/app/herramientas/**` | El treemap se colorea por cambio %; el conversor usa Banxico |
+| F6A.1 | Tablas `news_articles`, `news_instruments`, `news_feeds` y `news_status`; contratos en shared | `prisma/**`, `packages/shared/**` | Migración sin deriva; tipos con tests |
+| F6A.2 ⇄ | Cliente: `getMarketNews` y `getCompanyNews`, con limpieza del texto | `packages/fundamentals/**` | Tests con respuestas de la misma forma que las reales |
+| F6A.3 ⇄ | Worker: generales cada 10 min, carga bajo demanda y limpieza | `apps/worker/**` | Reiniciar no repite peticiones; una ficha nueva tiene noticias en segundos |
+| F6A.4 ⇄ | API: `GET /news` y `GET /instruments/:symbol/news` | `apps/api/**` | Paginación sin saltos ni repetidos |
+| F6A.5 | Web: página Noticias, pestaña en la ficha y titulares en la portada y el Resumen | `apps/web/**` | Siempre con medio, hora y enlace al original |
+
+#### 6B a 6D
+| ID | Subtarea | Archivos | Terminado cuando |
+|---|---|---|---|
+| F6B | Calendario de resultados (Finnhub `/calendar/earnings`) | `apps/api/src/calendar/**`, `apps/web/src/app/calendario/**` | Filtra por fecha y por mis valores |
+| F6C | Filtro de acciones sobre los valores de los que la app ya tiene datos, con filtros guardados | `apps/api/src/screener/**`, `apps/web/src/app/screener/**` | Combina filtros; responde en menos de 500 ms |
+| F6D | Mapa de calor y conversor de divisas | `apps/web/src/app/herramientas/**` | El mapa se colorea por cambio %; el conversor indica la hora del tipo de cambio |
 
 ### Fase 7 — Calidad y despliegue
 | ID | Subtarea | Terminado cuando |

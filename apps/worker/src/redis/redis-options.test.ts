@@ -50,6 +50,7 @@ describe('redisChannels', () => {
       favorites: 'favorites',
       tracking: 'tracking',
       fundamentalsRequest: 'fundamentals-request',
+      newsRequest: 'news-request',
     };
 
     expect(redisChannels('redis://localhost:6390')).toEqual(plain);
@@ -63,6 +64,7 @@ describe('redisChannels', () => {
       favorites: 'favorites:db1',
       tracking: 'tracking:db1',
       fundamentalsRequest: 'fundamentals-request:db1',
+      newsRequest: 'news-request:db1',
     });
     expect(redisChannels('redis://app:clave@redis.local/3').tracking).toBe('tracking:db3');
   });

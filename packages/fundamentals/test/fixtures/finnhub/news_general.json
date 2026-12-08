@@ -1,0 +1,145 @@
+[
+  {
+    "category": "top news",
+    "datetime": 1796637000,
+    "headline": "Globex Logistics trims delivery times as port backlog eases",
+    "id": 143210012,
+    "image": "",
+    "related": "",
+    "source": "Example Wire",
+    "summary": "Globex Logistics said average delivery times fell for a third straight month as congestion at major ports eased.",
+    "url": "https://news.example.com/markets/globex-delivery-times"
+  },
+  {
+    "category": "business",
+    "datetime": 1796636100,
+    "headline": "Initech posts wider quarterly loss, shares slide - Reuters",
+    "id": 143210011,
+    "image": "",
+    "related": "",
+    "source": "Reuters",
+    "summary": "Initech posts wider quarterly loss, shares slide",
+    "url": "https://news.example.com/wire/initech-quarterly-loss"
+  },
+  {
+    "category": "top news",
+    "datetime": 1796635200,
+    "headline": "Acme Foods to cut 12% of product lines &amp; name new CFO",
+    "id": 143210010,
+    "image": "",
+    "related": "",
+    "source": "Demo Gazette",
+    "summary": "<p dir=\"ltr\">Acme Foods said on Monday it would &quot;streamline&quot; its snack lineup.</p><p dir=\"ltr\">The company also named a new finance chief &amp; reiterated its full-year guidance.</p>",
+    "url": "https://gazette.example.org/business/acme-foods-product-lines"
+  },
+  {
+    "category": "business",
+    "datetime": 1796634300,
+    "headline": "Contoso&#39;s &#34;cloud&#34; unit tops estimates",
+    "id": 143210009,
+    "image": "",
+    "related": "",
+    "source": "Example Daily",
+    "summary": "Revenue from the unit rose 14% &ndash; faster than the 11% analysts expected &ndash; the company said in a statement.",
+    "url": "https://daily.example.net/tech/contoso-cloud-unit"
+  },
+  {
+    "category": "top news",
+    "datetime": 1796633400,
+    "headline": "Wingtip Toys raises prices ahead of holidays",
+    "id": 143210008,
+    "image": "",
+    "related": "",
+    "source": "Example Wire",
+    "summary": "Wingtip Toys raises prices ahead of holidays Example Wire",
+    "url": "https://news.example.com/consumer/wingtip-toys-prices"
+  },
+  {
+    "category": "business",
+    "datetime": 1796632500,
+    "headline": "Fabrikam names interim chief | Demo Gazette",
+    "id": 143210007,
+    "image": "",
+    "related": "",
+    "source": "Demo Gazette",
+    "summary": "",
+    "url": "http://gazette.example.org/people/fabrikam-interim-chief"
+  },
+  {
+    "category": "top news",
+    "datetime": 1796631600,
+    "headline": "Tailspin Air adds four routes from its northern hub",
+    "id": 143210006,
+    "image": "",
+    "related": "",
+    "source": "",
+    "summary": "Tailspin Air adds four routes&hellip;",
+    "url": "https://www.example.org/markets/tailspin-air-routes"
+  },
+  {
+    "category": "business",
+    "datetime": 1796630400,
+    "headline": "Litware confirms merger talks with a regional rival",
+    "id": 143210005,
+    "image": "",
+    "related": "",
+    "source": "Example Daily",
+    "summary": "<!-- tracking pixel --><script>var track = \"x\";</script>Short note on the Litware talks.<br>Details to follow &mdash; no terms were disclosed.<style>.a{color:red}</style>",
+    "url": "https://daily.example.net/deals/litware-merger-talks"
+  },
+  {
+    "category": "top news",
+    "datetime": 1796629200,
+    "headline": "Northwind Robotics lifts full-year outlook after strong orders",
+    "id": 143210004,
+    "image": "",
+    "related": "",
+    "source": "Example Wire",
+    "summary": "The company said the change would take effect at the start of the next fiscal year. Analysts at several brokerages had expected a smaller adjustment than the one announced. Executives told investors on a call that demand in the core business remained steady. A spokesperson declined to comment on the timing of any further announcements. The shares moved in thin trading after the statement was published. Separately, the board approved a modest increase to the quarterly distribution. People familiar with the matter said talks had been under way for several weeks. The filing did not give a figure for the one-time costs associated with the plan. The company said the change would take effect at the start of the next fiscal year. Analysts at several brokerages had expected a smaller adjustment than the one announced. Executives told investors on a call that demand in the core business remained steady. A spokesperson declined to comment on the timing of any further announcements. The shares moved in thin trading after the statement was published. Separately, the board approved a modest increase to the quarterly distribution. People familiar with the matter said talks had been under way for several weeks. The filing did not give a figure for the one-time costs associated with the plan. The company said the change would take effect at the start of the next fiscal year. Analysts at several brokerages had expected a smaller adjustment.",
+    "url": "https://news.example.com/industry/northwind-robotics-outlook"
+  },
+  {
+    "category": "business",
+    "datetime": 1796629100,
+    "headline": "Acme Foods to cut 12% of product lines (updated)",
+    "id": 143210010,
+    "image": "",
+    "related": "",
+    "source": "Demo Gazette",
+    "summary": "Updated version of the story.",
+    "url": "https://gazette.example.org/business/acme-foods-product-lines-v2"
+  },
+  {
+    "category": "top news",
+    "datetime": 1796628000,
+    "headline": "S&P 500 futures edge higher as traders await jobs data",
+    "id": 143210003,
+    "image": "",
+    "related": "",
+    "source": "Example Daily",
+    "summary": "Futures tied to the S&P 500 rose 0.2% while investors waited for Friday&#8217;s jobs report. Shares of AT&T were flat.",
+    "url": "https://daily.example.net/markets/futures-jobs-data"
+  },
+  {
+    "category": "business",
+    "datetime": 1796626800,
+    "headline": "Lucerne Mining halts output at northern site after safety review",
+    "id": 143210002,
+    "image": "",
+    "related": "",
+    "source": "Example Wire",
+    "summary": "Lucerne Mining said it halted output while inspectors reviewed ventilation systems. <a href=\"https://news.example.com/x\">Read more</a>",
+    "url": "https://news.example.com/energy/lucerne-mining-halt"
+  },
+  {
+    "category": "top news",
+    "datetime": 1796623200,
+    "headline": "Proseware plans a stock split, subject to shareholder vote",
+    "id": 143210001,
+    "image": "",
+    "related": "",
+    "source": "Demo Gazette",
+    "summary": "Proseware&nbsp;said&nbsp;the board proposed a 4-for-1 split. A vote is expected in the spring.",
+    "url": "https://gazette.example.org/markets/proseware-split"
+  }
+]

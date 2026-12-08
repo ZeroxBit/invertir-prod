@@ -8,6 +8,7 @@ import { FundamentalsModule } from './fundamentals/fundamentals.module';
 import { HealthModule } from './health/health.module';
 import { InstrumentsModule } from './instruments/instruments.module';
 import { MarketsModule } from './markets/markets.module';
+import { NewsModule } from './news/news.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PortfolioModule } from './portfolio/portfolio.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -27,6 +28,7 @@ import { TechnicalModule } from './technical/technical.module';
     FavoritesModule,
     FundamentalsModule,
     MarketsModule,
+    NewsModule,
     NotificationsModule,
     PortfolioModule,
     RealtimeModule,

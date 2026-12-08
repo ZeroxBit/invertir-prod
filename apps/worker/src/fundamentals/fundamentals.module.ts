@@ -1,4 +1,4 @@
-import { FinnhubClient, SecClient } from '@invertir/fundamentals';
+import { SecClient } from '@invertir/fundamentals';
 import { BullModule, getQueueToken } from '@nestjs/bullmq';
 import { Logger, Module } from '@nestjs/common';
 import type { Queue } from 'bullmq';
@@ -16,6 +16,7 @@ import {
   SEC_SOURCE,
   WORKER_CONFIG,
 } from '../constants';
+import { FinnhubModule } from '../finnhub/finnhub.module';
 import { describeError } from '../jobs/errors';
 import { FundamentalsDailyCheck } from './daily-check';
 import { FundamentalsLoader } from './fundamentals-loader';
@@ -37,6 +38,9 @@ import type { FundamentalsStore } from './store';
  */
 @Module({
   imports: [
+    // `FINNHUB_SOURCE`: el cliente de Finnhub compartido con las noticias (`null` sin FINNHUB_API_KEY,
+    // y entonces se omite la parte de Finnhub).
+    FinnhubModule,
     BullModule.registerQueue({
       name: FUNDAMENTALS_QUEUE,
       defaultJobOptions: FUNDAMENTALS_JOB_OPTIONS,
@@ -51,13 +55,6 @@ import type { FundamentalsStore } from './store';
       inject: [WORKER_CONFIG],
       useFactory: (config: WorkerConfig): SecSource | null =>
         config.secUserAgent ? new SecClient({ userAgent: config.secUserAgent }) : null,
-    },
-    {
-      // `null` sin FINNHUB_API_KEY: se omite la parte de Finnhub.
-      provide: FINNHUB_SOURCE,
-      inject: [WORKER_CONFIG],
-      useFactory: (config: WorkerConfig): FinnhubSource | null =>
-        config.finnhubApiKey ? new FinnhubClient({ apiKey: config.finnhubApiKey }) : null,
     },
     {
       provide: FUNDAMENTALS_QUEUE_PORT,

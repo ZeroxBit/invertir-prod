@@ -74,6 +74,10 @@ model Instrument {
   alerts        Alert[]
   notifications Notification[]
 
+  // Noticias (Fase 6A): solo las acciones y los ETF de EE.UU. tienen noticias propias.
+  newsInstruments      NewsInstrument[]
+  instrumentNewsStatus InstrumentNewsStatus?
+
   // Búsqueda por similitud (pg_trgm) en `GET /instruments/search`.
   @@index([symbol(ops: raw("gin_trgm_ops"))], type: Gin, map: "instruments_symbol_trgm_idx")
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "instruments_name_trgm_idx")
@@ -435,4 +439,120 @@ model Notification {
   // Prisma 6 lo ve como deriva en cada `migrate dev`; este es normal.
   @@index([readAt])
   @@map("notifications")
+}
+
+/// Categoría de una noticia. Debe coincidir con `NEWS_ARTICLE_CATEGORIES` de `@invertir/shared`: las
+/// cuatro generales de Finnhub (`NEWS_FEED_CATEGORIES`) y `company`, las de un valor concreto.
+enum NewsCategory {
+  general
+  crypto
+  forex
+  merger
+  company
+
+  @@map("news_category")
+}
+
+/// Estado de la descarga de noticias (de una categoría o de un valor). Debe coincidir con
+/// `NEWS_STATUSES` de `@invertir/shared`.
+enum NewsState {
+  pending
+  loading
+  ready
+  unavailable
+  error
+
+  @@map("news_state")
+}
+
+/// Noticia guardada (Finnhub): solo titular, medio, hora, un resumen corto y el enlace al original; el
+/// texto ya está limpio (sin HTML ni entidades, sin el sufijo del medio). Se conserva
+/// `NEWS_RETENTION_DAYS` días.
+///
+/// Hay UNA fila por noticia aunque salga en varios valores o categorías (`providerId` es único); a qué
+/// valores pertenece lo dice `NewsInstrument`. Si una noticia entra primero como `company` y luego sale
+/// en una categoría general, quien escribe debe pasar su `category` a la general (si no, `GET /news`,
+/// que nunca muestra `company`, no la vería).
+///
+/// Índices (solo los que usan las consultas; cada uno cuesta en cada escritura):
+/// - `(category, published_at DESC, id DESC)`: `GET /news?category=` con la paginación por cursor.
+/// - `(published_at DESC, id DESC)`: `GET /news` sin categoría (varias categorías en el mismo orden) y
+///   el borrado de la retención (`published_at < X`), que recorre el índice por su cola.
+/// - `provider_id` único: los upserts del worker (y evita repetidos).
+/// No hay índice por `url` ni por `headline`: nada los busca. La consulta de varias categorías no lleva
+/// un índice propio: con uno parcial `WHERE category <> 'company'` sería más estrecha, pero Prisma 6
+/// ve los índices parciales como deriva.
+///
+/// Los CHECK de la migración `news` garantizan: `headline`, `source` y `url` con contenido; `url` que
+/// empieza por `http://` o `https://`; `summary` nulo o con contenido y de 280 caracteres como máximo
+/// (`NEWS_SUMMARY_MAX_LENGTH`); y `providerId` > 0.
+model NewsArticle {
+  id          Int          @id @default(autoincrement())
+  /// ID de la noticia en Finnhub (el mismo en todos los valores en que aparece).
+  providerId  Int          @unique @map("provider_id")
+  category    NewsCategory
+  headline    String
+  /// Resumen corto (hasta 280 caracteres); nulo si no hay o si solo repetía el titular.
+  summary     String?
+  /// Medio que la publicó (por ejemplo, `Reuters`).
+  source      String
+  /// Enlace al original.
+  url         String
+  publishedAt DateTime     @map("published_at") @db.Timestamptz(3)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  instruments NewsInstrument[]
+
+  @@index([category, publishedAt(sort: Desc), id(sort: Desc)])
+  @@index([publishedAt(sort: Desc), id(sort: Desc)])
+  @@map("news_articles")
+}
+
+/// A qué valores pertenece una noticia (las de `company`). Para un ETF irlandés se guardan las del
+/// ETF de EE.UU. parecido, no las suyas.
+///
+/// La clave primaria `(instrument_id, article_id)` sirve para listar las noticias de un valor (como
+/// mucho unas 250; ordenarlas en la consulta es barato, no se desnormaliza la fecha). El índice por
+/// `article_id` sirve para el borrado en cascada cuando la retención quita una noticia.
+model NewsInstrument {
+  instrumentId Int         @map("instrument_id")
+  articleId    Int         @map("article_id")
+  instrument   Instrument  @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+  article      NewsArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@id([instrumentId, articleId])
+  @@index([articleId])
+  @@map("news_instruments")
+}
+
+/// Estado de la descarga de cada categoría general (una fila por categoría; `company` no tiene feed:
+/// lo garantiza un CHECK de la migración).
+model NewsFeed {
+  category  NewsCategory @id
+  status    NewsState    @default(pending)
+  /// Motivo legible cuando el estado es `unavailable` o `error`.
+  message   String?
+  /// Última descarga correcta.
+  fetchedAt DateTime?    @map("fetched_at") @db.Timestamptz(3)
+  updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("news_feeds")
+}
+
+/// Estado de la descarga de noticias de un valor (se pide al abrir su ficha). Se llama
+/// `InstrumentNewsStatus` y no `NewsStatus` para no chocar con el tipo `NewsStatus` de
+/// `@invertir/shared`.
+model InstrumentNewsStatus {
+  instrumentId Int        @id @map("instrument_id")
+  status       NewsState  @default(pending)
+  /// Motivo legible cuando el estado es `unavailable` o `error`.
+  message      String?
+  /// Cuándo se pidió la última descarga.
+  requestedAt  DateTime?  @map("requested_at") @db.Timestamptz(3)
+  /// Última descarga correcta.
+  fetchedAt    DateTime?  @map("fetched_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@map("news_status")
 }

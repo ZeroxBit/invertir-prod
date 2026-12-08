@@ -56,14 +56,16 @@ afterEach(() => {
 const favoritesTable = () => screen.getByRole('table', { name: 'Mis favoritos' });
 
 describe('portada: favoritos pedidos en el servidor', () => {
-  it('pide los favoritos y la portada a la vez, sin caché', async () => {
+  it('pide los favoritos, las noticias y la portada a la vez, sin caché', async () => {
     let finishOverview: () => void = () => {};
     fetchMock.mockImplementation((input) => {
       const url = String(input);
       if (url.endsWith('/favorites')) {
         return Promise.resolve(Response.json(makeFavoritesResponse(['AAPL'])));
       }
-      // La portada tarda: los favoritos ya deben haberse pedido sin esperar a que termine.
+      // Las noticias no son lo que se espera: con una respuesta que no es una página no se pintan.
+      if (url.includes('/news')) return Promise.resolve(Response.json({}));
+      // La portada tarda: lo demás ya debe haberse pedido sin esperar a que termine.
       return new Promise((resolve) => {
         finishOverview = () => resolve(Response.json(SAMPLE_OVERVIEW));
       });
@@ -74,6 +76,7 @@ describe('portada: favoritos pedidos en el servidor', () => {
       expect(fetchMock.mock.calls.map(([input]) => String(input)).sort()).toEqual([
         'http://api.test/api/v1/favorites',
         'http://api.test/api/v1/markets/overview',
+        'http://api.test/api/v1/news?category=general&limit=6',
       ]),
     );
     finishOverview();

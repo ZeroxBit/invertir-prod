@@ -10,6 +10,7 @@ import { FavoritesStore } from '@/lib/favorites/store';
 import { FakeFavoritesApi, makeFavoritesResponse } from '@/lib/favorites/test-utils';
 import { RealtimeClient, setRealtimeClient } from '@/lib/realtime';
 import { FakeSocket, flushMicrotasks, makeQuote } from '@/lib/realtime/test-utils';
+import { TITLE_TEMPLATE } from '@/lib/site';
 import InstrumentLayout, { generateMetadata } from './layout';
 
 class NotFoundError extends Error {}
@@ -173,7 +174,7 @@ describe('InstrumentLayout: seguimiento', () => {
 describe('InstrumentLayout: pestañas', () => {
   const tabs = () => within(screen.getByRole('navigation', { name: 'Secciones de AAPL' }));
 
-  it('en una acción: Resumen, Gráfico, Análisis técnico, Finanzas, Ratios, Resultados, Perfil e Históricos', async () => {
+  it('en una acción: Resumen, Gráfico, Análisis técnico, Finanzas, Ratios, Resultados, Perfil, Noticias e Históricos', async () => {
     await renderLayout();
 
     expect(
@@ -188,6 +189,7 @@ describe('InstrumentLayout: pestañas', () => {
       ['Ratios', '/instrumento/AAPL/ratios'],
       ['Resultados', '/instrumento/AAPL/resultados'],
       ['Perfil', '/instrumento/AAPL/perfil'],
+      ['Noticias', '/instrumento/AAPL/noticias'],
       ['Históricos', '/instrumento/AAPL/historicos'],
     ]);
   });
@@ -204,15 +206,18 @@ describe('InstrumentLayout: pestañas', () => {
       makeInstrument({ symbol: 'BTC/USD', name: 'Bitcoin', type: 'crypto' }),
       'BTC/USD',
     ],
-  ])('en %s no salen las pestañas de fundamentales', async (_name, instrument, symbol) => {
-    getInstrumentMock.mockResolvedValue(instrument);
-    await renderLayout(symbol.replace('/', '_'));
+  ])(
+    'en %s no salen las pestañas de fundamentales, pero sí Noticias',
+    async (_name, instrument, symbol) => {
+      getInstrumentMock.mockResolvedValue(instrument);
+      await renderLayout(symbol.replace('/', '_'));
 
-    const links = within(screen.getByRole('navigation', { name: `Secciones de ${symbol}` }))
-      .getAllByRole('link')
-      .map((link) => link.textContent);
-    expect(links).toEqual(['Resumen', 'Gráfico', 'Análisis técnico', 'Históricos']);
-  });
+      const links = within(screen.getByRole('navigation', { name: `Secciones de ${symbol}` }))
+        .getAllByRole('link')
+        .map((link) => link.textContent);
+      expect(links).toEqual(['Resumen', 'Gráfico', 'Análisis técnico', 'Noticias', 'Históricos']);
+    },
+  );
 
   it.each([
     ['/instrumento/AAPL', 'Resumen'],
@@ -222,6 +227,7 @@ describe('InstrumentLayout: pestañas', () => {
     ['/instrumento/AAPL/ratios', 'Ratios'],
     ['/instrumento/AAPL/resultados', 'Resultados'],
     ['/instrumento/AAPL/perfil', 'Perfil'],
+    ['/instrumento/AAPL/noticias', 'Noticias'],
     ['/instrumento/AAPL/historicos', 'Históricos'],
   ])('en %s la pestaña activa es %s (y solo esa)', async (path, label) => {
     pathname.current = path;
@@ -242,19 +248,33 @@ describe('InstrumentLayout: pestañas', () => {
       '/instrumento/EUR_USD',
       '/instrumento/EUR_USD/grafico',
       '/instrumento/EUR_USD/tecnico',
+      '/instrumento/EUR_USD/noticias',
       '/instrumento/EUR_USD/historicos',
     ]);
   });
 });
 
 describe('generateMetadata', () => {
-  it('el título es "AAPL · Apple Inc." y hay una descripción', async () => {
+  it('el título por defecto es "AAPL · Apple Inc." y hay una descripción', async () => {
     const metadata = await generateMetadata({ params: params('AAPL') });
 
-    expect(metadata.title).toBe('AAPL · Apple Inc.');
+    expect(metadata.title).toMatchObject({ default: 'AAPL · Apple Inc.' });
     expect(metadata.description).toBe(
       'Apple Inc. (AAPL) en NASDAQ: cotización en vivo, gráfico y datos históricos.',
     );
+  });
+
+  it('lleva la plantilla del sitio: las pestañas (Gráfico, Noticias…) terminan en " · Invertir Pro"', async () => {
+    const { title } = await generateMetadata({ params: params('AAPL') });
+
+    // Un `title` de texto cortaba la plantilla del layout raíz para las pestañas hijas. El título real
+    // de cada una se comprobó con el HTML de un build (ver `lib/site.ts`).
+    expect(title).toEqual({
+      default: 'AAPL · Apple Inc.',
+      template: TITLE_TEMPLATE,
+    });
+    expect(TITLE_TEMPLATE).toBe('%s · Invertir Pro');
+    expect(typeof title).not.toBe('string');
   });
 
   it('con un slug inválido o inexistente da 404 como el layout', async () => {

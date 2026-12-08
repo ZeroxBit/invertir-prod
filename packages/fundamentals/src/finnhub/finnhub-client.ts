@@ -18,6 +18,12 @@ import {
   type FinnhubMetrics,
   type FinnhubProfile,
 } from './mappers';
+import {
+  FINNHUB_NEWS_CATEGORIES,
+  mapNewsArticles,
+  type FinnhubNewsArticle,
+  type FinnhubNewsCategory,
+} from './news-mapper';
 
 /** URL base de la API de Finnhub. */
 export const FINNHUB_BASE_URL = 'https://finnhub.io/api/v1';
@@ -55,10 +61,16 @@ export interface FinnhubClientOptions {
 
 type Params = Record<string, string | number | undefined>;
 
+/** Rango de fechas de {@link FinnhubClient.getCompanyNews}; se usa el día UTC de cada extremo. */
+export interface FinnhubNewsRange {
+  from: Date;
+  to: Date;
+}
+
 /**
  * Cliente de la API de Finnhub (plan gratuito): perfil, métricas, resultados trimestrales,
- * próximos resultados y recomendaciones de analistas. Es OPCIONAL en la plataforma: sin clave no se
- * crea y esas partes salen como "no disponibles".
+ * próximos resultados, recomendaciones de analistas y noticias. Es OPCIONAL en la plataforma: sin
+ * clave no se crea y esas partes salen como "no disponibles".
  *
  * - Como mucho 50 peticiones por minuto (ventana deslizante).
  * - La clave va en la cabecera `X-Finnhub-Token` y se oculta en cualquier error.
@@ -152,16 +164,70 @@ export class FinnhubClient {
       .sort((a, b) => b.period.localeCompare(a.period));
   }
 
-  /** GET autenticado con límite de velocidad. Devuelve el cuerpo JSON ya validado. */
-  private async request(path: string, params: Params): Promise<unknown> {
-    const cleanSymbol = typeof params.symbol === 'string' ? params.symbol.trim().toUpperCase() : '';
-    if (cleanSymbol === '' || !/^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(cleanSymbol)) {
-      throw new FundamentalsError('bad_request', 'Símbolo inválido', { retryable: false });
+  /**
+   * Noticias generales del mercado (`/news?category=`), de la más reciente a la más antigua.
+   * Finnhub da unas 100 (unas 20 horas en `general`). La `category` que trae cada noticia no
+   * coincide siempre con la pedida y se ignora.
+   *
+   * Las noticias vienen LIMPIAS (sin HTML ni entidades, sin el sufijo del medio en el titular, con
+   * un resumen de 280 caracteres como máximo) y se descartan las inválidas (ver
+   * {@link mapNewsArticles}). Finnhub a veces responde 200 con una lista vacía de forma pasajera: se
+   * devuelve `[]` sin más; reintentar es cosa de quien llama.
+   */
+  async getMarketNews(category: FinnhubNewsCategory): Promise<FinnhubNewsArticle[]> {
+    if (!FINNHUB_NEWS_CATEGORIES.includes(category)) {
+      throw new FundamentalsError('bad_request', 'Categoría de noticias inválida', {
+        retryable: false,
+      });
+    }
+    const body = await this.request('/news', { category }, { withSymbol: false });
+    return this.mapNews('/news', body);
+  }
+
+  /**
+   * Noticias de una empresa (`/company-news`) entre dos días UTC (ambos incluidos), de la más
+   * reciente a la más antigua; Finnhub devuelve como mucho unas 250, las más recientes del rango.
+   * Un símbolo desconocido da `[]`. Los valores de Londres (`CSPX.L`) dan un error `plan` (403).
+   * Un rango invertido o una fecha inválida dan `bad_request` sin salir a la red.
+   */
+  async getCompanyNews(symbol: string, range: FinnhubNewsRange): Promise<FinnhubNewsArticle[]> {
+    const { from, to } = newsRangeDays(range);
+    const body = await this.request('/company-news', { symbol, from, to });
+    return this.mapNews('/company-news', body);
+  }
+
+  private mapNews(path: string, body: unknown): FinnhubNewsArticle[] {
+    if (!Array.isArray(body)) {
+      throw new FundamentalsError(
+        'provider',
+        `Finnhub devolvió una respuesta inesperada en ${path} (se esperaba una lista)`,
+      );
+    }
+    return mapNewsArticles(body, clockToMs(this.#now()));
+  }
+
+  /**
+   * GET autenticado con límite de velocidad. Devuelve el cuerpo JSON ya validado. Salvo que se diga
+   * lo contrario (`withSymbol: false`), exige `params.symbol` y lo normaliza.
+   */
+  private async request(
+    path: string,
+    params: Params,
+    { withSymbol = true }: { withSymbol?: boolean } = {},
+  ): Promise<unknown> {
+    let query = params;
+    if (withSymbol) {
+      const cleanSymbol =
+        typeof params.symbol === 'string' ? params.symbol.trim().toUpperCase() : '';
+      if (cleanSymbol === '' || !/^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(cleanSymbol)) {
+        throw new FundamentalsError('bad_request', 'Símbolo inválido', { retryable: false });
+      }
+      query = { ...params, symbol: cleanSymbol };
     }
     await this.#limiter.acquire();
 
     const url = new URL(`${this.#baseUrl}${path}`);
-    for (const [key, value] of Object.entries({ ...params, symbol: cleanSymbol })) {
+    for (const [key, value] of Object.entries(query)) {
       if (value !== undefined) url.searchParams.set(key, String(value));
     }
 
@@ -231,4 +297,30 @@ export class FinnhubClient {
   private redact(text: string): string {
     return redactSecrets(text, [this.#apiKey]);
   }
+}
+
+/** Día UTC (`YYYY-MM-DD`) de una fecha válida; `undefined` si no lo es o no cabe en cuatro cifras. */
+function utcDay(value: unknown): string | undefined {
+  if (!(value instanceof Date) || Number.isNaN(value.getTime())) return undefined;
+  const day = value.toISOString().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
+}
+
+/** Valida el rango de `getCompanyNews`: fechas válidas y `from` no posterior a `to` (por día UTC). */
+function newsRangeDays(range: FinnhubNewsRange): { from: string; to: string } {
+  const from = utcDay(range?.from);
+  const to = utcDay(range?.to);
+  if (from === undefined || to === undefined) {
+    throw new FundamentalsError('bad_request', 'Rango de fechas de noticias inválido', {
+      retryable: false,
+    });
+  }
+  if (from > to) {
+    throw new FundamentalsError(
+      'bad_request',
+      'Rango de fechas de noticias invertido: "from" es posterior a "to"',
+      { retryable: false },
+    );
+  }
+  return { from, to };
 }

@@ -233,6 +233,59 @@ describe('Resiliencia (integración: servicios caídos)', () => {
     await seeder.fundamentalsStatus.deleteMany({ where: { instrument: { symbol: 'NVDA' } } });
   });
 
+  it('con Redis caído las noticias se piden igual: la solicitud queda escrita en la BD, la respuesta es 200 y el log lleva un solo aviso', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn');
+    const api = await startApi({ database: 'up', redis: 'down' });
+    await seeder.instrumentNewsStatus.deleteMany({ where: { instrument: { symbol: 'AAPL' } } });
+
+    const first = await request(api.getHttpServer())
+      .get('/api/v1/instruments/AAPL/news')
+      .expect(200);
+    const row = await seeder.instrumentNewsStatus.findFirst({
+      where: { instrument: { symbol: 'AAPL' } },
+    });
+    // Una segunda llamada seguida no repite la solicitud (ni, por tanto, el aviso).
+    await request(api.getHttpServer()).get('/api/v1/instruments/AAPL/news').expect(200);
+
+    expect(first.body).toMatchObject({
+      symbol: 'AAPL',
+      scope: { kind: 'company', symbol: 'AAPL' },
+      items: [],
+      state: { status: 'pending', refreshing: true },
+    });
+    expect(row).toMatchObject({ status: 'pending' });
+    expect(row?.requestedAt).not.toBeNull();
+    expect(
+      warn.mock.calls.filter(([message]) => String(message).includes('solicitud de noticias')),
+    ).toHaveLength(1);
+
+    await seeder.instrumentNewsStatus.deleteMany({ where: { instrument: { symbol: 'AAPL' } } });
+  });
+
+  it('con Redis caído las noticias generales siguen funcionando', async () => {
+    const api = await startApi({ database: 'up', redis: 'down' });
+
+    const response = await request(api.getHttpServer()).get('/api/v1/news').expect(200);
+
+    expect(response.body).toMatchObject({ items: [], nextCursor: null });
+  });
+
+  it('con la base de datos caída las noticias responden 503, no 500, y la validación sigue dando 400', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const api = await startApi({ database: 'down', redis: 'up' });
+
+    for (const path of ['/api/v1/news', '/api/v1/instruments/AAPL/news']) {
+      const response = await request(api.getHttpServer()).get(path).expect(503);
+      expect(response.body as ApiErrorBody).toEqual({
+        statusCode: 503,
+        message: 'La base de datos no está disponible',
+        error: 'Service Unavailable',
+      });
+    }
+    await request(api.getHttpServer()).get('/api/v1/news?limit=0').expect(400);
+    await request(api.getHttpServer()).get('/api/v1/instruments/A$/news').expect(400);
+  });
+
   it('con la base de datos caída los fundamentales responden 503, no 500', async () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const api = await startApi({ database: 'down', redis: 'up' });

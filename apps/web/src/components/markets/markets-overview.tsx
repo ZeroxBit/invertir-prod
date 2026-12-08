@@ -1,4 +1,5 @@
 import type { FavoritesResponse, MarketOverview } from '@invertir/shared';
+import type { ReactNode } from 'react';
 import { FavoritesSection } from '@/components/favorites/favorites-section';
 import { Card } from '@/components/ui';
 import { FavoritesSeed } from '@/lib/favorites';
@@ -18,14 +19,16 @@ export interface MarketsOverviewProps {
   overview: MarketOverview;
   /** Favoritos pedidos en el servidor, o `null` si no se pudieron pedir. */
   favorites?: FavoritesResponse | null;
+  /** Bloque de noticias (llega en streaming desde la página): va justo después de los movers. */
+  news?: ReactNode;
 }
 
 /**
- * Portada de mercados: "Mis favoritos", índices, movers y una tabla por sección, con
+ * Portada de mercados: "Mis favoritos", índices, movers, noticias y una tabla por sección, con
  * cotizaciones en vivo. Los favoritos van primero y salen del mismo almacén que las estrellas de
  * las tablas, así que marcar uno abajo lo añade arriba al instante.
  */
-export function MarketsOverview({ overview, favorites = null }: MarketsOverviewProps) {
+export function MarketsOverview({ overview, favorites = null, news = null }: MarketsOverviewProps) {
   // La API omite las secciones vacías; aquí también, por si llegara alguna.
   const sections = overview.sections.filter((section) => section.items.length > 0);
   const indices = sections.find((section) => section.id === 'indices');
@@ -63,6 +66,7 @@ export function MarketsOverview({ overview, favorites = null }: MarketsOverviewP
         <>
           {indices && <IndexStrip section={indices} />}
           <Movers movers={overview.movers} />
+          {news}
           {tables.map((section) => (
             <SectionTable key={section.id} section={section} />
           ))}
@@ -71,7 +75,7 @@ export function MarketsOverview({ overview, favorites = null }: MarketsOverviewP
 
       <p className="text-xs leading-relaxed text-muted-foreground">
         Datos de Twelve Data (EE.UU., divisas y cripto) y Alpha Vantage (ETF irlandeses, cierre del
-        día anterior).
+        día anterior). Noticias: Finnhub y el medio de cada titular.
       </p>
 
       <AutoRefresh />

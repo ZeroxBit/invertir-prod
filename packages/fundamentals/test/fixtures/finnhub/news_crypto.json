@@ -1,0 +1,68 @@
+[
+  {
+    "category": "crypto",
+    "datetime": 1796636700,
+    "headline": "Fakechain validators approve fee change after weeks of debate",
+    "id": 143220006,
+    "image": "",
+    "related": "",
+    "source": "Example Wire",
+    "summary": "The vote passed with 71% in favor, according to the network&#x2019;s governance dashboard.",
+    "url": "https://news.example.com/crypto/fakechain-fee-vote"
+  },
+  {
+    "category": "crypto",
+    "datetime": 1796636700,
+    "headline": "Examplecoin tops $1 for the first time since spring",
+    "id": 143220005,
+    "image": "",
+    "related": "",
+    "source": "Demo Gazette",
+    "summary": "\u202eExamplecoin\u200b rose 6% on Sunday\u200e, led by retail demand.\u0000",
+    "url": "https://gazette.example.org/crypto/examplecoin-above-one"
+  },
+  {
+    "category": "crypto",
+    "datetime": 1796630400,
+    "headline": "Exchange ledger audit finds no shortfall, firm says &lt;b&gt;again&lt;/b&gt;",
+    "id": 143220004,
+    "image": "",
+    "related": "",
+    "source": "Example Daily",
+    "summary": "&lt;p&gt;The audit covered 30 wallets.&lt;/p&gt;&lt;p&gt;Results will be published next week.&lt;/p&gt;",
+    "url": "https://daily.example.net/crypto/exchange-ledger-audit"
+  },
+  {
+    "category": "crypto",
+    "datetime": 1796617600,
+    "headline": "Sample Bank to let clients hold digital tokens - Reuters",
+    "id": 143220003,
+    "image": "",
+    "related": "",
+    "source": "Reuters",
+    "summary": "Sample Bank to let clients hold digital tokens - Reuters",
+    "url": "https://news.example.com/wire/sample-bank-tokens"
+  },
+  {
+    "category": "crypto",
+    "datetime": 1796551200,
+    "headline": "Mining difficulty hits a record as new rigs come online",
+    "id": 143220002,
+    "image": "",
+    "related": "",
+    "source": "Demo Gazette",
+    "summary": "Difficulty rose 3.1% at the latest adjustment. 🚀",
+    "url": "https://gazette.example.org/crypto/mining-difficulty-record"
+  },
+  {
+    "category": "crypto",
+    "datetime": 1796464800,
+    "headline": "Regulator opens consultation on rules for token issuers",
+    "id": 143220001,
+    "image": "",
+    "related": "",
+    "source": "Example Wire",
+    "summary": "The consultation runs until the end of January.",
+    "url": "https://news.example.com/crypto/token-issuer-consultation"
+  }
+]

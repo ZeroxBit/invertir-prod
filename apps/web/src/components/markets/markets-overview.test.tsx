@@ -349,7 +349,7 @@ describe('MarketsOverview', () => {
       );
       expect(
         screen.getByText(
-          'Datos de Twelve Data (EE.UU., divisas y cripto) y Alpha Vantage (ETF irlandeses, cierre del día anterior).',
+          'Datos de Twelve Data (EE.UU., divisas y cripto) y Alpha Vantage (ETF irlandeses, cierre del día anterior). Noticias: Finnhub y el medio de cada titular.',
         ),
       ).toBeTruthy();
     });

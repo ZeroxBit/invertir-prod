@@ -1,4 +1,4 @@
-import { isValidSymbol } from '@invertir/shared';
+import { NEWS_SIMILAR_ETFS, isValidSymbol } from '@invertir/shared';
 import { describe, expect, it } from 'vitest';
 
 import { IRISH_ETFS, getIrishEtf, isIrishListed, supportsIntraday } from '../src';
@@ -137,6 +137,16 @@ describe('IRISH_ETFS (lista curada)', () => {
           : instrument.symbol.endsWith('.DE'),
       ).toBe(true);
     }
+  });
+
+  it('todos tienen un ETF de EE.UU. equivalente para sus noticias, y la tabla no tiene de más', () => {
+    // Finnhub no tiene noticias de Londres ni de Xetra: sin esta correspondencia, un ETF irlandés
+    // nuevo en la lista curada se quedaría sin noticias en su ficha.
+    const symbols = IRISH_ETFS.map((entry) => entry.instrument.symbol);
+    for (const symbol of symbols) {
+      expect(NEWS_SIMILAR_ETFS[symbol], symbol).toBeDefined();
+    }
+    expect(Object.keys(NEWS_SIMILAR_ETFS).sort()).toEqual([...symbols].sort());
   });
 
   it('EQQQ.L cotiza en peniques (GBX) y VUSA.L en libras (GBP)', () => {

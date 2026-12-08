@@ -5,6 +5,7 @@ export * from './fundamentals';
 export * from './health';
 export * from './market';
 export * from './markets';
+export * from './news';
 export * from './portfolio';
 export * from './realtime';
 export * from './slugs';

@@ -1,6 +1,7 @@
 import {
   FAVORITES_CHANNEL,
   FUNDAMENTALS_REQUEST_CHANNEL,
+  NEWS_REQUEST_CHANNEL,
   NOTIFICATIONS_CHANNEL,
   QUOTES_CHANNEL,
   TRACKING_CHANNEL,
@@ -59,6 +60,8 @@ export interface RedisChannels {
   tracking: string;
   /** Solicitudes de datos fundamentales (la API publica; el worker las encola). */
   fundamentalsRequest: string;
+  /** Solicitudes de noticias de un valor (la API publica; el worker las encola). */
+  newsRequest: string;
 }
 
 /**
@@ -76,5 +79,6 @@ export function redisChannels(redisUrl: string): RedisChannels {
     favorites: channelForDb(FAVORITES_CHANNEL, db),
     tracking: channelForDb(TRACKING_CHANNEL, db),
     fundamentalsRequest: channelForDb(FUNDAMENTALS_REQUEST_CHANNEL, db),
+    newsRequest: channelForDb(NEWS_REQUEST_CHANNEL, db),
   };
 }

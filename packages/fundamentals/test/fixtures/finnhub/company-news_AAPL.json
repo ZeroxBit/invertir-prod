@@ -1,0 +1,90 @@
+[
+  {
+    "category": "company",
+    "datetime": 1796636400,
+    "headline": "Device maker schedules product event for next week",
+    "id": 143230008,
+    "image": "",
+    "related": "AAPL",
+    "source": "Example Wire",
+    "summary": "Invitations went out on Monday for an event at the company&#39;s campus.",
+    "url": "https://finnhub.io/api/news?id=001a2b3d44d6"
+  },
+  {
+    "category": "company",
+    "datetime": 1796634600,
+    "headline": "Supplier says holiday orders for phones are on track - Reuters",
+    "id": 143230007,
+    "image": "",
+    "related": "AAPL",
+    "source": "Reuters",
+    "summary": "Supplier says holiday orders for phones are on track",
+    "url": "https://finnhub.io/api/news?id=001a2b3d25e7"
+  },
+  {
+    "category": "company",
+    "datetime": 1796634600,
+    "headline": "Retail analyst trims estimate for the holiday quarter",
+    "id": 143230006,
+    "image": "",
+    "related": "AAPL",
+    "source": "Demo Gazette",
+    "summary": "<p dir=\"ltr\">The analyst cut the forecast by 2%.</p><p dir=\"ltr\">The rating was unchanged.</p>",
+    "url": "https://finnhub.io/api/news?id=001a2b3d06f8"
+  },
+  {
+    "category": "company",
+    "datetime": 1796634600,
+    "headline": "Two device makers named in a new component-pricing study",
+    "id": 143230005,
+    "image": "",
+    "related": "AAPL,MSFT",
+    "source": "Example Daily",
+    "summary": "The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the statement was published. The company said the change would take effect at the start of the next fiscal year. The shares moved in thin trading after the state",
+    "url": "https://finnhub.io/api/news?id=001a2b3ce809"
+  },
+  {
+    "category": "company",
+    "datetime": 1796597600,
+    "headline": "Sample Wire: device maker opens regional showroom device maker opens regional showroom device maker opens regional showroom device maker opens regional showroom device maker opens regional showroom device maker opens regional showroom device maker opens regional showroom device maker opens regional showroom device maker opens regional showroom, with live demonstrations on offer all week long and extended hours on weekends",
+    "id": 143230004,
+    "image": "",
+    "related": "AAPL",
+    "source": "Example Wire",
+    "summary": "A very long headline, as sometimes seen in syndicated feeds.",
+    "url": "https://finnhub.io/api/news?id=001a2b3cc91a"
+  },
+  {
+    "category": "company",
+    "datetime": 1796547600,
+    "headline": "Fund manager adds to position in the device maker",
+    "id": 143230003,
+    "image": "",
+    "related": "AAPL",
+    "source": "Example Daily",
+    "summary": "",
+    "url": "https://finnhub.io/api/news?id=001a2b3caa2b"
+  },
+  {
+    "category": "company",
+    "datetime": 1796437600,
+    "headline": "Accessory maker recalls charging cable over overheating risk",
+    "id": 143230002,
+    "image": "",
+    "related": "AAPL",
+    "source": "Demo Gazette",
+    "summary": "The recall covers about 40,000 units sold since March.",
+    "url": "https://finnhub.io/api/news?id=001a2b3c8b3c"
+  },
+  {
+    "category": "company",
+    "datetime": 1796237600,
+    "headline": "Store opening draws crowds in a mid-sized city",
+    "id": 143230001,
+    "image": "",
+    "related": "AAPL",
+    "source": "Example Wire",
+    "summary": "Hundreds queued before dawn for the opening.",
+    "url": "https://finnhub.io/api/news?id=001a2b3c6c4d"
+  }
+]

@@ -709,7 +709,7 @@ export async function assertTestDatabase(prisma: PrismaClient): Promise<void> {
 /** Vacía la base de pruebas y la rellena con los datos deterministas de este archivo. */
 export async function seedDatabase(prisma: PrismaClient): Promise<void> {
   await assertTestDatabase(prisma);
-  await prisma.$executeRaw`TRUNCATE TABLE app_settings, favorites, notifications, alerts, transactions, fundamentals_status, analyst_recommendations, earnings_reports, financial_statements, company_profiles, quotes_latest, candles_1m, candles_1d, instruments RESTART IDENTITY CASCADE`;
+  await prisma.$executeRaw`TRUNCATE TABLE app_settings, favorites, notifications, alerts, transactions, news_articles, news_feeds, fundamentals_status, analyst_recommendations, earnings_reports, financial_statements, company_profiles, quotes_latest, candles_1m, candles_1d, instruments RESTART IDENTITY CASCADE`;
 
   await prisma.instrument.createMany({
     data: [

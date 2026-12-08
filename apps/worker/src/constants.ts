@@ -128,3 +128,45 @@ export const FUNDAMENTALS_STORE = Symbol('FUNDAMENTALS_STORE');
 export const FUNDAMENTALS_QUEUE_PORT = Symbol('FUNDAMENTALS_QUEUE_PORT');
 export const FUNDAMENTALS_LOADER = Symbol('FUNDAMENTALS_LOADER');
 export const FUNDAMENTALS_DAILY_CHECK = Symbol('FUNDAMENTALS_DAILY_CHECK');
+
+// ---------------------------------------------------------------------------------------------
+// Noticias (Fase 6A)
+// ---------------------------------------------------------------------------------------------
+
+/** Cola de BullMQ de las noticias: propia, para no esperar ni a la SEC ni al limitador de Twelve Data. */
+export const NEWS_QUEUE = 'news';
+
+/** Nombres de los jobs de la cola de noticias. */
+export const NEWS_JOB_NAMES = {
+  /** Descarga de las categorías generales que estén vencidas. */
+  feeds: 'news-feeds',
+  /** Descarga de las noticias de UN valor. */
+  load: 'news-load',
+} as const;
+
+/** Por qué se descargan las noticias de un valor: la pidió la API o se recupera un `loading` atascado. */
+export type NewsLoadTrigger = 'request' | 'recovery';
+
+/** Datos de un job `news-load`. */
+export interface NewsLoadData {
+  symbol: string;
+  trigger: NewsLoadTrigger;
+}
+
+/** Una categoría general descargada hace menos que esto no se vuelve a pedir (ni en un reinicio ni en un reintento). */
+export const NEWS_FEED_FRESH_MS = 9 * 60 * 1000;
+/** Espera antes de volver a preguntar a Finnhub tras una lista vacía (a veces es pasajera). */
+export const NEWS_EMPTY_RETRY_MS = 2000;
+/** Filas máximas por lote al guardar noticias. */
+export const NEWS_BATCH_SIZE = 250;
+/** Un `loading` más viejo que esto se considera atascado y se recupera (al arrancar, todos). */
+export const NEWS_STUCK_LOADING_MS = 3 * 60 * 1000;
+/** Cada cuánto se recogen las solicitudes pendientes de la BD. */
+export const NEWS_PENDING_POLL_MS = 60 * 1000;
+
+/** Tokens de inyección de dependencias de las noticias. */
+export const NEWS_STORE = Symbol('NEWS_STORE');
+export const NEWS_SOURCE = Symbol('NEWS_SOURCE');
+export const NEWS_QUEUE_PORT = Symbol('NEWS_QUEUE_PORT');
+export const NEWS_LOADER = Symbol('NEWS_LOADER');
+export const NEWS_FEEDS_RUNNER = Symbol('NEWS_FEEDS_RUNNER');

@@ -8,6 +8,7 @@ import { SiteHeader } from '@/components/site-header';
 import { ThemeProvider } from '@/components/theme-provider';
 import { NotificationsProvider } from '@/lib/alerts/provider';
 import { FavoritesProvider } from '@/lib/favorites';
+import { SITE_NAME, TITLE_TEMPLATE } from '@/lib/site';
 import './globals.css';
 
 const inter = Inter({
@@ -18,8 +19,8 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: 'Invertir Pro',
-    template: '%s · Invertir Pro',
+    default: SITE_NAME,
+    template: TITLE_TEMPLATE,
   },
   description:
     'Cotizaciones, gráficos y análisis de acciones de EE.UU. en español: mercados, screener, calendario y noticias.',

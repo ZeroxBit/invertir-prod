@@ -279,8 +279,8 @@ capitalización y la beta salen de Finnhub (`FinnhubClient.getProfile` y `getMet
 ## Finnhub
 
 - `getProfile`, `getMetrics`, `getEarningsHistory` (últimos 4 trimestres), `getNextEarnings`
-  (ventana de 30 días desde hoy, el máximo del plan gratuito; el más cercano sin BPA real) y
-  `getRecommendations`.
+  (ventana de 30 días desde hoy, el máximo del plan gratuito; el más cercano sin BPA real),
+  `getRecommendations` y las noticias (`getMarketNews`, `getCompanyNews`; ver más abajo).
 - Unidades de la plataforma: `marketCapitalization` y `shareOutstanding` (millones) en unidades y
   `dividendYieldIndicatedAnnual` (porcentaje) como fracción. `FinnhubMetrics.raw` conserva todas las
   métricas numéricas con las unidades de Finnhub (porcentajes como porcentaje).
@@ -292,6 +292,67 @@ capitalización y la beta salen de Finnhub (`FinnhubClient.getProfile` y `getMet
 - El BPA "actual" de `/stock/earnings` es el que usan los analistas (ajustado), no el GAAP. En AAPL
   coincide con el GAAP en tres de cuatro trimestres; en RIVN no (-0.54 frente a -0.659 GAAP del T4
   de 2025).
+
+### Noticias (`getMarketNews`, `getCompanyNews`)
+
+```ts
+const general = await finnhub.getMarketNews('general'); // 'general' | 'crypto' | 'forex' | 'merger'
+const apple = await finnhub.getCompanyNews('AAPL', {
+  from: new Date('2026-11-30'),
+  to: new Date(),
+});
+// -> FinnhubNewsArticle[]: { providerId, headline, summary | null, source, url, publishedAt }
+```
+
+- Comparten con el resto el limitador (50 por minuto) y la ocultación de la clave. `getCompanyNews`
+  manda las fechas como el día UTC de cada extremo (`YYYY-MM-DD`, ambos incluidos); un rango
+  invertido (por día), una fecha inválida, un símbolo o una categoría inválidos dan `bad_request` sin
+  salir a la red ni gastar cupo.
+- Un símbolo desconocido da `[]`; Londres (`CSPX.L`) da un `403`, es decir, un error `plan`. Un 200
+  con `[]` (a veces pasajero en `/news`) devuelve `[]`: **reintentar es cosa de quien llama**. Una
+  respuesta que no es una lista es un error `provider`.
+- **Solo lo que se guarda**: sin imagen, y la `category` que trae cada noticia se ignora (no
+  coincide siempre con la pedida).
+- **Descartes** (sin lanzar, la noticia sale de la lista): sin ID entero positivo de 32 bits, sin
+  titular tras la limpieza, con URL que no sea http(s) o lleve usuario o contraseña, o con
+  `datetime` no finito, anterior a 2000 o a más de un día en el futuro según el reloj del cliente
+  (`now`). Con ID repetido se conserva la primera noticia válida. Salen de la más reciente a la más
+  antigua y, a igualdad, con el ID mayor primero.
+- **`source`** vacío: el host de la URL sin `www.`. **`url`** es la normalizada (`URL.href`).
+- **Titular**: limpio y sin el sufijo ` - Medio`, ` | Medio` (también con raya) SOLO si coincide
+  con `source`, sin distinguir mayúsculas. No se recorta.
+- **Resumen**: limpio, `null` si queda vacío o no aporta nada sobre el titular (igual, titular más
+  el medio, o un recorte, comparando sin mayúsculas, puntuación ni espacios), y recortado a 280
+  caracteres como máximo contando la `…`, en límite de palabra y sin partir pares sustitutos.
+
+`cleanNewsText(texto)` (exportada) hace la limpieza, en este orden, y es lineal (una entrada hostil
+de 100 000 caracteres tarda milisegundos; no usa expresiones regulares que retrocedan):
+
+0. **Repara el UTF-8 leído como Latin-1** (`repairMojibake`, exportada): algunas fuentes (SeekingAlpha)
+   llegan de Finnhub con el apóstrofo `’` como los tres caracteres `â\u0080\u0099` (y `–`, `“`, `”`, el espacio
+   duro `Â\u00a0`, los acentos `Ã©`...). Sustituye cada secuencia de un carácter U+00C2-U+00F4 más uno
+   a tres de U+0080-U+00BF que sea UTF-8 válido (sin formas sobrelargas, sustitutos ni más de
+   U+10FFFF), pero solo si contiene algún carácter U+0080-U+009F o empieza por `Â` o `Ã`: así
+   `«CAFÉ»`, `café`, `São Paulo` o `SÃO PAULO` no se tocan. Una sola pasada (un texto codificado dos
+   veces pierde un nivel), las secuencias truncadas se dejan y el resultado sigue por 1-5 (un carácter
+   reparado que sea de control o bidi se quita; el espacio duro se colapsa). Límite de la regla:
+   U+FFFD y el BOM (`ï¿½`, `ï»¿`) no se reparan, porque no se distinguen de texto. Se aplica al titular,
+   al resumen y al medio, y por eso el resumen y el titular se comparan ya reparados.
+1. Quita los caracteres de control (salvo los espacios), los de dirección bidi, los de ancho cero y
+   los sustitutos desparejados, que Postgres rechaza. Va primero para que no camuflen etiquetas.
+2. Quita el HTML: `<script>`, `<style>` y comentarios con su contenido; las demás etiquetas, solo
+   ellas. Las de bloque (`<p>`, `<br>`, `<div>`...) dejan un espacio y las de línea (`<b>`, `<a>`,
+   `<span>`...) no. Una etiqueta o un comentario **sin cerrar** descarta el resto del texto, como
+   hacen los navegadores, y un `<` que no abre una etiqueta (`A < B`, `<3`) se conserva.
+3. Decodifica UNA vez las entidades: unas 110 con nombre (`&amp; &lt; &gt; &quot; &apos; &nbsp;
+&ndash; &mdash; &lsquo; &rsquo; &ldquo; &rdquo; &hellip; &euro; &pound; &trade; &reg; &copy;`,
+   letras acentuadas...) y las numéricas decimales y hexadecimales (las `&#128;`-`&#159;` como
+   Windows-1252, igual que los navegadores). Un punto de código inválido (`&#0;`, un sustituto, más
+   de `10FFFF`) se descarta; lo que no es una entidad (`S&P 500`, `AT&T`, `&foo;`, `&amp` sin `;`)
+   queda tal cual. No hay doble decodificación: `&amp;lt;` queda como `&lt;`.
+4. Repite 1 y 2 sobre el resultado: el HTML escapado (`&lt;b&gt;hola&lt;/b&gt;`) tampoco deja
+   etiquetas a la vista.
+5. Colapsa los espacios.
 
 ## Ratios (`computeRatios`, `computeRatiosHistory`)
 
@@ -469,7 +530,11 @@ dividendo salvo PFE (+194 %) y NVDA; rendimiento por dividendo salvo KO (-19,6 %
 
 `pnpm test` no usa la red: todo sale de `test/fixtures`, capturas reales de la SEC y de Finnhub de
 17 empresas (AAPL, MSFT, NVDA, AMD, JPM, WMT, KO, PFE, T, CAT, XOM más su CIK predecesor, ACN, RIVN, O,
-BRK-B y TSM).
+BRK-B y TSM). Las excepciones son las noticias (`news_general`, `news_crypto`,
+`company-news_AAPL`): son **inventadas** (el repositorio es público; ni titulares ni textos reales),
+con la forma de la respuesta de Finnhub y sus casos raros: HTML, entidades, resúmenes vacíos o de
+5 300 caracteres, titulares de Reuters con su sufijo, ID repetido, URL `http`, medio vacío y
+caracteres bidi. No las toca `fixtures:trim`.
 
 ### Recortar fixtures nuevas
 
