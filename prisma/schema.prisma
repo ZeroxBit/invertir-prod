@@ -556,3 +556,89 @@ model InstrumentNewsStatus {
 
   @@map("news_status")
 }
+
+/// Momento de la sesión en que una empresa presenta resultados. Debe coincidir con `EARNINGS_HOURS`
+/// de `@invertir/shared`: `bmo` (antes de la apertura), `dmh` (durante la sesión) y `amc` (tras el cierre).
+enum EarningsHour {
+  bmo
+  dmh
+  amc
+
+  @@map("earnings_hour")
+}
+
+/// Estado de la descarga del calendario de resultados. Debe coincidir con `CALENDAR_STATUSES` de
+/// `@invertir/shared`.
+enum CalendarState {
+  pending
+  loading
+  ready
+  unavailable
+  error
+
+  @@map("calendar_state")
+}
+
+/// Calendario de resultados de EE.UU. (Finnhub `/calendar/earnings`): una fila por empresa y día, con
+/// la hora, el periodo fiscal y el BPA y los ingresos estimados y reales. Los importes van en la moneda
+/// en que informa la empresa: casi siempre dólares, pero las ADR pueden usar la suya (las chinas,
+/// yuanes); Finnhub no indica cuál.
+/// Se descarga cada hora una ventana de 21 días atrás a 91 adelante y se conserva 90 días hacia atrás.
+///
+/// SIN relación con `instruments` a propósito: el calendario trae empresas que no están en el catálogo
+/// (una de cada cuatro) y la sincronización del catálogo altera, añade o retira instrumentos; una clave
+/// foránea haría que el calendario dependiera de esa sincronización (filas rechazadas o borradas en
+/// cascada). Se une por `symbol` al consultar (`instruments.symbol` es único).
+///
+/// Separada de `earnings_reports`: la carga de fundamentales reescribe esa tabla por empresa y no
+/// tiene la hora.
+///
+/// Índices: la clave primaria `(symbol, report_date)` sirve para "próximos resultados" de un símbolo;
+/// el de `report_date` sirve para el calendario por rango de fechas y para el borrado de la retención
+/// (`report_date < X`). No hay más: nada más se consulta.
+///
+/// Los CHECK de la migración `earnings_calendar` garantizan: símbolo con el patrón de `isValidSymbol`;
+/// `fiscal_quarter` de 1 a 4 y `fiscal_year` de 1990 a 2100; ingresos mayores o iguales que cero; y que
+/// ningún número sea NaN ni infinito (PostgreSQL los admite en `double precision`).
+model EarningsCalendarEvent {
+  /// Símbolo de la empresa (`isValidSymbol`: mayúsculas, de 1 a 20 caracteres).
+  symbol          String
+  /// Día de los resultados en Nueva York (día de calendario, sin hora).
+  reportDate      DateTime      @map("report_date") @db.Date
+  /// Momento de la sesión; nulo si Finnhub no lo da (en torno al 60 %).
+  hour            EarningsHour?
+  fiscalYear      Int?          @map("fiscal_year")
+  /// Trimestre fiscal, de 1 a 4.
+  fiscalQuarter   Int?          @map("fiscal_quarter")
+  epsEstimate     Float?        @map("eps_estimate")
+  epsActual       Float?        @map("eps_actual")
+  /// Ingresos estimados, en la moneda en que informa la empresa (casi siempre dólares; las ADR pueden
+  /// usar la suya, las chinas yuanes; Finnhub no indica cuál).
+  revenueEstimate Float?        @map("revenue_estimate")
+  /// Ingresos reales, en la moneda en que informa la empresa (casi siempre dólares; las ADR pueden usar
+  /// la suya, las chinas yuanes; Finnhub no indica cuál).
+  revenueActual   Float?        @map("revenue_actual")
+  updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([symbol, reportDate])
+  @@index([reportDate])
+  @@map("earnings_calendar")
+}
+
+/// Estado de la descarga del calendario de resultados. UNA sola fila (`id` = 1, lo garantiza un CHECK
+/// de la migración).
+model EarningsCalendarSync {
+  id          Int           @id @default(1)
+  status      CalendarState @default(pending)
+  /// Motivo legible cuando el estado es `unavailable` o `error`.
+  message     String?
+  /// Última descarga completa y correcta.
+  fetchedAt   DateTime?     @map("fetched_at") @db.Timestamptz(3)
+  /// Primer día para el que hay datos (día de calendario).
+  coveredFrom DateTime?     @map("covered_from") @db.Date
+  /// Último día para el que hay datos (día de calendario).
+  coveredTo   DateTime?     @map("covered_to") @db.Date
+  updatedAt   DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("earnings_calendar_sync")
+}

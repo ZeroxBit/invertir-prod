@@ -9,7 +9,7 @@ import { toInstrumentSummary } from '../instruments/instruments.mapper';
 import { PrismaService } from '../prisma/prisma.service';
 import type { LedgerRow } from './ledger.types';
 import { addDays } from './range';
-import { toLedgerRow } from './transactions.repository';
+import { LEDGER_ROW_SELECT, toLedgerRow } from './transactions.repository';
 
 /** Un instrumento de los pares de divisas: lo que hace falta para decidir de dónde sale su tipo de cambio actual. */
 export interface FxPairInstrument {
@@ -42,19 +42,7 @@ export class PortfolioRepository {
   /** Todas las operaciones y los instrumentos que las tienen (con su industria, de `company_profiles`). */
   async loadLedger(): Promise<LedgerSnapshot> {
     const records = await this.prisma.transaction.findMany({
-      select: {
-        id: true,
-        instrumentId: true,
-        type: true,
-        tradeDate: true,
-        quantity: true,
-        price: true,
-        amount: true,
-        fee: true,
-        splitFrom: true,
-        splitTo: true,
-        fxRate: true,
-      },
+      select: LEDGER_ROW_SELECT,
     });
     const rows = records.map(toLedgerRow);
     const ids = [...new Set(rows.map((row) => row.instrumentId))];

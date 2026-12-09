@@ -5,8 +5,18 @@ export {
   FINNHUB_REQUESTS_PER_MINUTE,
   FinnhubClient,
   type FinnhubClientOptions,
+  type FinnhubDateRange,
   type FinnhubNewsRange,
 } from './finnhub-client';
+export {
+  FINNHUB_CALENDAR_MAX_ROWS,
+  mapCalendarEvent,
+  mapEarningsCalendar,
+  type CalendarDayRange,
+  type FinnhubCalendarEvent,
+  type FinnhubCalendarHour,
+  type FinnhubEarningsCalendar,
+} from './calendar-mapper';
 export {
   alignEarningsToQuarters,
   type AlignEarningsOptions,

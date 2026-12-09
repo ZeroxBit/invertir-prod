@@ -280,7 +280,8 @@ capitalización y la beta salen de Finnhub (`FinnhubClient.getProfile` y `getMet
 
 - `getProfile`, `getMetrics`, `getEarningsHistory` (últimos 4 trimestres), `getNextEarnings`
   (ventana de 30 días desde hoy, el máximo del plan gratuito; el más cercano sin BPA real),
-  `getRecommendations` y las noticias (`getMarketNews`, `getCompanyNews`; ver más abajo).
+  `getRecommendations`, el calendario de resultados de todo el mercado (`getEarningsCalendar`) y las
+  noticias (`getMarketNews`, `getCompanyNews`); ver más abajo.
 - Unidades de la plataforma: `marketCapitalization` y `shareOutstanding` (millones) en unidades y
   `dividendYieldIndicatedAnnual` (porcentaje) como fracción. `FinnhubMetrics.raw` conserva todas las
   métricas numéricas con las unidades de Finnhub (porcentajes como porcentaje).
@@ -292,6 +293,41 @@ capitalización y la beta salen de Finnhub (`FinnhubClient.getProfile` y `getMet
 - El BPA "actual" de `/stock/earnings` es el que usan los analistas (ajustado), no el GAAP. En AAPL
   coincide con el GAAP en tres de cuatro trimestres; en RIVN no (-0.54 frente a -0.659 GAAP del T4
   de 2025).
+
+### Calendario de resultados del mercado (`getEarningsCalendar`)
+
+```ts
+const { events, received, truncated } = await finnhub.getEarningsCalendar({
+  from: new Date('2026-12-07'),
+  to: new Date('2026-12-13'),
+});
+// events: FinnhubCalendarEvent[] = { symbol, date, hour, fiscalYear, fiscalQuarter,
+//   epsEstimate, epsActual, revenueEstimate, revenueActual }
+```
+
+Es aparte de `getNextEarnings` (que mira un símbolo y no cambia): `/calendar/earnings` SIN `symbol`, solo
+EE.UU. Mismo limitador, clave y errores que el resto; las fechas son el día UTC de cada extremo (ambos
+incluidos) y un rango invertido o una fecha inválida dan `bad_request` sin salir a la red ni gastar
+cupo. Un cuerpo sin la lista `earningsCalendar` es un error `provider`; una lista vacía, `events: []`.
+
+- **Tope**: Finnhub devuelve como mucho 1 500 filas (`FINNHUB_CALENDAR_MAX_ROWS`) y, si hay más, se
+  queda con las de fecha más lejana: las primeras del rango se pierden **sin aviso**. `received` son
+  las filas crudas y `truncated` es `received >= 1500`: quien llama debe partir el rango en trozos
+  más cortos y volver a pedir.
+- **Filas** (descartes sin lanzar): `symbol` con `normalizeSymbol` e `isValidSymbol` de
+  `@invertir/shared`; `date` un día real (`2026-02-30` no lo es) dentro del rango pedido.
+- **Campos**: `hour` en minúsculas y sin espacios, `bmo` (antes de la apertura), `amc` (tras el cierre) o
+  `dmh` (durante la sesión); cualquier otra cosa, y el vacío (el 60 %), `null`. `quarter` entero de 1 a 4
+  y `year` entero de 1990 a 2100 (fiscales: en diciembre de 2026 Oracle presenta el Q2 de 2027), si no
+  `null`. Los números, finitos (también como texto numérico) o `null`; un ingreso negativo es `null`
+  (el BPA sí puede ser negativo). Un campo inválido no descarta la fila.
+- **Moneda**: los importes (ingresos y BPA) van en la moneda en que informa la empresa: casi siempre
+  dólares, pero las ADR pueden usar la suya (las chinas, yuanes); Finnhub no indica cuál.
+- **Duplicados** por (símbolo, día), que Finnhub da de verdad (una fila idéntica dos veces; el mismo día con
+  el Q2 de 2027 y el de 2026; el mismo valor en dos días seguidos con distinto año): gana la fila con más datos
+  (cada real vale 2 y cada estimado 1); a igualdad, la de (año, trimestre) fiscal mayor; a igualdad,
+  la primera. Dos días distintos son dos eventos.
+- **Orden**: fecha ascendente y luego símbolo.
 
 ### Noticias (`getMarketNews`, `getCompanyNews`)
 
@@ -530,11 +566,13 @@ dividendo salvo PFE (+194 %) y NVDA; rendimiento por dividendo salvo KO (-19,6 %
 
 `pnpm test` no usa la red: todo sale de `test/fixtures`, capturas reales de la SEC y de Finnhub de
 17 empresas (AAPL, MSFT, NVDA, AMD, JPM, WMT, KO, PFE, T, CAT, XOM más su CIK predecesor, ACN, RIVN, O,
-BRK-B y TSM). Las excepciones son las noticias (`news_general`, `news_crypto`,
-`company-news_AAPL`): son **inventadas** (el repositorio es público; ni titulares ni textos reales),
-con la forma de la respuesta de Finnhub y sus casos raros: HTML, entidades, resúmenes vacíos o de
-5 300 caracteres, titulares de Reuters con su sufijo, ID repetido, URL `http`, medio vacío y
-caracteres bidi. No las toca `fixtures:trim`.
+BRK-B y TSM). Las excepciones son las noticias (`news_general`, `news_crypto`, `company-news_AAPL`) y
+el calendario del mercado (`calendar_market`): son **inventadas** (el repositorio es público; ni
+titulares ni empresas ni cifras reales), con la forma de la respuesta de Finnhub y sus casos raros.
+Noticias: HTML, entidades, resúmenes vacíos o de 5 300 caracteres, titulares de Reuters con su sufijo,
+ID repetido, URL `http`, medio vacío y caracteres bidi. Calendario: símbolos con punto, horas vacías,
+valores `null`, ingresos de 7,6e10 y los tres tipos de duplicados. El caso del tope (1 500 filas) se
+genera en el test. No las toca `fixtures:trim`.
 
 ### Recortar fixtures nuevas
 

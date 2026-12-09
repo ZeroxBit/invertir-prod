@@ -47,6 +47,13 @@ vi.mock('@/components/fundamentals/summary-rows', () => ({
   ),
 }));
 
+// Componente de servidor asíncrono (con su propio test): aquí solo se comprueba que se monta.
+vi.mock('@/components/calendar/next-earnings-row', () => ({
+  NextEarningsRow: (props: { symbol: string; type: string }) => (
+    <div data-testid="next-earnings" data-symbol={props.symbol} data-type={props.type} />
+  ),
+}));
+
 vi.mock('@/components/chart', () => ({
   PriceChart: (props: Record<string, unknown>) => (
     <div data-testid="price-chart" data-props={JSON.stringify(props)} />
@@ -160,6 +167,28 @@ describe('ResumenPage: fundamentales', () => {
     await renderPage('SPY');
 
     expect(screen.getByTestId('fundamental-rows').dataset.type).toBe('etf');
+  });
+});
+
+describe('ResumenPage: próximos resultados', () => {
+  it('monta la fila con el símbolo y el tipo, dentro de los datos clave y tras los fundamentales', async () => {
+    await renderPage();
+
+    const row = screen.getByTestId('next-earnings');
+    expect(row.dataset.symbol).toBe('AAPL');
+    expect(row.dataset.type).toBe('stock');
+    expect(row.closest('dl')).not.toBeNull();
+    expect(
+      screen.getByTestId('fundamental-rows').compareDocumentPosition(row) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('también en un ETF (el componente decide que no pinta nada)', async () => {
+    getInstrumentMock.mockResolvedValue(makeInstrument({ symbol: 'SPY', type: 'etf' }));
+    await renderPage('SPY');
+
+    expect(screen.getByTestId('next-earnings').dataset.type).toBe('etf');
   });
 });
 

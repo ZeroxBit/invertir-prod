@@ -9,12 +9,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from '../../src/app.module';
 import {
+  EARNINGS_CALENDAR_QUEUE,
   JOB_QUEUE_PORT,
   NEWS_QUEUE,
   QUEUE_NAME,
   REDIS_CHANNELS,
   REDIS_CLIENT,
 } from '../../src/constants';
+import { MSG_NO_KEY as MSG_CALENDAR_NO_KEY } from '../../src/earnings-calendar/messages';
 import { JobsStartup } from '../../src/jobs/jobs.startup';
 import type { JobQueuePort } from '../../src/jobs/queue-port';
 import { MSG_NO_KEY } from '../../src/news/messages';
@@ -255,6 +257,22 @@ describe('arranque completo del worker', () => {
     const news = app.get<Queue>(getQueueToken(NEWS_QUEUE), { strict: false });
     expect(await news.getJobSchedulers()).toEqual([]);
     expect(await news.getWaitingCount()).toBe(0);
+  });
+
+  it('sin FINNHUB_API_KEY el calendario de resultados no sale a la red: queda unavailable con el mensaje de la clave', async () => {
+    const sync = await waitFor('estado del calendario', async () => {
+      const rows = await prisma.$queryRawUnsafe<Array<{ status: string; message: string | null }>>(
+        `SELECT status::text, message FROM earnings_calendar_sync WHERE id = 1`,
+      );
+      return rows[0];
+    });
+
+    expect(sync).toEqual({ status: 'unavailable', message: MSG_CALENDAR_NO_KEY });
+    expect(await count('SELECT count(*)::int AS n FROM earnings_calendar')).toBe(0);
+    // Sin clave no se registra el job periódico ni se encola nada en la cola del calendario.
+    const calendar = app.get<Queue>(getQueueToken(EARNINGS_CALENDAR_QUEUE), { strict: false });
+    expect(await calendar.getJobSchedulers()).toEqual([]);
+    expect(await calendar.getWaitingCount()).toBe(0);
   });
 
   it('se apaga limpiamente: cierra Redis y no deja el job en curso a medias', async () => {

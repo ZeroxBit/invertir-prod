@@ -88,6 +88,9 @@ async function startPipeline(source: NewsSource | null): Promise<Pipeline> {
     connection,
     concurrency: 1,
   });
+  // Cerrar un worker de BullMQ antes de que termine de conectar deja promesas rechazadas sin
+  // atender ("Connection is closed"): los tests que reinician enseguida esperan a que esté listo.
+  await worker.waitUntilReady();
   await new NewsStartup({ store, queue: port, hasKey: source !== null, logger, now }).run();
   const watcher = new NewsRequestWatcher({
     subscription: new RedisChannelSubscription(

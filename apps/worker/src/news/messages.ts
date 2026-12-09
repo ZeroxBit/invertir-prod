@@ -1,5 +1,7 @@
 import { isFundamentalsError } from '@invertir/fundamentals';
 
+import { isRetryable } from '../finnhub/errors';
+
 /**
  * Mensajes (en español, aptos para el usuario) que el worker deja en `news_feeds.message` y
  * `news_status.message`. Ninguno incluye el texto del error original (podría traer rutas, cabeceras o
@@ -74,10 +76,4 @@ export function finalFailureFor(error: unknown, forFeed = false): FinalFailure {
   return { status: 'error', message: MSG_GENERIC };
 }
 
-/**
- * ¿Merece la pena reintentar? Los errores de Finnhub dicen si son transitorios; cualquier otro (la
- * BD, un fallo inesperado) se trata como reintentable.
- */
-export function isRetryable(error: unknown): boolean {
-  return isFundamentalsError(error) ? error.retryable : true;
-}
+export { isRetryable };

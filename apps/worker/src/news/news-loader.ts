@@ -1,9 +1,7 @@
-import { isFundamentalsError } from '@invertir/fundamentals';
 import { NEWS_RETENTION_DAYS, newsScopeFor, type NewsStatus } from '@invertir/shared';
 
-import { redactSecrets } from '../common/redact';
 import type { NewsLoadData } from '../constants';
-import { describeError } from '../jobs/errors';
+import { describeFinnhubError, type AttemptInfo } from '../finnhub/errors';
 import type { JobLogger } from '../jobs/types';
 import { prepareNews } from './articles';
 import { fetchWithEmptyRetry, realSleep } from './empty-retry';
@@ -13,13 +11,7 @@ import { isPending, type InstrumentRef, type NewsStore } from './store';
 
 const DAY_MS = 86_400_000;
 
-/** Intento en curso de un job de BullMQ. */
-export interface AttemptInfo {
-  /** Número de intento, desde 1. */
-  attempt: number;
-  /** Intentos máximos del job. */
-  attempts: number;
-}
+export type { AttemptInfo };
 
 /** Resultado de una descarga, para el resumen del log. */
 export interface NewsLoadOutcome {
@@ -45,16 +37,8 @@ export interface NewsLoaderDeps {
   sleep?: (ms: number) => Promise<void>;
 }
 
-/**
- * Texto de un error apto para el log: el código y el mensaje, sin claves ni direcciones (una URL
- * puede llevar datos en la query y el texto de un error de la BD, el contenido de una fila).
- */
-export function describeNewsError(error: unknown): string {
-  const text = isFundamentalsError(error)
-    ? `${error.code}: ${redactSecrets(error.message)}`
-    : describeError(error);
-  return text.replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '(url)');
-}
+/** Texto de un error apto para el log (ver {@link describeFinnhubError}). */
+export const describeNewsError = describeFinnhubError;
 
 /**
  * Descarga las noticias de UN valor. La BD es la fuente de verdad (`news_status`): la API pide la

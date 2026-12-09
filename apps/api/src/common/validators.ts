@@ -6,7 +6,7 @@ import {
   type ValidationOptions,
 } from 'class-validator';
 
-import { MIN_TRANSACTION_DATE, isIsoDate } from '../../common/dates';
+import { MIN_TRANSACTION_DATE, isIsoDate } from './dates';
 
 /** Normaliza (mayúsculas y sin espacios) un símbolo escrito en un parámetro de consulta. */
 export const NormalizeSymbol = (): PropertyDecorator =>
@@ -31,7 +31,10 @@ export function IsSymbolParam(validationOptions?: ValidationOptions): PropertyDe
   };
 }
 
-/** Valida que el valor sea una fecha de calendario real `YYYY-MM-DD`, desde 1970. */
+/**
+ * Valida que el valor sea una fecha de calendario real `YYYY-MM-DD`, desde 1970. La usan los
+ * parámetros de fecha de las consultas (operaciones del portafolio, calendario de resultados).
+ */
 export function IsCalendarDate(validationOptions?: ValidationOptions): PropertyDecorator {
   return (target, propertyName) => {
     registerDecorator({

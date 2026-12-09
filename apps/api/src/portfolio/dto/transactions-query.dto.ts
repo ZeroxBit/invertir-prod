@@ -7,8 +7,13 @@ import {
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 
 import { MAX_CURSOR_LENGTH } from '../../common/cursor';
+import {
+  IsCalendarDate,
+  IsNotBeforeDate,
+  IsSymbolParam,
+  NormalizeSymbol,
+} from '../../common/validators';
 import { IsIntegerInRange, ToInteger } from '../../instruments/dto/validators';
-import { IsCalendarDate, IsNotBeforeDate, IsSymbolParam, NormalizeSymbol } from './validators';
 
 /** Parámetros de consulta de `GET /portfolio/transactions`. */
 export class TransactionsQueryDto implements TransactionsQuery {

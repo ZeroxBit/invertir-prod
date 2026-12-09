@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { AlertsModule } from './alerts/alerts.module';
+import { CalendarModule } from './calendar/calendar.module';
 import { ClockModule } from './common/clock';
 import { AppConfigModule } from './config/config.module';
 import { FavoritesModule } from './favorites/favorites.module';
@@ -25,6 +26,7 @@ import { TechnicalModule } from './technical/technical.module';
     HealthModule,
     InstrumentsModule,
     AlertsModule,
+    CalendarModule,
     FavoritesModule,
     FundamentalsModule,
     MarketsModule,

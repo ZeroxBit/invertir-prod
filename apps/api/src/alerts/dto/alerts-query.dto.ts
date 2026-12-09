@@ -1,6 +1,6 @@
 import { IsOptional } from 'class-validator';
 
-import { IsSymbolParam, NormalizeSymbol } from '../../portfolio/dto/validators';
+import { IsSymbolParam, NormalizeSymbol } from '../../common/validators';
 
 /** Parámetros de consulta de `GET /alerts`. */
 export class AlertsQueryDto {

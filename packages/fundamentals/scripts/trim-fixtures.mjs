@@ -88,7 +88,7 @@ const keptConcepts = new Set([...concepts.allConceptNames(), ...EXPLANATION_CONC
 const keptDei = new Set([concepts.DEI_SHARES_CONCEPT]);
 const keptIfrs = new Set(['Revenue', 'ProfitLoss', 'Assets']);
 /** Fixtures de Finnhub inventadas a mano, que este script no borra ni regenera. */
-const INVENTED_FINNHUB_FIXTURES = /^(news|company-news)_.*\.json$/;
+const INVENTED_FINNHUB_FIXTURES = /^(?:(?:news|company-news)_.*|calendar_market)\.json$/;
 
 const keptFields = ['start', 'end', 'val', 'accn', 'fy', 'fp', 'form', 'filed'];
 
@@ -210,8 +210,9 @@ function write(relative, data, { compress = false } = {}) {
 }
 
 rmSync(join(options.out, 'sec'), { recursive: true, force: true });
-// En `finnhub` solo se borran las capturas: las noticias (`news_*`, `company-news_*`) son
-// INVENTADAS a mano (el repositorio es público) y no salen de ninguna captura.
+// En `finnhub` solo se borran las capturas: las noticias (`news_*`, `company-news_*`) y el
+// calendario del mercado (`calendar_market`) son INVENTADOS a mano (el repositorio es público) y no
+// salen de ninguna captura.
 const finnhubOut = join(options.out, 'finnhub');
 if (existsSync(finnhubOut)) {
   for (const file of readdirSync(finnhubOut)) {

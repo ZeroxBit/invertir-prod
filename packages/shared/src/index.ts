@@ -1,5 +1,6 @@
 export * from './alerts';
 export * from './api';
+export * from './calendar';
 export * from './favorites';
 export * from './fundamentals';
 export * from './health';

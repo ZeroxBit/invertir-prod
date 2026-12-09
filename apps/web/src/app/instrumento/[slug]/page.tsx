@@ -1,6 +1,7 @@
 import { slugToSymbol } from '@invertir/shared';
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { NextEarningsRow } from '@/components/calendar/next-earnings-row';
 import { PriceChart } from '@/components/chart';
 import { FundamentalSummaryRows } from '@/components/fundamentals/summary-rows';
 import { KeyStats } from '@/components/instrument/key-stats';
@@ -55,10 +56,16 @@ export default async function ResumenPage({ params }: { params: Promise<{ slug: 
         <KeyStats
           instrument={instrument}
           extraRows={
-            // Los fundamentales llegan en streaming: no retrasan el gráfico ni el resto de los datos.
-            <Suspense fallback={null}>
-              <FundamentalSummaryRows symbol={instrument.symbol} type={instrument.type} />
-            </Suspense>
+            // Los fundamentales y la próxima presentación de resultados llegan en streaming: no
+            // retrasan el gráfico ni el resto de los datos, y si fallan no pintan nada.
+            <>
+              <Suspense fallback={null}>
+                <FundamentalSummaryRows symbol={instrument.symbol} type={instrument.type} />
+              </Suspense>
+              <Suspense fallback={null}>
+                <NextEarningsRow symbol={instrument.symbol} type={instrument.type} />
+              </Suspense>
+            </>
           }
         />
       </div>

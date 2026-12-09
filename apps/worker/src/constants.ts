@@ -170,3 +170,35 @@ export const NEWS_SOURCE = Symbol('NEWS_SOURCE');
 export const NEWS_QUEUE_PORT = Symbol('NEWS_QUEUE_PORT');
 export const NEWS_LOADER = Symbol('NEWS_LOADER');
 export const NEWS_FEEDS_RUNNER = Symbol('NEWS_FEEDS_RUNNER');
+
+// ---------------------------------------------------------------------------------------------
+// Calendario de resultados (Fase 6B)
+// ---------------------------------------------------------------------------------------------
+
+/** Cola de BullMQ del calendario de resultados: propia, para que sus ~11 peticiones no frenen a las noticias. */
+export const EARNINGS_CALENDAR_QUEUE = 'earnings-calendar';
+
+/** Nombres de los jobs de la cola del calendario de resultados. */
+export const EARNINGS_CALENDAR_JOB_NAMES = {
+  /** Descarga de toda la ventana (de hace 21 días a dentro de 91), si está vencida. */
+  sync: 'earnings-calendar-sync',
+} as const;
+
+/**
+ * Un calendario descargado hace menos que esto no se vuelve a pedir (ni en un reinicio ni en un
+ * reintento). Es menor que el intervalo de 60 minutos: la pasada programada siempre encuentra el
+ * calendario vencido.
+ */
+export const EARNINGS_CALENDAR_FRESH_MS = 55 * 60 * 1000;
+/** Días de cada trozo que se pide a Finnhub (fechas de los dos extremos incluidas). */
+export const EARNINGS_CALENDAR_CHUNK_DAYS = 14;
+/** Espera antes de volver a preguntar por un trozo vacío que tenía filas guardadas (a veces es pasajero). */
+export const EARNINGS_CALENDAR_EMPTY_RETRY_MS = 2000;
+/** Filas máximas por lote al guardar el calendario. */
+export const EARNINGS_CALENDAR_BATCH_SIZE = 500;
+
+/** Tokens de inyección de dependencias del calendario de resultados. */
+export const EARNINGS_CALENDAR_STORE = Symbol('EARNINGS_CALENDAR_STORE');
+export const EARNINGS_CALENDAR_SOURCE = Symbol('EARNINGS_CALENDAR_SOURCE');
+export const EARNINGS_CALENDAR_QUEUE_PORT = Symbol('EARNINGS_CALENDAR_QUEUE_PORT');
+export const EARNINGS_CALENDAR_RUNNER = Symbol('EARNINGS_CALENDAR_RUNNER');

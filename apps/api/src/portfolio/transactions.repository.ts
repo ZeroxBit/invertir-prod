@@ -22,6 +22,21 @@ export const PORTFOLIO_LOCK_KEY = 7_301_002;
 /** Opciones de las transacciones: con muchas escrituras simultáneas hacen cola por el lock. */
 const TRANSACTION_OPTIONS = { maxWait: 10_000, timeout: 10_000 } as const;
 
+/** Columnas de una operación que lee {@link toLedgerRow}: lo que necesita el libro, sin las notas ni las fechas de registro. */
+export const LEDGER_ROW_SELECT = {
+  id: true,
+  instrumentId: true,
+  type: true,
+  tradeDate: true,
+  quantity: true,
+  price: true,
+  amount: true,
+  fee: true,
+  splitFrom: true,
+  splitTo: true,
+  fxRate: true,
+} as const satisfies Prisma.TransactionSelect;
+
 /** Convierte una operación de la BD en la fila que lee la validación cronológica. */
 export function toLedgerRow(record: {
   id: number;
@@ -78,19 +93,7 @@ export class LockedLedger {
   /** Todas las operaciones del libro, en cualquier orden (la validación las ordena). */
   async rows(): Promise<LedgerRow[]> {
     const records = await this.tx.transaction.findMany({
-      select: {
-        id: true,
-        instrumentId: true,
-        type: true,
-        tradeDate: true,
-        quantity: true,
-        price: true,
-        amount: true,
-        fee: true,
-        splitFrom: true,
-        splitTo: true,
-        fxRate: true,
-      },
+      select: LEDGER_ROW_SELECT,
     });
     return records.map(toLedgerRow);
   }

@@ -1,6 +1,8 @@
 import type {
   CandlesQuery,
   CandlesResponse,
+  EarningsCalendarQuery,
+  EarningsCalendarResponse,
   EarningsResponse,
   FavoriteItem,
   FavoritesResponse,
@@ -237,5 +239,23 @@ export function getInstrumentNews(
   return fetchJson<InstrumentNewsResponse>(`${instrumentPath(symbol)}/news`, {
     ...options,
     query: { limit, cursor },
+  });
+}
+
+/**
+ * `GET /calendar/earnings?from=&to=&symbol=`: las empresas de EE.UU. que presentan resultados en un
+ * rango de días de calendario (`YYYY-MM-DD`, el día de Nueva York), ordenadas por fecha, momento de
+ * la sesión e ingresos estimados. Sin `from` ni `to` es la semana actual; el rango no puede pasar
+ * de 31 días (113 con `symbol`). Nunca pide la descarga al worker: `state.refreshing` avisa de que
+ * hay una en marcha.
+ */
+export function getEarningsCalendar(
+  query: EarningsCalendarQuery = {},
+  options: ApiRequestOptions = {},
+): Promise<EarningsCalendarResponse> {
+  const { from, to, symbol } = query;
+  return fetchJson<EarningsCalendarResponse>('/calendar/earnings', {
+    ...options,
+    query: { from, to, symbol },
   });
 }

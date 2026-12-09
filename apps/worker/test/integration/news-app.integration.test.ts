@@ -12,6 +12,8 @@ import { ClockModule } from '../../src/common/clock.module';
 import { AppConfigModule } from '../../src/config/config.module';
 import type { WorkerConfig } from '../../src/config/env.schema';
 import {
+  EARNINGS_CALENDAR_QUEUE,
+  EARNINGS_CALENDAR_SOURCE,
   FINNHUB_SOURCE,
   NEWS_QUEUE,
   NEWS_SOURCE,
@@ -19,6 +21,8 @@ import {
   REDIS_CLIENT,
   WORKER_CONFIG,
 } from '../../src/constants';
+import { EarningsCalendarModule } from '../../src/earnings-calendar/earnings-calendar.module';
+import { EARNINGS_CALENDAR_EVERY_MS } from '../../src/earnings-calendar/queue-port';
 import { FundamentalsModule } from '../../src/fundamentals/fundamentals.module';
 import { NewsModule } from '../../src/news/news.module';
 import { NEWS_FEEDS_EVERY_MS } from '../../src/news/queue-port';
@@ -58,7 +62,10 @@ vi.mock('@invertir/fundamentals', async (importOriginal) => {
   const stubFetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
     const path = url.pathname.replace(/^\/api\/v1/, '');
-    const key = `${path}?${url.searchParams.get('category') ? `category=${url.searchParams.get('category')}` : `symbol=${url.searchParams.get('symbol')}`}`;
+    const key =
+      path === '/calendar/earnings'
+        ? `${path}?from=${url.searchParams.get('from')}&to=${url.searchParams.get('to')}`
+        : `${path}?${url.searchParams.get('category') ? `category=${url.searchParams.get('category')}` : `symbol=${url.searchParams.get('symbol')}`}`;
     probe.requests.push(key);
     const token = new Headers(init?.headers).get('x-finnhub-token');
     if (token) probe.tokens.add(token);
@@ -66,6 +73,24 @@ vi.mock('@invertir/fundamentals', async (importOriginal) => {
     if (path === '/news') {
       const category = url.searchParams.get('category') ?? '';
       body = [article(8000 + probe.requests.length, `Noticia ${category}`, '')];
+    } else if (path === '/calendar/earnings') {
+      // Un evento a tres días vista: cae en el trozo que lo contiene (el cliente filtra por rango).
+      const date = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+      body = {
+        earningsCalendar: [
+          {
+            date,
+            epsActual: null,
+            epsEstimate: 1.1,
+            hour: 'amc',
+            quarter: 4,
+            revenueActual: null,
+            revenueEstimate: 5e9,
+            symbol: 'ZZWIRE',
+            year: 2026,
+          },
+        ],
+      };
     } else if (path === '/company-news') {
       const symbol = url.searchParams.get('symbol') ?? '';
       body = [article(9000, `Noticia de ${symbol}`, symbol)];
@@ -101,6 +126,7 @@ vi.mock('@invertir/fundamentals', async (importOriginal) => {
     }),
     FundamentalsModule,
     NewsModule,
+    EarningsCalendarModule,
   ],
 })
 class NewsTestRootModule {}
@@ -111,6 +137,7 @@ let app: INestApplicationContext;
 let prisma: PrismaService;
 let redis: Redis;
 let queue: Queue;
+let calendarQueue: Queue;
 let closed = false;
 
 const statusOf = async (symbol: string) =>
@@ -149,6 +176,7 @@ beforeAll(async () => {
     abortOnError: false,
   });
   queue = app.get<Queue>(getQueueToken(NEWS_QUEUE), { strict: false });
+  calendarQueue = app.get<Queue>(getQueueToken(EARNINGS_CALENDAR_QUEUE), { strict: false });
 });
 
 afterAll(async () => {
@@ -167,6 +195,7 @@ describe('noticias dentro del contenedor de Nest, con clave de Finnhub', () => {
     const shared = app.get(FINNHUB_SOURCE, { strict: false });
     expect(shared).toBe(probe.instances[0]);
     expect(app.get(NEWS_SOURCE, { strict: false })).toBe(shared);
+    expect(app.get(EARNINGS_CALENDAR_SOURCE, { strict: false })).toBe(shared);
   });
 
   it('al arrancar descarga las cuatro categorías con ese cliente y con la clave en la cabecera', async () => {
@@ -222,6 +251,35 @@ describe('noticias dentro del contenedor de Nest, con clave de Finnhub', () => {
     ).not.toContain(FAKE_KEY);
   });
 
+  it('el calendario de resultados se descarga con ese mismo cliente y registra su job periódico en su cola', async () => {
+    await waitFor('calendario listo', async () => {
+      const rows = await prisma.$queryRawUnsafe<Array<{ status: string }>>(
+        `SELECT status::text FROM earnings_calendar_sync WHERE id = 1`,
+      );
+      return rows[0]?.status === 'ready' || undefined;
+    });
+
+    // Nueve trozos de 14 días (la ventana de hace 21 días a dentro de 91), con la clave en la cabecera.
+    expect(
+      probe.requests.filter((request) => request.startsWith('/calendar/earnings')),
+    ).toHaveLength(9);
+    expect([...probe.tokens]).toEqual([FAKE_KEY]);
+    expect(probe.instances).toHaveLength(1);
+    expect(
+      await prisma.$queryRawUnsafe(`SELECT symbol FROM earnings_calendar ORDER BY symbol`),
+    ).toEqual([{ symbol: 'ZZWIRE' }]);
+
+    const schedulers = await calendarQueue.getJobSchedulers();
+    expect(calendarQueue.name).toBe('earnings-calendar');
+    expect(schedulers).toHaveLength(1);
+    expect(schedulers[0]).toMatchObject({
+      key: 'earnings-calendar-sync',
+      name: 'earnings-calendar-sync',
+      every: EARNINGS_CALENDAR_EVERY_MS,
+    });
+    expect(await calendarQueue.getDelayedCount()).toBe(1);
+  });
+
   it('se apaga limpiamente: cierra la suscripción del canal, la cola y Redis', async () => {
     const client = app.get<Redis>(REDIS_CLIENT, { strict: false });
     expect(client.status).toBe('ready');
@@ -233,6 +291,7 @@ describe('noticias dentro del contenedor de Nest, con clave de Finnhub', () => {
     expect(Date.now() - started).toBeLessThan(20_000);
     expect(client.status).toBe('end');
     expect((await queue.client).status).toBe('end');
+    expect((await calendarQueue.client).status).toBe('end');
     expect(await redis.pubsub('CHANNELS', 'news-request:db1')).toEqual([]);
   });
 });

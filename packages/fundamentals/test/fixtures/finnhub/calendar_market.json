@@ -1,0 +1,290 @@
+{
+  "earningsCalendar": [
+    {
+      "date": "2026-12-07",
+      "epsActual": 0.47,
+      "epsEstimate": 0.42,
+      "hour": "amc",
+      "quarter": 1,
+      "revenueActual": 1310000000,
+      "revenueEstimate": 1250000000,
+      "symbol": "ZNOR",
+      "year": 2027
+    },
+    {
+      "date": "2026-12-07",
+      "epsActual": -0.11,
+      "epsEstimate": -0.15,
+      "hour": "bmo",
+      "quarter": 4,
+      "revenueActual": 61200000,
+      "revenueEstimate": 58000000,
+      "symbol": "ZTAL",
+      "year": 2026
+    },
+    {
+      "date": "2026-12-07",
+      "epsActual": null,
+      "epsEstimate": null,
+      "hour": "",
+      "quarter": 3,
+      "revenueActual": null,
+      "revenueEstimate": null,
+      "symbol": "ZSML",
+      "year": 2026
+    },
+    {
+      "date": "2026-12-07",
+      "epsActual": null,
+      "epsEstimate": 0.1,
+      "hour": "",
+      "quarter": 3,
+      "revenueActual": null,
+      "revenueEstimate": 21000000,
+      "symbol": "ZPPI",
+      "year": 2026
+    },
+    {
+      "date": "2026-12-07",
+      "epsActual": null,
+      "epsEstimate": 0.1,
+      "hour": "",
+      "quarter": 3,
+      "revenueActual": null,
+      "revenueEstimate": 21000000,
+      "symbol": "ZPPI",
+      "year": 2026
+    },
+    {
+      "date": "2026-12-08",
+      "epsActual": null,
+      "epsEstimate": 1.18,
+      "hour": "bmo",
+      "quarter": 4,
+      "revenueActual": null,
+      "revenueEstimate": 9800000000,
+      "symbol": "ZGLX",
+      "year": 2026
+    },
+    {
+      "date": "2026-12-08",
+      "epsActual": null,
+      "epsEstimate": 0.05,
+      "hour": "dmh",
+      "quarter": 2,
+      "revenueActual": null,
+      "revenueEstimate": 310000000,
+      "symbol": "ZINI",
+      "year": 2027
+    },
+    {
+      "date": "2026-12-08",
+      "epsActual": null,
+      "epsEstimate": 2.31,
+      "hour": "amc",
+      "quarter": 1,
+      "revenueActual": null,
+      "revenueEstimate": 4410000000,
+      "symbol": "ZACM",
+      "year": 2027
+    },
+    {
+      "date": "2026-12-08",
+      "epsActual": null,
+      "epsEstimate": 0.77,
+      "hour": "",
+      "quarter": 4,
+      "revenueActual": null,
+      "revenueEstimate": null,
+      "symbol": "ZWNG",
+      "year": 2026
+    },
+    {
+      "date": "2026-12-08",
+      "epsActual": 0.35,
+      "epsEstimate": 0.31,
+      "hour": "amc",
+      "quarter": 2,
+      "revenueActual": 152000000,
+      "revenueEstimate": 140000000,
+      "symbol": "ZMSS",
+      "year": 2026
+    },
+    {
+      "date": "2026-12-08",
+      "epsActual": null,
+      "epsEstimate": 0.33,
+      "hour": "amc",
+      "quarter": 2,
+      "revenueActual": null,
+      "revenueEstimate": 150000000,
+      "symbol": "ZMSS",
+      "year": 2027
+    },
+    {
+      "date": "2026-12-09",
+      "epsActual": null,
+      "epsEstimate": 1.64,
+      "hour": "amc",
+      "quarter": 2,
+      "revenueActual": null,
+      "revenueEstimate": 76000000000,
+      "symbol": "ZORX",
+      "year": 2027
+    },
+    {
+      "date": "2026-12-09",
+      "epsActual": null,
+      "epsEstimate": 0.58,
+      "hour": "bmo",
+      "quarter": 2,
+      "revenueActual": null,
+      "revenueEstimate": 1020000000,
+      "symbol": "ZBF.B",
+      "year": 2027
+    },
+    {
+      "date": "2026-12-09",
+      "epsActual": null,
+      "epsEstimate": 0.22,
+      "hour": "bmo",
+      "quarter": 4,
+      "revenueActual": null,
+      "revenueEstimate": 775000000,
+      "symbol": "ZFAB",
+      "year": 2026
+    },
+    {
+      "date": "2026-12-09",
+      "epsActual": null,
+      "epsEstimate": 0.09,
+      "hour": "",
+      "quarter": 3,
+      "revenueActual": null,
+      "revenueEstimate": null,
+      "symbol": "ZLIT",
+      "year": 2026
+    },
+    {
+      "date": "2026-12-09",
+      "epsActual": null,
+      "epsEstimate": 0.5,
+      "hour": "bmo",
+      "quarter": 1,
+      "revenueActual": null,
+      "revenueEstimate": 1000000000,
+      "symbol": "ZDUP",
+      "year": 2027
+    },
+    {
+      "date": "2026-12-09",
+      "epsActual": null,
+      "epsEstimate": 0.52,
+      "hour": "amc",
+      "quarter": 1,
+      "revenueActual": null,
+      "revenueEstimate": 1100000000,
+      "symbol": "ZDUP",
+      "year": 2027
+    },
+    {
+      "date": "2026-12-10",
+      "epsActual": null,
+      "epsEstimate": 0.2,
+      "hour": "",
+      "quarter": 3,
+      "revenueActual": null,
+      "revenueEstimate": 90000000,
+      "symbol": "ZREX",
+      "year": 2026
+    },
+    {
+      "date": "2026-12-11",
+      "epsActual": null,
+      "epsEstimate": 0.2,
+      "hour": "",
+      "quarter": 3,
+      "revenueActual": null,
+      "revenueEstimate": 90000000,
+      "symbol": "ZREX",
+      "year": 2027
+    },
+    {
+      "date": "2026-12-10",
+      "epsActual": null,
+      "epsEstimate": null,
+      "hour": "bmo",
+      "quarter": 4,
+      "revenueActual": null,
+      "revenueEstimate": null,
+      "symbol": "ZLUC",
+      "year": 2026
+    },
+    {
+      "date": "2026-12-10",
+      "epsActual": null,
+      "epsEstimate": 3.05,
+      "hour": "amc",
+      "quarter": 1,
+      "revenueActual": null,
+      "revenueEstimate": 52300000000,
+      "symbol": "ZCON",
+      "year": 2027
+    },
+    {
+      "date": "2026-12-10",
+      "epsActual": null,
+      "epsEstimate": 0.01,
+      "hour": "dmh",
+      "quarter": 2,
+      "revenueActual": null,
+      "revenueEstimate": 4000000,
+      "symbol": "ZPRO",
+      "year": 2027
+    },
+    {
+      "date": "2026-12-11",
+      "epsActual": 0.94,
+      "epsEstimate": 0.9,
+      "hour": "bmo",
+      "quarter": 4,
+      "revenueActual": 2250000000,
+      "revenueEstimate": 2200000000,
+      "symbol": "ZAAA",
+      "year": 2026
+    },
+    {
+      "date": "2026-12-11",
+      "epsActual": 0.12,
+      "epsEstimate": null,
+      "hour": "",
+      "quarter": 4,
+      "revenueActual": 330000000,
+      "revenueEstimate": null,
+      "symbol": "ZBBB",
+      "year": 2026
+    },
+    {
+      "date": "2026-12-11",
+      "epsActual": null,
+      "epsEstimate": 0.4,
+      "hour": "amc",
+      "quarter": 2,
+      "revenueActual": null,
+      "revenueEstimate": null,
+      "symbol": "ZCCC",
+      "year": 2027
+    },
+    {
+      "date": "2026-12-12",
+      "epsActual": null,
+      "epsEstimate": null,
+      "hour": "",
+      "quarter": 4,
+      "revenueActual": null,
+      "revenueEstimate": null,
+      "symbol": "ZWKD",
+      "year": 2026
+    }
+  ]
+}

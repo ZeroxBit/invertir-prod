@@ -18,6 +18,7 @@ import {
   type FinnhubMetrics,
   type FinnhubProfile,
 } from './mappers';
+import { mapEarningsCalendar, type FinnhubEarningsCalendar } from './calendar-mapper';
 import {
   FINNHUB_NEWS_CATEGORIES,
   mapNewsArticles,
@@ -61,11 +62,17 @@ export interface FinnhubClientOptions {
 
 type Params = Record<string, string | number | undefined>;
 
-/** Rango de fechas de {@link FinnhubClient.getCompanyNews}; se usa el día UTC de cada extremo. */
-export interface FinnhubNewsRange {
+/**
+ * Rango de fechas de {@link FinnhubClient.getCompanyNews} y
+ * {@link FinnhubClient.getEarningsCalendar}: se usa el día UTC de cada extremo (ambos incluidos).
+ */
+export interface FinnhubDateRange {
   from: Date;
   to: Date;
 }
+
+/** Rango de fechas de {@link FinnhubClient.getCompanyNews}. */
+export type FinnhubNewsRange = FinnhubDateRange;
 
 /**
  * Cliente de la API de Finnhub (plan gratuito): perfil, métricas, resultados trimestrales,
@@ -154,6 +161,32 @@ export class FinnhubClient {
     return upcoming[0] ?? null;
   }
 
+  /**
+   * Calendario de resultados de TODO el mercado de EE.UU. (`/calendar/earnings` sin símbolo) entre
+   * dos días UTC (ambos incluidos). Es aparte de {@link getNextEarnings}, que mira un solo símbolo.
+   *
+   * Finnhub devuelve como mucho {@link FINNHUB_CALENDAR_MAX_ROWS} filas; si hay más, se queda con
+   * las de fecha más lejana y pierde las primeras sin avisar. `truncated` lo detecta (`received`
+   * llegó al tope): quien llama debe partir el rango en trozos más cortos. Las filas salen limpias:
+   * sin símbolos inválidos ni fechas fuera del rango, con un solo evento por (símbolo, día), por
+   * fecha ascendente y luego por símbolo (ver {@link mapEarningsCalendar}).
+   *
+   * Un rango invertido (por día) o una fecha inválida dan `bad_request` sin salir a la red ni gastar
+   * cupo. Un cuerpo sin la lista `earningsCalendar` es un error `provider`; una lista vacía, un
+   * calendario sin eventos.
+   */
+  async getEarningsCalendar(range: FinnhubDateRange): Promise<FinnhubEarningsCalendar> {
+    const days = dateRangeDays(range, 'del calendario');
+    const body = await this.request('/calendar/earnings', days, { withSymbol: false });
+    if (!isRecord(body) || !Array.isArray(body.earningsCalendar)) {
+      throw new FundamentalsError(
+        'provider',
+        'Finnhub devolvió una respuesta inesperada en /calendar/earnings (falta la lista earningsCalendar)',
+      );
+    }
+    return mapEarningsCalendar(body.earningsCalendar, days);
+  }
+
   /** Recomendaciones de analistas por mes (`/stock/recommendation`), del más reciente al más antiguo. */
   async getRecommendations(symbol: string): Promise<RecommendationTrend[]> {
     const body = await this.request('/stock/recommendation', { symbol });
@@ -191,7 +224,7 @@ export class FinnhubClient {
    * Un rango invertido o una fecha inválida dan `bad_request` sin salir a la red.
    */
   async getCompanyNews(symbol: string, range: FinnhubNewsRange): Promise<FinnhubNewsArticle[]> {
-    const { from, to } = newsRangeDays(range);
+    const { from, to } = dateRangeDays(range, 'noticias');
     const body = await this.request('/company-news', { symbol, from, to });
     return this.mapNews('/company-news', body);
   }
@@ -306,19 +339,22 @@ function utcDay(value: unknown): string | undefined {
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
 }
 
-/** Valida el rango de `getCompanyNews`: fechas válidas y `from` no posterior a `to` (por día UTC). */
-function newsRangeDays(range: FinnhubNewsRange): { from: string; to: string } {
+/**
+ * Valida un rango de fechas (`getCompanyNews`, `getEarningsCalendar`): fechas válidas y `from` no
+ * posterior a `to` (por día UTC). `what` completa el mensaje de error.
+ */
+function dateRangeDays(range: FinnhubDateRange, what: string): { from: string; to: string } {
   const from = utcDay(range?.from);
   const to = utcDay(range?.to);
   if (from === undefined || to === undefined) {
-    throw new FundamentalsError('bad_request', 'Rango de fechas de noticias inválido', {
+    throw new FundamentalsError('bad_request', `Rango de fechas de ${what} inválido`, {
       retryable: false,
     });
   }
   if (from > to) {
     throw new FundamentalsError(
       'bad_request',
-      'Rango de fechas de noticias invertido: "from" es posterior a "to"',
+      `Rango de fechas de ${what} invertido: "from" es posterior a "to"`,
       { retryable: false },
     );
   }

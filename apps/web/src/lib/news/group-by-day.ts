@@ -24,7 +24,7 @@ export interface GroupByDayOptions {
 const NO_DATE_KEY = 'sin-fecha';
 
 /** Componentes numéricos de un instante en una zona: el día `AAAA-MM-DD` que le corresponde. */
-function dayKey(date: Date, timeZone: string): string {
+export function dayKey(date: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     year: 'numeric',

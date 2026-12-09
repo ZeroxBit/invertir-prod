@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ClockModule } from './common/clock.module';
 import { AppConfigModule } from './config/config.module';
 import { DbModule } from './db/db.module';
+import { EarningsCalendarModule } from './earnings-calendar/earnings-calendar.module';
 import { FundamentalsModule } from './fundamentals/fundamentals.module';
 import { HeartbeatModule } from './heartbeat/heartbeat.module';
 import { JobsModule } from './jobs/jobs.module';
@@ -25,6 +26,7 @@ import { TrackingStateModule } from './tracking/tracking-state';
     JobsModule,
     FundamentalsModule,
     NewsModule,
+    EarningsCalendarModule,
   ],
 })
 export class AppModule {}

@@ -180,7 +180,8 @@ Variables de entorno (las añade el usuario en `.env`; nunca se suben al reposit
 - `candles_1m` y `candles_1d` (hypertables). Los intervalos 5m, 15m, 30m, 1h y 4h se calculan desde `candles_1m`, y 1S y 1M desde `candles_1d`, con `time_bucket` al consultar. Los agregados continuos quedan como optimización para cuando el volumen de datos lo pida.
 - `quotes_latest` (respaldo en BD; la fuente rápida es Redis)
 - `financial_statements` (tipo, periodo, fecha fiscal y datos en jsonb), `ratios_snapshot`, `company_profiles`
-- `dividends`, `splits`, `earnings` (estimado y real de EPS e ingresos)
+- `dividends`, `splits`, `earnings_reports` (resultados de cada acción, Fase 4)
+- `earnings_calendar` (calendario de resultados de todo el mercado) y `earnings_calendar_sync` (estado de la descarga)
 - `news_articles` + `news_instruments`, `news_feeds` (estado de cada categoría general) y `news_status` (estado de la carga por instrumento)
 - `favorites`
 - `transactions` (compra, venta, dividendo o split; cantidad, precio, comisión, fecha y tipo de cambio opcional)
@@ -193,7 +194,7 @@ Variables de entorno (las añade el usuario en `.env`; nunca se suben al reposit
 - `GET /instruments/:symbol` (también `/quote`, `/candles?interval=&from=&to=`, `/technical?interval=`, `/financials?statement=&period=`, `/ratios`, `/dividends`, `/earnings`, `/profile` y `/news`)
 - `GET /markets/overview`, `GET /markets/movers?type=gainers|losers|active`, `GET /markets/heatmap?index=`
 - `POST /screener`
-- `GET /calendar/economic|earnings|dividends?from=&to=&country=`
+- `GET /calendar/earnings?from=&to=&symbol=` (el calendario económico queda fuera)
 - `GET /news?category=&limit=&cursor=` y `GET /instruments/:symbol/news?limit=&cursor=`
 - `GET /portfolio?currency=USD|MXN`, `GET /portfolio/history` y CRUD de `/portfolio/transactions`
 - CRUD de `/alerts`, con `POST /alerts/preview` para saber si la condición ya se cumple antes de guardar
@@ -216,7 +217,7 @@ Variables de entorno (las añade el usuario en `.env`; nunca se suben al reposit
 | Cierre de velas intradía y velas diarias (EOD) | Continuo / al cierre |
 | Carga del histórico de velas al dar de alta un símbolo | Bajo demanda |
 | Fundamentales, ratios y perfil | Semanal y tras cada reporte |
-| Calendarios | Diario |
+| Calendario de resultados | Cada hora (de 21 días atrás a 91 adelante), y al arrancar si tiene más de una hora |
 | Noticias generales | Cada 10 minutos, y al arrancar si las guardadas tienen más de 10 minutos |
 | Noticias de un valor | Bajo demanda, al abrir su ficha |
 | Resumen técnico de símbolos populares (precalculado) | Cada minuto por temporalidad |
@@ -451,10 +452,38 @@ Decidido con el usuario el 2026-12-07: primero lo útil para un uso local de una
 | F6A.4 ⇄ | API: `GET /news` y `GET /instruments/:symbol/news` | `apps/api/**` | Paginación sin saltos ni repetidos |
 | F6A.5 | Web: página Noticias, pestaña en la ficha y titulares en la portada y el Resumen | `apps/web/**` | Siempre con medio, hora y enlace al original |
 
-#### 6B a 6D
+#### 6B — Calendario de resultados (hecho el 2026-12-09)
+**Lo que da Finnhub** (`/calendar/earnings?from=&to=`, medido el 2026-12-09):
+- Solo EE.UU. (la opción internacional es de pago). Datos desde un mes atrás hasta varios meses adelante.
+- Como mucho 1,500 filas por consulta. Si hay más, se queda con las de fecha más lejana. En temporada alta hubo 1,208 en una semana y 414 en un día.
+- Campos: `symbol`, `date` (día de Nueva York), `hour` (`bmo` antes de la apertura, `amc` tras el cierre, `dmh` durante la sesión, o vacío: el 60 %), `quarter` y `year` fiscales, BPA e ingresos estimados y reales, en la moneda en que informa cada empresa: casi siempre dólares, pero las extranjeras (ADR) pueden usar la suya. Las chinas informan en yuanes: Alibaba, 275,000 millones por trimestre.
+- Los datos reales llegan en pocas horas: a las 17:18 UTC ya estaban todos los de esa mañana.
+- Hay duplicados (misma empresa y día, a veces con otro año fiscal) y empresas pequeñas sin estimaciones. Unas tres de cada cuatro están en el catálogo.
+
+**Decisiones**:
+- **Tabla propia** `earnings_calendar`, con clave (símbolo, día) y separada de `earnings_reports`: la carga de fundamentales reescribe esa tabla por empresa y no tiene la hora.
+- **Descarga cada hora** de la ventana de 21 días atrás a 91 adelante, partida en trozos que no lleguen al tope (si un trozo llega a 1,500, se parte en dos). Cada trozo descargado sustituye a lo guardado en sus fechas, así que los cambios de fecha no dejan fantasmas. Un trozo vacío que antes tenía datos se pregunta otra vez y, si sigue vacío, no borra nada.
+- **Retención**: 90 días hacia atrás.
+- **Duplicados**: por (símbolo, día) se queda la fila con más datos y, a igualdad, la de periodo fiscal más reciente.
+- **Mis valores** = favoritos y posiciones abiertas. La API marca cada fila; el filtro está en la web.
+- **Web**: una semana por página, agrupada por día y por momento de la sesión, con las empresas más grandes primero (por ingresos estimados). Las fechas se muestran tal cual: son días de calendario, no instantes. Las empresas sin estimaciones se ocultan por defecto.
+- **Moneda**: el calendario no indica moneda. La web marca las ADR (por el nombre del catálogo) y lo explica en una nota. El orden por ingresos estimados puede adelantar algo a las ADR chinas.
+- **Ficha de una acción**: fila «Próximos resultados» en los datos clave, con la primera presentación que aún no tenga cifras reales.
+- **Semanas sin datos**: la web distingue entre lo que ya no se guarda (más de 90 días), lo que nunca se descargó y lo que aún no existe.
+
+**Prueba con datos reales (2026-12-09)**: 4,590 presentaciones del 18 nov al 10 mar en 9 peticiones. El trozo más cargado tuvo 1,037 filas, así que no hizo falta partir ninguno. Al reiniciar no se repite la descarga. La API responde en 5–30 ms.
+
 | ID | Subtarea | Archivos | Terminado cuando |
 |---|---|---|---|
-| F6B | Calendario de resultados (Finnhub `/calendar/earnings`) | `apps/api/src/calendar/**`, `apps/web/src/app/calendario/**` | Filtra por fecha y por mis valores |
+| F6B.1 | Tablas `earnings_calendar` y `earnings_calendar_sync`; contratos en shared | `prisma/**`, `packages/shared/**` | Migración sin deriva; tipos con tests |
+| F6B.2 ⇄ | Cliente: `getEarningsCalendar` con limpieza, duplicados y aviso de tope | `packages/fundamentals/**` | Tests con respuestas de la misma forma que las reales |
+| F6B.3 ⇄ | Worker: descarga cada hora con trozos adaptativos | `apps/worker/**` | Un reinicio no repite peticiones; los cambios de fecha no dejan fantasmas |
+| F6B.4 ⇄ | API: `GET /calendar/earnings` | `apps/api/**` | Marca mis valores; une con el catálogo |
+| F6B.5 | Web: página Calendario y «Próximos resultados» en la ficha | `apps/web/**` | Semana navegable, sin desplazar días por la zona horaria |
+
+#### 6C y 6D
+| ID | Subtarea | Archivos | Terminado cuando |
+|---|---|---|---|
 | F6C | Filtro de acciones sobre los valores de los que la app ya tiene datos, con filtros guardados | `apps/api/src/screener/**`, `apps/web/src/app/screener/**` | Combina filtros; responde en menos de 500 ms |
 | F6D | Mapa de calor y conversor de divisas | `apps/web/src/app/herramientas/**` | El mapa se colorea por cambio %; el conversor indica la hora del tipo de cambio |
 
