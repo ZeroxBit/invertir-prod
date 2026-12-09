@@ -179,6 +179,22 @@ describe('símbolo', () => {
     expect(within(row('MSFT')).queryByText('Uno de tus valores')).toBeNull();
   });
 
+  it('EXUS.DE (Xetra, euros): precio en EUR y «Cierre diario»', () => {
+    renderTable([
+      makeRow('EXUS.DE', {
+        name: 'Xtrackers MSCI World ex USA UCITS ETF 1C',
+        type: 'etf',
+        exchange: 'XETRA',
+        currency: 'EUR',
+        price: 40.54,
+        dailyOnly: true,
+      }),
+    ]);
+
+    expect(cells('EXUS.DE')[0]).toBe(`EUR${NBSP}40.54`);
+    expect(within(row('EXUS.DE')).getByText('Cierre diario')).toBeTruthy();
+  });
+
   it('«Cierre diario» solo en las filas con dailyOnly, sin mirar el tipo ni la bolsa', () => {
     renderTable([
       makeRow('CSPX.L', { type: 'etf', exchange: 'LSE', currency: 'USD', dailyOnly: true }),

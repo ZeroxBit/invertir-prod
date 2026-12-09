@@ -164,7 +164,7 @@ describe('chooseIntervals', () => {
   });
 
   it('los ETF irlandeses no cuentan: no gastan créditos de Twelve Data', () => {
-    const withIrish = choose(twelveDataSymbols([...symbolsWith(0), 'CSPX.L', 'EXUS.L']));
+    const withIrish = choose(twelveDataSymbols([...symbolsWith(0), 'CSPX.L', 'EXUS.DE']));
 
     expect(withIrish.estimate.total).toBe(638);
   });

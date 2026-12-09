@@ -101,7 +101,7 @@ interface CacheEntry {
 
 /**
  * Proveedor de datos de mercado basado en Alpha Vantage, SOLO para la lista curada de ETF
- * domiciliados en Irlanda (ver {@link IRISH_ETFS}) que cotizan en Londres (o Xetra).
+ * domiciliados en Irlanda (ver {@link IRISH_ETFS}) que cotizan en Londres o en Xetra.
  *
  * - Una sola fuente: `TIME_SERIES_DAILY`. De ahí salen las velas `1d` (y las `1w` y `1M`, agregadas)
  *   y también la cotización, derivada de las dos últimas velas. No hay datos intradía.

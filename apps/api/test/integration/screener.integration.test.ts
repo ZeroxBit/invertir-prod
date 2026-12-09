@@ -193,7 +193,7 @@ describe('Filtro de acciones (integración: API real + PostgreSQL + Redis)', () 
       const body = await screener();
 
       expect([...symbolsOf(body)].sort()).toEqual(UNIVERSE);
-      for (const excluded of ['EUR/USD', 'BTC/USD', 'OLDA', 'AMZN', 'NODATA', 'EXUS.L', 'FV01']) {
+      for (const excluded of ['EUR/USD', 'BTC/USD', 'OLDA', 'AMZN', 'NODATA', 'EXUS.DE', 'FV01']) {
         expect(symbolsOf(body)).not.toContain(excluded);
       }
       expect(new Set(body.rows.map((row) => row.type))).toEqual(new Set(['stock', 'etf']));

@@ -153,7 +153,7 @@ describe('buildScreenerRow', () => {
   it('dailyOnly es lo contrario de supportsIntraday: solo los ETF UCITS de Londres tienen cierre diario', () => {
     expect(build().dailyOnly).toBe(false);
     expect(build({ record: record({ symbol: 'SPY', type: 'etf' }) }).dailyOnly).toBe(false);
-    for (const symbol of ['CSPX.L', 'VUAA.L', 'EXUS.L']) {
+    for (const symbol of ['CSPX.L', 'VUAA.L', 'EXUS.DE']) {
       expect(build({ record: record({ symbol, type: 'etf' }) }).dailyOnly, symbol).toBe(true);
     }
     expect(build({ record: record({ symbol: 'VOO', type: 'etf' }) }).dailyOnly).toBe(false);

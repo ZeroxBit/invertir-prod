@@ -8,7 +8,7 @@ export const SECTION_DESCRIPTIONS: Readonly<Record<OverviewSectionId, string>> =
   stocks: 'Acciones de EE.UU. Precios en dólares (USD).',
   etfs: 'ETF de EE.UU. Precios en dólares (USD).',
   'irish-etfs':
-    'ETF UCITS de Londres, cada uno en su divisa. Se actualizan una vez al día, al cierre.',
+    'ETF UCITS de Londres y Xetra, cada uno en su divisa. Se actualizan una vez al día, al cierre.',
   forex: 'Tipos de cambio.',
   crypto: 'Precios en dólares (USD).',
 };

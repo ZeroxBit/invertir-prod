@@ -36,7 +36,7 @@ const IRISH_SYMBOLS = [
   'EQQQ.L',
   'CNDX.L',
   'VWRA.L',
-  'EXUS.L',
+  'EXUS.DE',
 ] as const;
 
 describe('constantes de noticias', () => {
@@ -101,16 +101,16 @@ describe('NEWS_SIMILAR_ETFS', () => {
       'CNDX.L': { symbol: 'QQQ', sameIndex: true },
       'IWDA.L': { symbol: 'URTH', sameIndex: true },
       'VWRA.L': { symbol: 'VT', sameIndex: false },
-      'EXUS.L': { symbol: 'EFA', sameIndex: false },
+      'EXUS.DE': { symbol: 'EFA', sameIndex: false },
     });
     expect(Object.keys(NEWS_SIMILAR_ETFS).sort()).toEqual([...IRISH_SYMBOLS].sort());
   });
 
-  it('solo VWRA.L y EXUS.L siguen un índice distinto al de su equivalente (FTSE All-World frente a FTSE Global All Cap; MSCI World ex USA frente a MSCI EAFE)', () => {
+  it('solo VWRA.L y EXUS.DE siguen un índice distinto al de su equivalente (FTSE All-World frente a FTSE Global All Cap; MSCI World ex USA frente a MSCI EAFE)', () => {
     const different = Object.entries(NEWS_SIMILAR_ETFS)
       .filter(([, etf]) => !etf.sameIndex)
       .map(([symbol]) => symbol);
-    expect(different).toEqual(['VWRA.L', 'EXUS.L']);
+    expect(different).toEqual(['VWRA.L', 'EXUS.DE']);
   });
 
   it('los equivalentes son símbolos válidos de EE.UU., sin sufijo de bolsa europea', () => {
@@ -191,7 +191,7 @@ describe('newsScopeFor', () => {
     ['CNDX.L', 'QQQ', true],
     ['IWDA.L', 'URTH', true],
     ['VWRA.L', 'VT', false],
-    ['EXUS.L', 'EFA', false],
+    ['EXUS.DE', 'EFA', false],
   ])('el ETF irlandés %s ve las de %s (mismo índice: %s)', (symbol, similar, sameIndex) => {
     expect(newsScopeFor({ symbol, type: 'etf' })).toEqual({
       kind: 'similar',
@@ -255,6 +255,11 @@ describe('newsScopeFor', () => {
       categories: ['general'],
     });
     expect(newsScopeFor({ symbol: 'IUSA.L', type: 'etf' })).toEqual({
+      kind: 'categories',
+      categories: ['general'],
+    });
+    // La línea de Londres de EXUS.DE (el mismo fondo) ya no está en la tabla.
+    expect(newsScopeFor({ symbol: 'EXUS.L', type: 'etf' })).toEqual({
       kind: 'categories',
       categories: ['general'],
     });

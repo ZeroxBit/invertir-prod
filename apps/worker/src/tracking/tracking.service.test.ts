@@ -206,7 +206,7 @@ describe('TrackingService: jobs al cambiar los seguidos', () => {
   });
 
   it('con irlandeses ya seguidos, un ETF irlandés nuevo pide solo ese, no todos', async () => {
-    const { service, favorites, queue } = setup({ TRACKED_SYMBOLS: 'AAPL,CSPX.L,EXUS.L' });
+    const { service, favorites, queue } = setup({ TRACKED_SYMBOLS: 'AAPL,CSPX.L,EXUS.DE' });
     await service.recalculate('arranque', { enqueue: false });
     favorites.favorites = ['IWDA.L', 'AMD'];
 

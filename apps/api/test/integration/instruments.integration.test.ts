@@ -286,7 +286,7 @@ describe('Instrumentos (integración: API real + PostgreSQL + TimescaleDB)', () 
       expect((await searchSymbols('q=btc%2Fusd'))[0]).toBe('BTC/USD');
       expect((await searchSymbols('q=brk.b'))[0]).toBe('BRK.B');
       expect((await searchSymbols('q=cspx.l'))[0]).toBe('CSPX.L');
-      expect((await searchSymbols('q=exus'))[0]).toBe('EXUS.L');
+      expect((await searchSymbols('q=exus'))[0]).toBe('EXUS.DE');
     });
 
     it('incluye micCode de los ETF irlandeses', async () => {
@@ -397,9 +397,9 @@ describe('Instrumentos (integración: API real + PostgreSQL + TimescaleDB)', () 
     });
 
     it('devuelve quote null si todavía no hay cotización', async () => {
-      const response = await get('/api/v1/instruments/EXUS.L').expect(200);
+      const response = await get('/api/v1/instruments/EXUS.DE').expect(200);
 
-      expect(response.body).toMatchObject({ symbol: 'EXUS.L', intraday: false, quote: null });
+      expect(response.body).toMatchObject({ symbol: 'EXUS.DE', intraday: false, quote: null });
     });
 
     describe('tracked y stats', () => {
@@ -412,7 +412,7 @@ describe('Instrumentos (integración: API real + PostgreSQL + TimescaleDB)', () 
         expect((await detailOf('EUR/USD')).tracked).toBe(true);
         expect((await detailOf('CSPX.L')).tracked).toBe(true);
         expect((await detailOf('AAPL')).tracked).toBe(false);
-        expect((await detailOf('EXUS.L')).tracked).toBe(false);
+        expect((await detailOf('EXUS.DE')).tracked).toBe(false);
         expect((await detailOf('NODATA')).tracked).toBe(false);
       });
 
@@ -500,10 +500,10 @@ describe('Instrumentos (integración: API real + PostgreSQL + TimescaleDB)', () 
     });
 
     it('responde 404 si no hay cotización y 404 si el instrumento no existe', async () => {
-      const noQuote = await get('/api/v1/instruments/EXUS.L/quote').expect(404);
+      const noQuote = await get('/api/v1/instruments/EXUS.DE/quote').expect(404);
       await get('/api/v1/instruments/NOPE/quote').expect(404);
 
-      expect((noQuote.body as ApiErrorBody).message).toBe('Todavía no hay cotización de EXUS.L');
+      expect((noQuote.body as ApiErrorBody).message).toBe('Todavía no hay cotización de EXUS.DE');
     });
   });
 
@@ -1072,9 +1072,9 @@ describe('Instrumentos (integración: API real + PostgreSQL + TimescaleDB)', () 
         },
       );
 
-      it('EXUS.L también es solo diario', async () => {
-        await get('/api/v1/instruments/EXUS.L/candles?interval=1h').expect(400);
-        await get('/api/v1/instruments/EXUS.L/candles?interval=1d').expect(200);
+      it('EXUS.DE también es solo diario', async () => {
+        await get('/api/v1/instruments/EXUS.DE/candles?interval=1h').expect(400);
+        await get('/api/v1/instruments/EXUS.DE/candles?interval=1d').expect(200);
       });
 
       it('responde 404 si el instrumento no existe y 400 si el símbolo es inválido', async () => {

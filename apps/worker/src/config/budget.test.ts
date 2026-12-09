@@ -43,7 +43,7 @@ describe('estimateTwelveDataBudget', () => {
 
   it('ignora los ETF irlandeses: no gastan créditos de Twelve Data', () => {
     const withIrish = estimateTwelveDataBudget({
-      symbols: [...DEFAULT_TRACKED_SYMBOLS, 'CSPX.L', 'EXUS.L'],
+      symbols: [...DEFAULT_TRACKED_SYMBOLS, 'CSPX.L', 'EXUS.DE'],
       quotePollIntervalSeconds: 900,
       intradaySyncIntervalSeconds: 3600,
       ...FREE_PLAN,

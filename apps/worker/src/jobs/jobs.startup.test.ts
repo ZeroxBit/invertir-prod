@@ -1,4 +1,5 @@
 import { IRISH_ETFS, MockMarketDataProvider } from '@invertir/market-data';
+import type { Instrument } from '@invertir/shared';
 import { Logger } from '@nestjs/common';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -111,7 +112,7 @@ function seedCatalog(instruments: FakeInstrumentStore, ageMs: number, now: Date 
     { symbol: 'AAPL', isTracked: true, updatedAt },
     { symbol: 'EUR/USD', type: 'forex', isTracked: true, updatedAt },
     { symbol: 'CSPX.L', type: 'etf', isTracked: true, updatedAt },
-    { symbol: 'EXUS.L', type: 'etf', isTracked: true, updatedAt },
+    { symbol: 'EXUS.DE', type: 'etf', isTracked: true, updatedAt },
   ]);
 }
 
@@ -122,7 +123,7 @@ function seedIrishQuotes(
   ageMs: number,
   now: Date = NOW,
 ) {
-  for (const symbol of ['CSPX.L', 'EXUS.L']) {
+  for (const symbol of ['CSPX.L', 'EXUS.DE']) {
     quotes.quotes.set(instruments.idOf(symbol), {
       quote: {} as never,
       writtenAt: new Date(now.getTime() - ageMs),
@@ -196,7 +197,7 @@ describe('JobsStartup', () => {
 
     expect(queue.added).toEqual([
       { name: 'backfill', data: undefined },
-      { name: 'daily-sync', data: { scope: 'irish', symbols: ['CSPX.L', 'EXUS.L'] } },
+      { name: 'daily-sync', data: { scope: 'irish', symbols: ['CSPX.L', 'EXUS.DE'] } },
       { name: 'quotes-poll', data: { staleOnly: true } },
     ]);
   });
@@ -215,13 +216,13 @@ describe('JobsStartup', () => {
     const { startup, queue, instruments, quotes } = setup();
     seedCatalog(instruments, HOUR);
     seedIrishQuotes(instruments, quotes, HOUR);
-    quotes.quotes.delete(instruments.idOf('EXUS.L'));
+    quotes.quotes.delete(instruments.idOf('EXUS.DE'));
 
     await startup.run();
 
     expect(queue.addedNames).toEqual(['backfill', 'daily-sync', 'quotes-poll']);
     // Solo el que falta: los demás ya gastaron su petición de Alpha Vantage hoy.
-    expect(queue.added[1]?.data).toEqual({ scope: 'irish', symbols: ['EXUS.L'] });
+    expect(queue.added[1]?.data).toEqual({ scope: 'irish', symbols: ['EXUS.DE'] });
   });
 
   it('sin ETF irlandeses seguidos no encola daily-sync', async () => {
@@ -261,7 +262,7 @@ describe('JobsStartup', () => {
 
   describe('ETF irlandeses seguidos que faltan en la BD', () => {
     const LIVE_WITH_KEY = { MARKET_DATA_PROVIDER: 'live', ALPHA_VANTAGE_API_KEY: 'av-clave' };
-    const NEW_ETF = 'EXUS.L';
+    const NEW_ETF = 'EXUS.DE';
     const IRISH = IRISH_ETFS.map((entry) => entry.instrument.symbol);
 
     /** `setup` con la marca del `daily-sync` de mercados al día para el tipo de datos del proveedor. */
@@ -302,10 +303,14 @@ describe('JobsStartup', () => {
 
     /** Anota cada llamada a `upsertCatalog` (los símbolos que se escriben y los que se marcan seguidos). */
     function spyOnUpserts(instruments: FakeInstrumentStore) {
-      const upserts: Array<{ symbols: string[]; tracked: string[] }> = [];
+      const upserts: Array<{ symbols: string[]; tracked: string[]; written: Instrument[] }> = [];
       const original = instruments.upsertCatalog.bind(instruments);
       instruments.upsertCatalog = async (list, tracked) => {
-        upserts.push({ symbols: list.map((i) => i.symbol), tracked: [...tracked] });
+        upserts.push({
+          symbols: list.map((i) => i.symbol),
+          tracked: [...tracked],
+          written: [...list],
+        });
         return original(list, tracked);
       };
       return upserts;
@@ -322,6 +327,14 @@ describe('JobsStartup', () => {
       expect(upserts).toHaveLength(1);
       expect(upserts[0]?.symbols).toEqual([NEW_ETF]);
       expect(upserts[0]?.tracked).toContain(NEW_ETF);
+      // Se escribe la entrada de la lista curada tal cual: Xetra, euros e ISIN.
+      expect(upserts[0]?.written[0]).toMatchObject({
+        symbol: NEW_ETF,
+        exchange: 'XETRA',
+        currency: 'EUR',
+        micCode: 'XETR',
+        isin: 'IE0006WW1TQ4',
+      });
       expect(instruments.rows.get(NEW_ETF)).toMatchObject({
         type: 'etf',
         isTracked: true,
@@ -333,6 +346,26 @@ describe('JobsStartup', () => {
         { name: 'daily-sync', data: { scope: 'irish', symbols: [NEW_ETF] } },
         { name: 'quotes-poll', data: { staleOnly: true } },
       ]);
+    });
+
+    it('un ETF retirado de la lista (EXUS.L, ahora EXUS.DE) deja de seguirse al arrancar, pero ni se borra ni se desactiva', async () => {
+      const { startup, queue, instruments, quotes } = setupFor(LIVE_WITH_KEY);
+      seedWorld(instruments, quotes, [NEW_ETF]);
+      instruments.seed([{ symbol: 'EXUS.L', type: 'etf', isTracked: true }]);
+      const oldId = instruments.idOf('EXUS.L');
+
+      await startup.run();
+
+      // `syncTrackedFlags` (recálculo del arranque): ya no está en la lista de seguidos...
+      expect(instruments.rows.get('EXUS.L')).toMatchObject({ id: oldId, isTracked: false });
+      // ...pero sigue activo: solo `catalog-sync` desactiva (y nunca borra).
+      expect(instruments.rows.get('EXUS.L')?.isActive).toBe(true);
+      // Y el arranque crea EXUS.DE y pide solo ese.
+      expect(instruments.rows.get(NEW_ETF)).toMatchObject({ isTracked: true, isActive: true });
+      expect(queue.added[1]).toEqual({
+        name: 'daily-sync',
+        data: { scope: 'irish', symbols: [NEW_ETF] },
+      });
     });
 
     it('lo crea antes de encolar el backfill, para que este ya lo encuentre', async () => {

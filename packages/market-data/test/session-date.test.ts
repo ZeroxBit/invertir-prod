@@ -82,7 +82,7 @@ describe('quoteSessionDate', () => {
     });
 
     it('también los demás de la lista curada', () => {
-      expect(quoteSessionDate('EXUS.L', 'etf', new Date('2026-12-07T00:00:00Z'))).toBe(
+      expect(quoteSessionDate('EXUS.DE', 'etf', new Date('2026-12-07T00:00:00Z'))).toBe(
         '2026-12-07',
       );
     });

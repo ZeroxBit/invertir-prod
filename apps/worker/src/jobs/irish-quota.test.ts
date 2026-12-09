@@ -279,7 +279,7 @@ describe('un ETF irlandés nuevo en la lista curada, que aún no existe en la BD
     Logger.overrideLogger(false);
   });
 
-  const NEW_ETF = 'EXUS.L';
+  const NEW_ETF = 'EXUS.DE';
   const LIVE = { MARKET_DATA_PROVIDER: 'live', ALPHA_VANTAGE_API_KEY: 'av-clave' };
   const LATER = new Date(START.getTime() + 5 * MINUTE);
 

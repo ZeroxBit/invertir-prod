@@ -111,7 +111,7 @@ export const AAPL_1D: Candle[] = dailyCandles(
 /** Velas diarias de CSPX.L (un ETF irlandés: no tiene velas de 1 minuto). */
 export const CSPX_1D: Candle[] = dailyCandles(businessDays('2026-02-02', '2026-03-27'), 500);
 
-/** Velas diarias de EXUS.L (un ETF irlandés no seguido: sin cotización). */
+/** Velas diarias de EXUS.DE (un ETF irlandés no seguido: sin cotización). */
 export const EXUS_1D: Candle[] = dailyCandles(businessDays('2026-03-02', '2026-03-13'), 120);
 
 /**
@@ -312,12 +312,12 @@ export const INSTRUMENTS: readonly SeedInstrument[] = [
     isTracked: true,
   },
   {
-    symbol: 'EXUS.L',
+    symbol: 'EXUS.DE',
     name: 'Xtrackers MSCI World ex USA UCITS ETF 1C',
-    exchange: 'LSE',
-    micCode: 'XLON',
+    exchange: 'XETRA',
+    micCode: 'XETR',
     type: 'etf',
-    currency: 'USD',
+    currency: 'EUR',
     country: 'Ireland',
     isin: 'IE0006WW1TQ4',
   },
@@ -558,7 +558,7 @@ export const FAVORITE_CANDIDATES: readonly string[] = Array.from(
   (_unused, i) => `FV${String(i + 1).padStart(2, '0')}`,
 );
 
-/** Cotizaciones de prueba (todas menos las de EXUS.L, NODATA y los demás). */
+/** Cotizaciones de prueba (todas menos las de EXUS.DE, NODATA y los demás). */
 export const QUOTES = {
   AAPL: {
     price: 190.5,
@@ -771,7 +771,7 @@ export async function seedDatabase(prisma: PrismaClient): Promise<void> {
     data: [
       ...toRows(idOf('AAPL'), AAPL_1D),
       ...toRows(idOf('CSPX.L'), CSPX_1D),
-      ...toRows(idOf('EXUS.L'), EXUS_1D),
+      ...toRows(idOf('EXUS.DE'), EXUS_1D),
       ...toRows(idOf('SPY'), [...SPY_OLD_1D, ...SPY_1D]),
       ...toRows(idOf('QQQ'), QQQ_1D),
       ...toRows(idOf('NVDA'), NVDA_1D),

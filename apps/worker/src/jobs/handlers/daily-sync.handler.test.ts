@@ -11,7 +11,7 @@ import {
 import { gapLimit } from '../daily-gap';
 import { DailySyncHandler } from './daily-sync.handler';
 
-const TRACKED = ['AAPL', 'EUR/USD', 'BTC/USD', 'CSPX.L', 'EXUS.L'];
+const TRACKED = ['AAPL', 'EUR/USD', 'BTC/USD', 'CSPX.L', 'EXUS.DE'];
 
 async function setup(tracked: string[] = TRACKED) {
   // `maxCandles`: la recarga por split pide 5000 velas y el mock tardaría en generarlas.
@@ -61,15 +61,15 @@ describe('DailySyncHandler', () => {
     const summary = await handler.run({ scope: 'irish' });
 
     // Una petición por ETF: la cotización de uno y luego la del siguiente, nunca todas juntas.
-    expect(world.provider.calls.getQuotes).toEqual([['CSPX.L'], ['EXUS.L']]);
+    expect(world.provider.calls.getQuotes).toEqual([['CSPX.L'], ['EXUS.DE']]);
     expect(world.provider.calls.getCandles).toEqual([
       { symbol: 'CSPX.L', interval: '1d', opts: { limit: 10 } },
-      { symbol: 'EXUS.L', interval: '1d', opts: { limit: 10 } },
+      { symbol: 'EXUS.DE', interval: '1d', opts: { limit: 10 } },
     ]);
     // Las cotizaciones van al sink (Redis, pub/sub y quotes_latest), como en quotes-poll.
-    expect(world.sink.symbols).toEqual(['CSPX.L', 'EXUS.L']);
+    expect(world.sink.symbols).toEqual(['CSPX.L', 'EXUS.DE']);
     expect(summary).toMatchObject({ symbols: 2, failures: 0 });
-    expect(world.candles.count('1d', 'EXUS.L')).toBeGreaterThan(0);
+    expect(world.candles.count('1d', 'EXUS.DE')).toBeGreaterThan(0);
     expect(world.candles.count('1d', 'AAPL')).toBe(0);
   });
 
@@ -108,14 +108,14 @@ describe('DailySyncHandler', () => {
   });
 
   it('irish: si Alpha Vantage agota su cupo diario (budget_exhausted) para en el acto sin reintentos y sin pedir los demás', async () => {
-    const { world, handler } = await setup(['CSPX.L', 'EXUS.L']);
+    const { world, handler } = await setup(['CSPX.L', 'EXUS.DE']);
     world.provider.quoteErrors.set('CSPX.L', marketError('budget_exhausted'));
 
     await expect(handler.run({ scope: 'irish' })).rejects.toBeInstanceOf(UnrecoverableError);
 
     expect(world.provider.calls.getCandles).toEqual([]);
     expect(world.provider.calls.getQuotes).toEqual([['CSPX.L']]);
-    expect(world.logger.text('warn')).toContain('no se piden EXUS.L');
+    expect(world.logger.text('warn')).toContain('no se piden EXUS.DE');
   });
 
   it('irish: usa todos los ETF de la lista curada cuando se siguen todos', async () => {
@@ -470,7 +470,7 @@ describe('DailySyncHandler: marca de terminado', () => {
   });
 
   it('irish: también anota su marca (con su propio ámbito)', async () => {
-    const { world, handler } = await setup(['CSPX.L', 'EXUS.L']);
+    const { world, handler } = await setup(['CSPX.L', 'EXUS.DE']);
 
     await handler.run({ scope: 'irish' });
 
@@ -601,7 +601,7 @@ describe('DailySyncHandler: marca de terminado', () => {
  * pide solo los ETF indicados y respeta el freno de reintentos; la programada (`force`) pide todos.
  */
 describe('DailySyncHandler: ETF irlandeses y cuota de Alpha Vantage', () => {
-  const IRISH = ['CSPX.L', 'EXUS.L', 'IWDA.L', 'VUSA.L'];
+  const IRISH = ['CSPX.L', 'EXUS.DE', 'IWDA.L', 'VUSA.L'];
   /** Símbolos pedidos, sin fiarse del orden del catálogo. */
   const sorted = (symbols: string[]) => [...symbols].sort();
   const requestedQuotes = (world: Awaited<ReturnType<typeof setup>>['world']) =>
@@ -624,11 +624,11 @@ describe('DailySyncHandler: ETF irlandeses y cuota de Alpha Vantage', () => {
   it('con `symbols` pide solo esos ETF (cotización y velas), no todos los seguidos', async () => {
     const { world, handler } = await setup(IRISH);
 
-    const summary = await handler.run({ scope: 'irish', symbols: ['EXUS.L', 'VUSA.L'] });
+    const summary = await handler.run({ scope: 'irish', symbols: ['EXUS.DE', 'VUSA.L'] });
 
     expect(world.provider.calls.getQuotes).toHaveLength(2); // una petición por ETF
-    expect(requestedQuotes(world)).toEqual(['EXUS.L', 'VUSA.L']);
-    expect(requestedCandles(world)).toEqual(['EXUS.L', 'VUSA.L']);
+    expect(requestedQuotes(world)).toEqual(['EXUS.DE', 'VUSA.L']);
+    expect(requestedCandles(world)).toEqual(['EXUS.DE', 'VUSA.L']);
     expect(summary).toMatchObject({ symbols: 2, failures: 0 });
   });
 
@@ -641,7 +641,7 @@ describe('DailySyncHandler: ETF irlandeses y cuota de Alpha Vantage', () => {
   });
 
   it('cada cotización se escribe al llegar, antes de pedir la siguiente', async () => {
-    const { world, handler } = await setup(['CSPX.L', 'EXUS.L']);
+    const { world, handler } = await setup(['CSPX.L', 'EXUS.DE']);
     const seenWhenAsking: string[][] = [];
     const original = world.provider.getQuotes.bind(world.provider);
     world.provider.getQuotes = async (symbols: string[]) => {
@@ -662,8 +662,8 @@ describe('DailySyncHandler: ETF irlandeses y cuota de Alpha Vantage', () => {
 
     expect(warningsAbout(world, 'VUSA.L')).toHaveLength(1);
     expect(warningsAbout(world, 'VUSA.L')[0]).toContain('provider: Invalid API call');
-    expect(requestedCandles(world)).toEqual(['CSPX.L', 'EXUS.L', 'IWDA.L']);
-    expect(sorted(world.sink.symbols)).toEqual(['CSPX.L', 'EXUS.L', 'IWDA.L']);
+    expect(requestedCandles(world)).toEqual(['CSPX.L', 'EXUS.DE', 'IWDA.L']);
+    expect(sorted(world.sink.symbols)).toEqual(['CSPX.L', 'EXUS.DE', 'IWDA.L']);
     expect(summary).toMatchObject({ symbols: 4, failures: 1 });
   });
 
@@ -806,7 +806,7 @@ describe('DailySyncHandler: ETF irlandeses y cuota de Alpha Vantage', () => {
 
     const summary = await handler.run({ scope: 'irish', symbols: IRISH });
 
-    expect(requestedQuotes(world)).toEqual(['CSPX.L', 'EXUS.L', 'IWDA.L']);
+    expect(requestedQuotes(world)).toEqual(['CSPX.L', 'EXUS.DE', 'IWDA.L']);
     expect(world.logger.text('warn')).toContain('no se piden VUSA.L');
     expect(summary.detail).toBe('1 en espera tras fallos recientes');
   });

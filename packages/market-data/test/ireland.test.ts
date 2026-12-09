@@ -98,13 +98,13 @@ describe('IRISH_ETFS (lista curada)', () => {
         'VWRA.LON',
       ],
       [
-        'EXUS.L',
+        'EXUS.DE',
         'Xtrackers MSCI World ex USA UCITS ETF 1C',
-        'LSE',
-        'XLON',
-        'USD',
+        'XETRA',
+        'XETR',
+        'EUR',
         'IE0006WW1TQ4',
-        'EXUS.LON',
+        'EXUS.DEX',
       ],
     ]);
   });
@@ -208,53 +208,66 @@ describe('supportsIntraday', () => {
 
 describe('getIrishEtf', () => {
   it('busca por símbolo canónico y normaliza', () => {
-    expect(getIrishEtf('exus.l')?.providerSymbol).toBe('EXUS.LON');
+    expect(getIrishEtf('exus.de')?.providerSymbol).toBe('EXUS.DEX');
     expect(getIrishEtf('AAPL')).toBeUndefined();
   });
 });
 
-describe('EXUS.L (Xtrackers MSCI World ex USA UCITS ETF 1C, Londres, USD)', () => {
+describe('EXUS.DE (Xtrackers MSCI World ex USA UCITS ETF 1C, Xetra, EUR)', () => {
   it('está en la lista curada con sus datos', () => {
-    expect(getIrishEtf('EXUS.L')).toEqual({
+    expect(getIrishEtf('EXUS.DE')).toEqual({
       instrument: {
-        symbol: 'EXUS.L',
+        symbol: 'EXUS.DE',
         name: 'Xtrackers MSCI World ex USA UCITS ETF 1C',
-        exchange: 'LSE',
+        exchange: 'XETRA',
         type: 'etf',
-        currency: 'USD',
+        currency: 'EUR',
         country: 'Ireland',
         isin: 'IE0006WW1TQ4',
-        micCode: 'XLON',
+        micCode: 'XETR',
       },
-      providerSymbol: 'EXUS.LON',
+      providerSymbol: 'EXUS.DEX',
     });
   });
 
-  it('cotiza en dólares en Londres (MIC XLON) y su ISIN es irlandés y válido', () => {
-    const { instrument } = getIrishEtf('EXUS.L')!;
-    expect(instrument.currency).toBe('USD');
-    expect(instrument.micCode).toBe('XLON');
+  it('cotiza en euros en Xetra (MIC XETR) y su ISIN es irlandés y válido', () => {
+    const { instrument } = getIrishEtf('EXUS.DE')!;
+    expect(instrument.currency).toBe('EUR');
+    expect(instrument.exchange).toBe('XETRA');
+    expect(instrument.micCode).toBe('XETR');
     expect(instrument.isin).toMatch(/^IE/);
     expect(hasValidIsinChecksum(instrument.isin as string)).toBe(true);
   });
 
-  it('se reconoce sin distinguir mayúsculas y solo tiene velas diarias', () => {
-    expect(isIrishListed('exus.l')).toBe(true);
-    expect(supportsIntraday('EXUS.L')).toBe(false);
+  it('es el único de Xetra de la lista: los demás son de Londres', () => {
+    const exchanges = IRISH_ETFS.map((e) => [e.instrument.symbol, e.instrument.exchange]);
+    expect(exchanges.filter(([, exchange]) => exchange === 'XETRA')).toEqual([
+      ['EXUS.DE', 'XETRA'],
+    ]);
+    expect(exchanges.filter(([, exchange]) => exchange === 'LSE')).toHaveLength(7);
   });
 
-  it('en Alpha Vantage es EXUS.LON, que no es un símbolo canónico', () => {
-    expect(getIrishEtf('exus.l')?.providerSymbol).toBe('EXUS.LON');
-    expect(isIrishListed('EXUS.LON')).toBe(false);
+  it('se reconoce sin distinguir mayúsculas y solo tiene velas diarias', () => {
+    expect(isIrishListed('exus.de')).toBe(true);
+    expect(supportsIntraday('EXUS.DE')).toBe(false);
+  });
+
+  it('en Alpha Vantage es EXUS.DEX, que no es un símbolo canónico', () => {
+    expect(getIrishEtf('exus.de')?.providerSymbol).toBe('EXUS.DEX');
+    expect(isIrishListed('EXUS.DEX')).toBe(false);
   });
 
   it('sus noticias son las de EFA (MSCI EAFE), un índice parecido y no el mismo', () => {
-    expect(NEWS_SIMILAR_ETFS['EXUS.L']).toEqual({ symbol: 'EFA', sameIndex: false });
+    expect(NEWS_SIMILAR_ETFS['EXUS.DE']).toEqual({ symbol: 'EFA', sameIndex: false });
   });
+});
 
-  it('la línea de Xetra en euros del mismo fondo (EXUS.DE) no está en la lista', () => {
-    expect(getIrishEtf('EXUS.DE')).toBeUndefined();
-    expect(isIrishListed('EXUS.DE')).toBe(false);
+describe('EXUS.L (la línea de Londres en dólares del mismo fondo, fuera de la lista)', () => {
+  it('ya no es un valor irlandés de la lista: no va a Alpha Vantage y no tiene noticias de sustitución', () => {
+    expect(getIrishEtf('EXUS.L')).toBeUndefined();
+    expect(isIrishListed('EXUS.L')).toBe(false);
+    expect(IRISH_ETFS.map((e) => e.instrument.symbol)).not.toContain('EXUS.L');
+    expect(NEWS_SIMILAR_ETFS['EXUS.L']).toBeUndefined();
   });
 });
 
@@ -268,7 +281,7 @@ describe('SXR8.DE (retirado de la lista: es el mismo fondo que CSPX.L)', () => {
   });
 });
 
-describe('soporte de Xetra (sin ningún ETF de Xetra en la lista, con entradas inventadas)', () => {
+describe('soporte de Xetra con entradas inventadas (además del EXUS.DE real)', () => {
   const xetra = defineIrishEtf(
     'ZZZZ.DE',
     'ETF inventado en Xetra',

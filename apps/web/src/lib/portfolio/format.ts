@@ -155,7 +155,7 @@ export function groupWarnings(warnings: readonly PortfolioWarning[]): WarningGro
   return groups;
 }
 
-/** Une los nombres con "y" ("AAPL, CSPX.L y EXUS.L"), devolviendo las partes para pintarlas. */
+/** Une los nombres con "y" ("AAPL, CSPX.L y EXUS.DE"), devolviendo las partes para pintarlas. */
 export function listParts(items: readonly string[]): Array<{ text: string; item: boolean }> {
   const formatter = new Intl.ListFormat(LOCALE, { style: 'long', type: 'conjunction' });
   return formatter

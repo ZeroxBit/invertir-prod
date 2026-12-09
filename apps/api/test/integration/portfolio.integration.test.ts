@@ -287,15 +287,10 @@ describe('Portafolio y su histórico (integración: API real + PostgreSQL + Redi
     });
 
     it('sin tipo de cambio: aviso missing_fx_rate con el par, y la posición queda sin importe base', async () => {
-      // En la semilla EXUS.L cotiza en USD: aquí es un ETF que cotiza en EUR (como su línea de Xetra) y
-      // EUR/USD solo tiene velas de 1 minuto (ninguna diaria).
+      // EXUS.DE cotiza en EUR en la semilla (Xetra) y EUR/USD solo tiene velas de 1 minuto (ninguna diaria).
       await api.prisma.quoteLatest.deleteMany({ where: { instrument: { symbol: 'EUR/USD' } } });
-      const exus = await idOf('EXUS.L');
+      const exus = await idOf('EXUS.DE');
       try {
-        await api.prisma.instrument.update({
-          where: { symbol: 'EXUS.L' },
-          data: { currency: 'EUR' },
-        });
         await api.prisma.quoteLatest.create({
           data: {
             instrumentId: exus,
@@ -311,7 +306,7 @@ describe('Portafolio y su histórico (integración: API real + PostgreSQL + Redi
         });
         await post({
           type: 'buy',
-          symbol: 'EXUS.L',
+          symbol: 'EXUS.DE',
           date: '2026-03-10',
           quantity: '4',
           price: '120',
@@ -329,10 +324,6 @@ describe('Portafolio y su histórico (integración: API real + PostgreSQL + Redi
         expect(body.totals.value).toBeNull();
       } finally {
         await api.prisma.quoteLatest.deleteMany({ where: { instrumentId: exus } });
-        await api.prisma.instrument.update({
-          where: { symbol: 'EXUS.L' },
-          data: { currency: 'USD' },
-        });
       }
     });
 

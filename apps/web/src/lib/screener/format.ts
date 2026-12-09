@@ -20,7 +20,7 @@ export const RSI_OVERBOUGHT = 70;
 
 /**
  * `true` si el valor solo tiene datos diarios («Cierre diario»): lo dice la API en `dailyOnly` (los
- * ETF UCITS de Londres), con el mismo criterio que la ficha. No se deduce de la bolsa ni del tipo.
+ * ETF UCITS de Londres y Xetra), con el mismo criterio que la ficha. No se deduce de la bolsa ni del tipo.
  */
 export function isDailyOnly(row: Pick<ScreenerRow, 'dailyOnly'>): boolean {
   return row.dailyOnly;

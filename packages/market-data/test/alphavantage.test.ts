@@ -115,7 +115,7 @@ describe('AlphaVantageProvider: petición', () => {
       'EQQQ.LON',
       'CNDX.LON',
       'VWRA.LON',
-      'EXUS.LON',
+      'EXUS.DEX',
     ]);
   });
 
@@ -377,9 +377,9 @@ describe('AlphaVantageProvider.getQuotes: derivada de la serie diaria', () => {
 
   it('devuelve las cotizaciones en el orden pedido, sin repetidos, y omite los que no son irlandeses', async () => {
     const { provider, calls } = setup(serveDaily);
-    const quotes = await provider.getQuotes(['exus.l', 'AAPL', 'CSPX.L', 'cspx.l', '??', 'ACN']);
-    expect(quotes.map((q) => q.symbol)).toEqual(['EXUS.L', 'CSPX.L']);
-    expect(calls.map((c) => c.param('symbol'))).toEqual(['EXUS.LON', 'CSPX.LON']);
+    const quotes = await provider.getQuotes(['exus.de', 'AAPL', 'CSPX.L', 'cspx.l', '??', 'ACN']);
+    expect(quotes.map((q) => q.symbol)).toEqual(['EXUS.DE', 'CSPX.L']);
+    expect(calls.map((c) => c.param('symbol'))).toEqual(['EXUS.DEX', 'CSPX.LON']);
   });
 
   it('sin símbolos irlandeses no hace peticiones', async () => {
@@ -578,20 +578,20 @@ describe('AlphaVantageProvider.getQuotes: un símbolo que falla no deja sin coti
     const { reported, onError } = collector();
     // Cupo de 3 peticiones: dos para llenar la caché, una para CSPX.L; VUAA.L ya no tiene cupo.
     const { provider, calls } = setup(serveDaily, { requestsPerDay: 3, onError });
-    await provider.getQuotes(['EXUS.L', 'IWDA.L']);
+    await provider.getQuotes(['EXUS.DE', 'IWDA.L']);
     expect(calls).toHaveLength(2);
 
-    const quotes = await provider.getQuotes(['CSPX.L', 'VUAA.L', 'EXUS.L', 'IWDA.L']);
+    const quotes = await provider.getQuotes(['CSPX.L', 'VUAA.L', 'EXUS.DE', 'IWDA.L']);
 
-    // Orden pedido; EXUS.L y IWDA.L salen de la caché aunque el corte ocurrió antes que ellos.
-    expect(quotes.map((q) => q.symbol)).toEqual(['CSPX.L', 'EXUS.L', 'IWDA.L']);
+    // Orden pedido; EXUS.DE y IWDA.L salen de la caché aunque el corte ocurrió antes que ellos.
+    expect(quotes.map((q) => q.symbol)).toEqual(['CSPX.L', 'EXUS.DE', 'IWDA.L']);
     expect(calls).toHaveLength(3);
     expect(reported).toHaveLength(1);
     expect(reported[0]).toMatchObject({ symbols: ['VUAA.L'] });
     expect(reported[0]?.error).toMatchObject({ code: 'budget_exhausted', retryable: false });
 
     // Con el cupo agotado, un símbolo en caché sigue sin gastar ni una petición.
-    await expect(provider.getQuotes(['EXUS.L'])).resolves.toHaveLength(1);
+    await expect(provider.getQuotes(['EXUS.DE'])).resolves.toHaveLength(1);
     expect(calls).toHaveLength(3);
   });
 
@@ -725,70 +725,70 @@ describe('AlphaVantageProvider.getQuotes: un símbolo que falla no deja sin coti
   });
 });
 
-describe('AlphaVantageProvider: EXUS.L (Xtrackers MSCI World ex USA, Londres, USD)', () => {
-  /** Serie diaria SINTÉTICA con la forma de Alpha Vantage; el último cierre es el real del 2026-12-08 (44.025). */
+describe('AlphaVantageProvider: EXUS.DE (Xtrackers MSCI World ex USA, Xetra, EUR)', () => {
+  /** Serie diaria SINTÉTICA con la forma de Alpha Vantage; el último cierre es el real del 2026-12-08 (40.54 EUR). */
   const exusSeries = () => ({
-    'Meta Data': { '2. Symbol': 'EXUS.LON' },
+    'Meta Data': { '2. Symbol': 'EXUS.DEX' },
     'Time Series (Daily)': {
       '2026-12-08': {
-        '1. open': '43.95',
-        '2. high': '44.10',
-        '3. low': '43.90',
-        '4. close': '44.025',
+        '1. open': '40.48',
+        '2. high': '40.60',
+        '3. low': '40.42',
+        '4. close': '40.54',
         '5. volume': '61250',
       },
-      '2026-12-05': {
-        '1. open': '43.80',
-        '2. high': '43.95',
-        '3. low': '43.70',
-        '4. close': '43.90',
+      '2026-12-07': {
+        '1. open': '40.30',
+        '2. high': '40.45',
+        '3. low': '40.25',
+        '4. close': '40.41',
         '5. volume': '58300',
       },
     },
   });
 
-  it('pide EXUS.LON, deriva la cotización en USD de Londres y no pide nada más', async () => {
+  it('pide EXUS.DEX, deriva la cotización en EUR de Xetra y no pide nada más', async () => {
     const { provider, calls } = setup(() => jsonResponse(exusSeries()));
 
-    const [quote] = await provider.getQuotes(['exus.l']);
+    const [quote] = await provider.getQuotes(['exus.de']);
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.param('function')).toBe('TIME_SERIES_DAILY');
-    expect(calls[0]?.param('symbol')).toBe('EXUS.LON');
+    expect(calls[0]?.param('symbol')).toBe('EXUS.DEX');
     expect(quote).toEqual({
-      symbol: 'EXUS.L',
-      price: 44.025,
-      change: 0.125,
-      changePercent: 0.2847,
+      symbol: 'EXUS.DE',
+      price: 40.54,
+      change: 0.13,
+      changePercent: 0.3217,
       volume: 61250,
-      previousClose: 43.9,
-      dayHigh: 44.1,
-      dayLow: 43.9,
+      previousClose: 40.41,
+      dayHigh: 40.6,
+      dayLow: 40.42,
       updatedAt: '2026-12-08T00:00:00.000Z',
     });
     // Las velas salen de la misma serie, en caché.
-    const candles = await provider.getCandles('EXUS.L', '1d');
-    expect(candles.map((c) => c.close)).toEqual([43.9, 44.025]);
+    const candles = await provider.getCandles('EXUS.DE', '1d');
+    expect(candles.map((c) => c.close)).toEqual([40.41, 40.54]);
     expect(calls).toHaveLength(1);
   });
 
-  it('se presenta como instrumento de Londres en USD con MIC XLON, también en la búsqueda local', async () => {
+  it('se presenta como instrumento de Xetra en EUR con MIC XETR, también en la búsqueda local', async () => {
     const { provider } = setup(serveDaily);
-    const listed = (await provider.listInstruments()).find((i) => i.symbol === 'EXUS.L');
+    const listed = (await provider.listInstruments()).find((i) => i.symbol === 'EXUS.DE');
     expect(listed).toMatchObject({
-      exchange: 'LSE',
-      currency: 'USD',
-      micCode: 'XLON',
+      exchange: 'XETRA',
+      currency: 'EUR',
+      micCode: 'XETR',
       isin: 'IE0006WW1TQ4',
     });
     expect(await provider.searchInstruments('xtrackers')).toEqual([
       {
-        symbol: 'EXUS.L',
+        symbol: 'EXUS.DE',
         name: 'Xtrackers MSCI World ex USA UCITS ETF 1C',
-        exchange: 'LSE',
+        exchange: 'XETRA',
         type: 'etf',
-        currency: 'USD',
-        micCode: 'XLON',
+        currency: 'EUR',
+        micCode: 'XETR',
       },
     ]);
   });
@@ -796,7 +796,7 @@ describe('AlphaVantageProvider: EXUS.L (Xtrackers MSCI World ex USA, Londres, US
   it('solo tiene velas diarias: el intradía es un error plan sin gastar peticiones', async () => {
     const { provider, calls } = setup(serveDaily);
     for (const interval of ['1m', '5m', '1h', '4h'] as const) {
-      expect(await failureOf(() => provider.getCandles('EXUS.L', interval))).toMatchObject({
+      expect(await failureOf(() => provider.getCandles('EXUS.DE', interval))).toMatchObject({
         code: 'plan',
         retryable: false,
       });
@@ -804,10 +804,10 @@ describe('AlphaVantageProvider: EXUS.L (Xtrackers MSCI World ex USA, Londres, US
     expect(calls).toHaveLength(0);
   });
 
-  it('SXR8.DE y EXUS.DE no son de la lista: se omiten en getQuotes y son not_found en getCandles, sin peticiones', async () => {
+  it('SXR8.DE y EXUS.L no son de la lista: se omiten en getQuotes y son not_found en getCandles, sin peticiones', async () => {
     const { provider, calls } = setup(serveDaily);
-    expect(await provider.getQuotes(['SXR8.DE', 'EXUS.DE'])).toEqual([]);
-    for (const symbol of ['SXR8.DE', 'EXUS.DE']) {
+    expect(await provider.getQuotes(['SXR8.DE', 'EXUS.L'])).toEqual([]);
+    for (const symbol of ['SXR8.DE', 'EXUS.L']) {
       expect(await failureOf(() => provider.getCandles(symbol, '1d'))).toMatchObject({
         code: 'not_found',
       });
@@ -914,7 +914,7 @@ describe('AlphaVantageProvider: catálogo y búsqueda locales', () => {
         micCode: 'XLON',
       },
     ]);
-    expect((await provider.searchInstruments('EXUS.L'))[0]?.symbol).toBe('EXUS.L');
+    expect((await provider.searchInstruments('EXUS.DE'))[0]?.symbol).toBe('EXUS.DE');
     expect((await provider.searchInstruments('nasdaq')).map((r) => r.symbol)).toEqual([
       'EQQQ.L',
       'CNDX.L',

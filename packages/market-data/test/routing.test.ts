@@ -114,10 +114,10 @@ describe('RoutingMarketDataProvider', () => {
         'IWDA.L',
       ]);
       // Con el símbolo completo.
-      irish.searchInstruments.mockResolvedValue([result('EXUS.L'), result('EXUS.AS')]);
+      irish.searchInstruments.mockResolvedValue([result('EXUS.DE'), result('EXUS.AS')]);
       primary.searchInstruments.mockResolvedValue([result('EXU')]);
-      expect((await router.searchInstruments('exus.l')).map((r) => r.symbol)).toEqual([
-        'EXUS.L',
+      expect((await router.searchInstruments('exus.de')).map((r) => r.symbol)).toEqual([
+        'EXUS.DE',
         'EXU',
         'EXUS.AS',
       ]);
@@ -165,19 +165,19 @@ describe('RoutingMarketDataProvider', () => {
       const irish = fake('av', 200);
       const router = new RoutingMarketDataProvider({ primary, irish });
 
-      const quotes = await router.getQuotes(['CSPX.L', 'AAPL', 'EXUS.L', 'MSFT', 'eur/usd']);
+      const quotes = await router.getQuotes(['CSPX.L', 'AAPL', 'EXUS.DE', 'MSFT', 'eur/usd']);
 
       expect(quotes.map((q) => [q.symbol, q.price])).toEqual([
         ['CSPX.L', 200],
         ['AAPL', 100],
-        ['EXUS.L', 200],
+        ['EXUS.DE', 200],
         ['MSFT', 100],
         ['EUR/USD', 100],
       ]);
       expect(primary.getQuotes).toHaveBeenCalledTimes(1);
       expect(primary.getQuotes).toHaveBeenCalledWith(['AAPL', 'MSFT', 'EUR/USD']);
       expect(irish.getQuotes).toHaveBeenCalledTimes(1);
-      expect(irish.getQuotes).toHaveBeenCalledWith(['CSPX.L', 'EXUS.L']);
+      expect(irish.getQuotes).toHaveBeenCalledWith(['CSPX.L', 'EXUS.DE']);
     });
 
     it('no llama al proveedor al que no le toca ningún símbolo', async () => {
@@ -216,7 +216,7 @@ describe('RoutingMarketDataProvider', () => {
       const primary = fake('td', 100);
       const router = new RoutingMarketDataProvider({ primary });
 
-      const quotes = await router.getQuotes(['CSPX.L', 'AAPL', 'EXUS.L']);
+      const quotes = await router.getQuotes(['CSPX.L', 'AAPL', 'EXUS.DE']);
 
       expect(quotes.map((q) => q.symbol)).toEqual(['AAPL']);
       // Los irlandeses no se mandan al proveedor principal.
@@ -415,8 +415,8 @@ describe('RoutingMarketDataProvider', () => {
     });
 
     it('mezcla cotizaciones de ambos en el orden pedido', async () => {
-      const quotes = await router.getQuotes(['CSPX.L', 'AAPL', 'EXUS.L', 'EUR/USD']);
-      expect(quotes.map((q) => q.symbol)).toEqual(['CSPX.L', 'AAPL', 'EXUS.L', 'EUR/USD']);
+      const quotes = await router.getQuotes(['CSPX.L', 'AAPL', 'EXUS.DE', 'EUR/USD']);
+      expect(quotes.map((q) => q.symbol)).toEqual(['CSPX.L', 'AAPL', 'EXUS.DE', 'EUR/USD']);
     });
 
     it('el catálogo no tiene símbolos repetidos y la búsqueda pone primero el irlandés exacto', async () => {

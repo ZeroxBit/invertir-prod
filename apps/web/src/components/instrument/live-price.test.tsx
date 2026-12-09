@@ -180,6 +180,32 @@ describe('LivePrice: cotización de una sesión (ETF irlandeses con solo velas d
     );
   });
 
+  it('EXUS.DE (Xetra, euros): precio en EUR y "Cierre del <fecha de la sesión>", sin hora local', () => {
+    render(
+      <LivePrice
+        instrument={makeInstrument({
+          symbol: 'EXUS.DE',
+          name: 'Xtrackers MSCI World ex USA UCITS ETF 1C',
+          type: 'etf',
+          currency: 'EUR',
+          intraday: false,
+          quote: makeQuote('EXUS.DE', {
+            price: 40.54,
+            change: 0.13,
+            changePercent: 0.32,
+            updatedAt: '2026-12-08T00:00:00.000Z',
+          }),
+        })}
+      />,
+    );
+
+    expect(text()).toContain('EUR 40.54');
+    expect(text()).toContain('+0.13 (+0.32%)');
+    expect(text()).toContain('Cierre del 8 dic 2026');
+    expect(text()).not.toContain('Actualizado:');
+    expect(text()).not.toMatch(/18:00|7 dic/);
+  });
+
   it('sin seguimiento sigue diciendo "Cotización del" pero con la fecha de la sesión', () => {
     render(<LivePrice instrument={cspx({ tracked: false })} />);
 
@@ -204,10 +230,10 @@ describe('LivePrice: cotización de una sesión (ETF irlandeses con solo velas d
     render(
       <LivePrice
         instrument={{
-          symbol: 'EXUS.L',
-          currency: 'USD',
+          symbol: 'EXUS.DE',
+          currency: 'EUR',
           type: 'etf',
-          quote: makeQuote('EXUS.L', { updatedAt: '2026-12-04T00:00:00.000Z' }),
+          quote: makeQuote('EXUS.DE', { updatedAt: '2026-12-04T00:00:00.000Z' }),
         }}
       />,
     );

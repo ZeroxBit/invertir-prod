@@ -91,7 +91,7 @@ export function buildScreenerRow(input: ScreenerRowInput): ScreenerRow {
     volume: finite(record.volume),
     quotedAt: record.quotedAt === null ? null : record.quotedAt.toISOString(),
     stale: false,
-    // El mismo criterio que la ficha (`intraday: false`): los ETF UCITS de Londres, solo con cierre diario.
+    // El mismo criterio que la ficha (`intraday: false`): los ETF UCITS de Londres y Xetra, solo con cierre diario.
     dailyOnly: !supportsIntraday(record.symbol),
     marketCap: finite(record.marketCap),
     pe,

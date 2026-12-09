@@ -349,7 +349,7 @@ describe('createMarketDataProvider: live (Twelve Data + Alpha Vantage)', () => {
     const symbols = (await provider.listInstruments()).map((i) => i.symbol);
     expect(symbols).toContain('AAPL');
     expect(symbols).toContain('CSPX.L');
-    expect(symbols).toContain('EXUS.L');
+    expect(symbols).toContain('EXUS.DE');
     // El catálogo y la búsqueda irlandeses son locales: Alpha Vantage no recibe peticiones.
     expect(stub.calls.some((c) => c.url.hostname === 'www.alphavantage.co')).toBe(false);
   });

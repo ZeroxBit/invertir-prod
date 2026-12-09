@@ -178,7 +178,7 @@ describe('MockMarketDataProvider: catálogo', () => {
     expect(by.get('SPY')).toBe('ARCX');
     expect(by.get('IWM')).toBe('ARCX');
     expect(by.get('CSPX.L')).toBe('XLON');
-    expect(by.get('EXUS.L')).toBe('XLON');
+    expect(by.get('EXUS.DE')).toBe('XETR');
     expect(by.get('EUR/USD')).toBeUndefined();
     expect(by.get('BTC/USD')).toBeUndefined();
     const search = await providerAt(MONDAY_OPEN).searchInstruments('aapl');
@@ -1004,7 +1004,7 @@ describe('MockMarketDataProvider: ETF irlandeses (solo velas diarias)', () => {
       'EQQQ.L',
       'CNDX.L',
       'VWRA.L',
-      'EXUS.L',
+      'EXUS.DE',
     ]);
     expect(irish.every((i) => i.type === 'etf' && /^IE[A-Z0-9]{10}$/.test(i.isin ?? ''))).toBe(
       true,
@@ -1022,23 +1022,23 @@ describe('MockMarketDataProvider: ETF irlandeses (solo velas diarias)', () => {
     const by = new Map(irish.map((i) => [i.symbol, i]));
     expect(by.get('EQQQ.L')?.currency).toBe('GBX');
     expect(by.get('VUSA.L')?.currency).toBe('GBP');
-    expect(by.get('EXUS.L')).toMatchObject({
-      exchange: 'LSE',
-      micCode: 'XLON',
-      currency: 'USD',
+    expect(by.get('EXUS.DE')).toMatchObject({
+      exchange: 'XETRA',
+      micCode: 'XETR',
+      currency: 'EUR',
       isin: 'IE0006WW1TQ4',
     });
   });
 
-  it('los precios base son realistas (CSPX unos 786 USD, EQQQ unos 50 000 GBX, EXUS unos 44 USD)', async () => {
+  it('los precios base son realistas (CSPX unos 786 USD, EQQQ unos 50 000 GBX, EXUS unos 40,5 EUR)', async () => {
     const provider = providerAt('2026-11-30T22:00:00Z');
     const price = async (symbol: string) => (await provider.getQuotes([symbol]))[0]!.price;
     expect(await price('CSPX.L')).toBeGreaterThan(600);
     expect(await price('CSPX.L')).toBeLessThan(1000);
     expect(await price('EQQQ.L')).toBeGreaterThan(35_000);
     expect(await price('EQQQ.L')).toBeLessThan(70_000);
-    expect(await price('EXUS.L')).toBeGreaterThan(30);
-    expect(await price('EXUS.L')).toBeLessThan(60);
+    expect(await price('EXUS.DE')).toBeGreaterThan(30);
+    expect(await price('EXUS.DE')).toBeLessThan(60);
   });
 
   it.each(IRISH_SYMBOLS)(
@@ -1158,8 +1158,13 @@ describe('MockMarketDataProvider: ETF irlandeses (solo velas diarias)', () => {
   });
 
   it('un símbolo irlandés se mezcla con los demás en getQuotes, en el orden pedido', async () => {
-    const quotes = await providerAt(MONDAY_OPEN).getQuotes(['cspx.l', 'AAPL', 'EXUS.L', 'BTC/USD']);
-    expect(quotes.map((q) => q.symbol)).toEqual(['CSPX.L', 'AAPL', 'EXUS.L', 'BTC/USD']);
+    const quotes = await providerAt(MONDAY_OPEN).getQuotes([
+      'cspx.l',
+      'AAPL',
+      'EXUS.DE',
+      'BTC/USD',
+    ]);
+    expect(quotes.map((q) => q.symbol)).toEqual(['CSPX.L', 'AAPL', 'EXUS.DE', 'BTC/USD']);
   });
 
   it('se encuentran por símbolo y por nombre', async () => {

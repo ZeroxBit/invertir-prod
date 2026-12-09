@@ -335,7 +335,7 @@ const IRISH_MOCK_PARAMS: Readonly<
   'EQQQ.L': { basePrice: 50_120.5, volatility: 0.75, avgDailyVolume: 25_000 },
   'CNDX.L': { basePrice: 1_285.4, volatility: 0.75, avgDailyVolume: 90_000 },
   'VWRA.L': { basePrice: 168.3, volatility: 0.5, avgDailyVolume: 420_000 },
-  'EXUS.L': { basePrice: 44.03, volatility: 0.55, avgDailyVolume: 60_000 },
+  'EXUS.DE': { basePrice: 40.54, volatility: 0.55, avgDailyVolume: 60_000 },
 };
 
 /** ETF irlandeses del mock: solo velas diarias, semanales y mensuales (sin intradía). */
