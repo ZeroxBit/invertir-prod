@@ -111,8 +111,8 @@ export const AAPL_1D: Candle[] = dailyCandles(
 /** Velas diarias de CSPX.L (un ETF irlandés: no tiene velas de 1 minuto). */
 export const CSPX_1D: Candle[] = dailyCandles(businessDays('2026-02-02', '2026-03-27'), 500);
 
-/** Velas diarias de SXR8.DE. */
-export const SXR8_1D: Candle[] = dailyCandles(businessDays('2026-03-02', '2026-03-13'), 120);
+/** Velas diarias de EXUS.L (un ETF irlandés no seguido: sin cotización). */
+export const EXUS_1D: Candle[] = dailyCandles(businessDays('2026-03-02', '2026-03-13'), 120);
 
 /**
  * "Ahora" de los tests de integración (el reloj de la API se sustituye por uno fijo): las
@@ -312,14 +312,14 @@ export const INSTRUMENTS: readonly SeedInstrument[] = [
     isTracked: true,
   },
   {
-    symbol: 'SXR8.DE',
-    name: 'iShares Core S&P 500 UCITS ETF USD (Acc)',
-    exchange: 'XETRA',
-    micCode: 'XETR',
+    symbol: 'EXUS.L',
+    name: 'Xtrackers MSCI World ex USA UCITS ETF 1C',
+    exchange: 'LSE',
+    micCode: 'XLON',
     type: 'etf',
-    currency: 'EUR',
+    currency: 'USD',
     country: 'Ireland',
-    isin: 'IE00B5BMR087',
+    isin: 'IE0006WW1TQ4',
   },
   // Para probar que la búsqueda sube los SEGUIDOS relevantes (como en el catálogo real, con miles de
   // instrumentos): los ETF "Vanguard" no seguidos tienen nombres más cortos y por eso más similitud
@@ -558,7 +558,7 @@ export const FAVORITE_CANDIDATES: readonly string[] = Array.from(
   (_unused, i) => `FV${String(i + 1).padStart(2, '0')}`,
 );
 
-/** Cotizaciones de prueba (todas menos las de SXR8.DE, NODATA y los demás). */
+/** Cotizaciones de prueba (todas menos las de EXUS.L, NODATA y los demás). */
 export const QUOTES = {
   AAPL: {
     price: 190.5,
@@ -709,7 +709,7 @@ export async function assertTestDatabase(prisma: PrismaClient): Promise<void> {
 /** Vacía la base de pruebas y la rellena con los datos deterministas de este archivo. */
 export async function seedDatabase(prisma: PrismaClient): Promise<void> {
   await assertTestDatabase(prisma);
-  await prisma.$executeRaw`TRUNCATE TABLE app_settings, favorites, notifications, alerts, transactions, news_articles, news_feeds, earnings_calendar, earnings_calendar_sync, fundamentals_status, analyst_recommendations, earnings_reports, financial_statements, company_profiles, quotes_latest, candles_1m, candles_1d, instruments RESTART IDENTITY CASCADE`;
+  await prisma.$executeRaw`TRUNCATE TABLE app_settings, favorites, notifications, alerts, transactions, news_articles, news_feeds, earnings_calendar, earnings_calendar_sync, saved_screens, fundamentals_status, analyst_recommendations, earnings_reports, financial_statements, company_profiles, quotes_latest, candles_1m, candles_1d, instruments RESTART IDENTITY CASCADE`;
 
   await prisma.instrument.createMany({
     data: [
@@ -771,7 +771,7 @@ export async function seedDatabase(prisma: PrismaClient): Promise<void> {
     data: [
       ...toRows(idOf('AAPL'), AAPL_1D),
       ...toRows(idOf('CSPX.L'), CSPX_1D),
-      ...toRows(idOf('SXR8.DE'), SXR8_1D),
+      ...toRows(idOf('EXUS.L'), EXUS_1D),
       ...toRows(idOf('SPY'), [...SPY_OLD_1D, ...SPY_1D]),
       ...toRows(idOf('QQQ'), QQQ_1D),
       ...toRows(idOf('NVDA'), NVDA_1D),

@@ -13,7 +13,7 @@ describe('ParseSymbolPipe', () => {
     ['eur/usd', 'EUR/USD'],
     ['BTC/USD', 'BTC/USD'],
     ['cspx.l', 'CSPX.L'],
-    ['SXR8.DE', 'SXR8.DE'],
+    ['EXUS.DE', 'EXUS.DE'],
     ['bf-b', 'BF-B'],
   ])('normaliza %s como %s', (input, expected) => {
     expect(pipe.transform(input)).toBe(expected);

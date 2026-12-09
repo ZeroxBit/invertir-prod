@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { StarIcon } from '@/components/favorites/star-icon';
 import { Card } from '@/components/ui';
 import { itemFromInstrument, useFavoriteState } from '@/lib/favorites';
+import { WORKER_DOWN_NOTICE, useWorkerStatus } from '@/lib/worker-status';
 
 /** Cada cuánto se vuelve a pedir la ficha mientras el worker empieza a seguir el instrumento. */
 export const FOLLOW_POLL_MS = 3000;
@@ -42,9 +43,14 @@ function TrackedSymbolsNotice() {
  * Tras marcarlo como favorito: el worker empieza a seguir el instrumento (carga su historial y su
  * cotización). La ficha se vuelve a pedir cada 3 s hasta que `tracked` pasa a verdadero; entonces
  * el layout deja de pintar este aviso.
+ *
+ * Si la API dice que el worker no está en marcha, el título pasa a "Sin datos todavía" (no se está
+ * cargando nada) y se explica en lugar de prometer datos "enseguida". La página sigue refrescándose,
+ * así que todo vuelve a la normalidad ("Cargando sus datos…") cuando se arranca.
  */
 function LoadingData() {
   const router = useRouter();
+  const worker = useWorkerStatus();
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
@@ -61,19 +67,47 @@ function LoadingData() {
     <Card
       role="status"
       aria-live="polite"
-      aria-busy="true"
+      aria-busy={worker !== 'down'}
       className="border-warning/40 bg-warning/10 text-sm"
     >
-      <p className="font-medium text-foreground">Cargando sus datos…</p>
-      <p className="mt-1 text-muted-foreground">
-        Ya se está siguiendo. Esta página se actualiza sola en cuanto haya precios y gráficos.
+      <p className="font-medium text-foreground">
+        {worker === 'down' ? 'Sin datos todavía' : 'Cargando sus datos…'}
       </p>
-      {slow && (
+      {worker === 'down' ? (
+        <p className="mt-1 font-medium text-warning">{WORKER_DOWN_NOTICE}</p>
+      ) : (
+        <p className="mt-1 text-muted-foreground">
+          Ya se está siguiendo. Esta página se actualiza sola en cuanto haya precios y gráficos.
+        </p>
+      )}
+      {slow && worker !== 'down' && (
         <p className="mt-2 font-medium text-warning">
           Está tardando más de lo normal. Si el worker no está en marcha, no habrá datos.
         </p>
       )}
     </Card>
+  );
+}
+
+/**
+ * Segunda línea del aviso de un instrumento que se puede seguir: lo que pasará al seguirlo. Con el
+ * worker apagado no promete datos "en unos segundos": dice por qué no llegarán todavía. Es un
+ * componente aparte para que solo consulte el estado del worker mientras se muestra este aviso.
+ */
+function FollowHint() {
+  const worker = useWorkerStatus();
+  if (worker === 'down') {
+    return (
+      <>
+        <p className="mt-1 text-muted-foreground">Añádelo a favoritos para seguirlo.</p>
+        <p className="mt-1 font-medium text-warning">{WORKER_DOWN_NOTICE}</p>
+      </>
+    );
+  }
+  return (
+    <p className="mt-1 text-muted-foreground">
+      Añádelo a favoritos para seguirlo; tendrá datos en unos segundos.
+    </p>
   );
 }
 
@@ -91,9 +125,7 @@ function FollowNotice({ instrument }: { instrument: NoticeInstrument }) {
       <p className="font-medium text-foreground">
         Este instrumento no está en seguimiento: sus precios y gráficos no se actualizan.
       </p>
-      <p className="mt-1 text-muted-foreground">
-        Pulsa la estrella para seguirlo; tendrá datos en unos segundos.
-      </p>
+      <FollowHint />
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <button
           type="button"

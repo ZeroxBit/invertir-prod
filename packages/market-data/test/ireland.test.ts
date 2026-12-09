@@ -1,7 +1,8 @@
-import { NEWS_SIMILAR_ETFS, isValidSymbol } from '@invertir/shared';
+import { NEWS_SIMILAR_ETFS, hasEuropeanExchangeSuffix, isValidSymbol } from '@invertir/shared';
 import { describe, expect, it } from 'vitest';
 
 import { IRISH_ETFS, getIrishEtf, isIrishListed, supportsIntraday } from '../src';
+import { defineIrishEtf } from '../src/ireland';
 
 /** Comprueba el dígito de control de un ISIN (algoritmo de Luhn sobre las letras convertidas a números). */
 function hasValidIsinChecksum(isin: string): boolean {
@@ -97,13 +98,13 @@ describe('IRISH_ETFS (lista curada)', () => {
         'VWRA.LON',
       ],
       [
-        'SXR8.DE',
-        'iShares Core S&P 500 UCITS ETF USD (Acc)',
-        'XETRA',
-        'XETR',
-        'EUR',
-        'IE00B5BMR087',
-        'SXR8.DEX',
+        'EXUS.L',
+        'Xtrackers MSCI World ex USA UCITS ETF 1C',
+        'LSE',
+        'XLON',
+        'USD',
+        'IE0006WW1TQ4',
+        'EXUS.LON',
       ],
     ]);
   });
@@ -113,6 +114,15 @@ describe('IRISH_ETFS (lista curada)', () => {
       expect(instrument.isin).toMatch(/^IE[A-Z0-9]{9}[0-9]$/);
       expect(hasValidIsinChecksum(instrument.isin as string)).toBe(true);
     }
+  });
+
+  it('no hay ISIN repetidos: un mismo fondo no entra dos veces con otra bolsa (como SXR8.DE y CSPX.L)', () => {
+    const isins = IRISH_ETFS.map((e) => e.instrument.isin);
+    expect(new Set(isins).size).toBe(isins.length);
+  });
+
+  it('son 8: el presupuesto de Alpha Vantage (25 peticiones al día) lo da por hecho', () => {
+    expect(IRISH_ETFS).toHaveLength(8);
   });
 
   it('todos los símbolos pasan isValidSymbol y no hay repetidos', () => {
@@ -198,7 +208,111 @@ describe('supportsIntraday', () => {
 
 describe('getIrishEtf', () => {
   it('busca por símbolo canónico y normaliza', () => {
-    expect(getIrishEtf('sxr8.de')?.providerSymbol).toBe('SXR8.DEX');
+    expect(getIrishEtf('exus.l')?.providerSymbol).toBe('EXUS.LON');
     expect(getIrishEtf('AAPL')).toBeUndefined();
+  });
+});
+
+describe('EXUS.L (Xtrackers MSCI World ex USA UCITS ETF 1C, Londres, USD)', () => {
+  it('está en la lista curada con sus datos', () => {
+    expect(getIrishEtf('EXUS.L')).toEqual({
+      instrument: {
+        symbol: 'EXUS.L',
+        name: 'Xtrackers MSCI World ex USA UCITS ETF 1C',
+        exchange: 'LSE',
+        type: 'etf',
+        currency: 'USD',
+        country: 'Ireland',
+        isin: 'IE0006WW1TQ4',
+        micCode: 'XLON',
+      },
+      providerSymbol: 'EXUS.LON',
+    });
+  });
+
+  it('cotiza en dólares en Londres (MIC XLON) y su ISIN es irlandés y válido', () => {
+    const { instrument } = getIrishEtf('EXUS.L')!;
+    expect(instrument.currency).toBe('USD');
+    expect(instrument.micCode).toBe('XLON');
+    expect(instrument.isin).toMatch(/^IE/);
+    expect(hasValidIsinChecksum(instrument.isin as string)).toBe(true);
+  });
+
+  it('se reconoce sin distinguir mayúsculas y solo tiene velas diarias', () => {
+    expect(isIrishListed('exus.l')).toBe(true);
+    expect(supportsIntraday('EXUS.L')).toBe(false);
+  });
+
+  it('en Alpha Vantage es EXUS.LON, que no es un símbolo canónico', () => {
+    expect(getIrishEtf('exus.l')?.providerSymbol).toBe('EXUS.LON');
+    expect(isIrishListed('EXUS.LON')).toBe(false);
+  });
+
+  it('sus noticias son las de EFA (MSCI EAFE), un índice parecido y no el mismo', () => {
+    expect(NEWS_SIMILAR_ETFS['EXUS.L']).toEqual({ symbol: 'EFA', sameIndex: false });
+  });
+
+  it('la línea de Xetra en euros del mismo fondo (EXUS.DE) no está en la lista', () => {
+    expect(getIrishEtf('EXUS.DE')).toBeUndefined();
+    expect(isIrishListed('EXUS.DE')).toBe(false);
+  });
+});
+
+describe('SXR8.DE (retirado de la lista: es el mismo fondo que CSPX.L)', () => {
+  it('ya no es un valor irlandés de la lista: no va a Alpha Vantage y tiene datos intradía', () => {
+    expect(getIrishEtf('SXR8.DE')).toBeUndefined();
+    expect(isIrishListed('SXR8.DE')).toBe(false);
+    expect(supportsIntraday('SXR8.DE')).toBe(true);
+    expect(IRISH_ETFS.map((e) => e.instrument.symbol)).not.toContain('SXR8.DE');
+    expect(NEWS_SIMILAR_ETFS['SXR8.DE']).toBeUndefined();
+  });
+});
+
+describe('soporte de Xetra (sin ningún ETF de Xetra en la lista, con entradas inventadas)', () => {
+  const xetra = defineIrishEtf(
+    'ZZZZ.DE',
+    'ETF inventado en Xetra',
+    'XETRA',
+    'EUR',
+    'IE00B5BMR087',
+    'ZZZZ.DEX',
+  );
+  const london = defineIrishEtf(
+    'ZZZY.L',
+    'ETF inventado en Londres',
+    'LSE',
+    'GBP',
+    'IE00B5BMR087',
+    'ZZZY.LON',
+  );
+
+  it('una entrada de Xetra lleva el MIC XETR, la divisa y el símbolo del proveedor tal cual', () => {
+    expect(xetra).toEqual({
+      instrument: {
+        symbol: 'ZZZZ.DE',
+        name: 'ETF inventado en Xetra',
+        exchange: 'XETRA',
+        type: 'etf',
+        currency: 'EUR',
+        country: 'Ireland',
+        isin: 'IE00B5BMR087',
+        micCode: 'XETR',
+      },
+      providerSymbol: 'ZZZZ.DEX',
+    });
+  });
+
+  it('una de Londres lleva el MIC XLON', () => {
+    expect(london.instrument.micCode).toBe('XLON');
+  });
+
+  it('las entradas están congeladas y el símbolo con sufijo .DE es un símbolo válido', () => {
+    expect(Object.isFrozen(xetra)).toBe(true);
+    expect(Object.isFrozen(xetra.instrument)).toBe(true);
+    expect(isValidSymbol(xetra.instrument.symbol)).toBe(true);
+  });
+
+  it('el sufijo .DE se reconoce como bolsa europea para las noticias', () => {
+    expect(hasEuropeanExchangeSuffix(xetra.instrument.symbol)).toBe(true);
   });
 });

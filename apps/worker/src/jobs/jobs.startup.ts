@@ -1,4 +1,4 @@
-import { isIrishListed, supportsIntraday } from '@invertir/market-data';
+import { IRISH_ETFS, isIrishListed, supportsIntraday } from '@invertir/market-data';
 import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 
 import type { WorkerConfig } from '../config/env.schema';
@@ -36,6 +36,10 @@ import type { JobLogger } from './types';
  *    `real`, ver `CatalogKindStore`): `market-data:reset` no toca `instruments`, y el catálogo
  *    simulado (31 filas recién actualizadas) se daría por fresco con datos reales. Sin registro
  *    (instalaciones anteriores) se sincroniza una vez; el catálogo no gasta créditos.
+ *    Si el catálogo está al día pero falta en `instruments` algún ETF irlandés seguido (por ejemplo,
+ *    uno recién añadido a la lista curada), se crea antes de encolar `backfill`, directamente desde
+ *    la lista local y sin red ni créditos (ver `createMissingIrishEtfs`): así el histórico y la
+ *    cotización de ese ETF se piden al arrancar, no a las 06:00 UTC de mañana.
  * 2. `backfill`, siempre (carga el histórico de los seguidos que aún no tengan velas).
  * 3. `daily-sync` de mercados, si el último programado (22:15 UTC, el patrón de `DAILY_SYNC_SCHEDULERS`)
  *    ya pasó y no hay marca de que terminara bien desde entonces: el worker estaba apagado a esa hora
@@ -67,6 +71,9 @@ export class JobsStartup implements OnApplicationBootstrap {
   ) {}
 
   private readonly logger: JobLogger = new Logger('Arranque');
+
+  /** Variables de entorno de las que sale la clave de Alpha Vantage (sustituible en los tests). */
+  env: Readonly<Record<string, string | undefined>> = process.env;
 
   onApplicationBootstrap(): Promise<void> {
     return this.run();
@@ -131,6 +138,8 @@ export class JobsStartup implements OnApplicationBootstrap {
       this.logger.log(`${reason}: se sincroniza el catálogo`);
       await this.queue.add(JOB_NAMES.catalogSync);
     }
+    // Con el catálogo recién sincronizado (o a punto de sincronizarse) ya vendrán los irlandeses.
+    if (!catalogStale) await this.createMissingIrishEtfs();
     await this.queue.add(JOB_NAMES.backfill);
     await this.recoverMarketsDailySync(now);
 
@@ -139,6 +148,50 @@ export class JobsStartup implements OnApplicationBootstrap {
     }
 
     await this.queue.add(JOB_NAMES.quotesPoll, { staleOnly: true });
+  }
+
+  /**
+   * Crea en `instruments` los ETF irlandeses seguidos que aún no existen (o están inactivos), con el
+   * mismo upsert que `catalog-sync` pero con las entradas de la lista curada (`IRISH_ETFS`): sin red
+   * ni créditos. Es lo que permite que un ETF recién añadido a la lista se cargue en este arranque
+   * (`backfill` pide su histórico, 1 petición a Alpha Vantage, y `daily-sync` toma su cotización de la
+   * serie que el proveedor ya tiene en caché) en lugar de esperar al `catalog-sync` de las 06:00 UTC.
+   *
+   * Solo si el proveedor sirve los irlandeses: `live` con `ALPHA_VANTAGE_API_KEY`. Con `mock` o
+   * `twelvedata`, o `live` sin la clave, no hace nada: no se crea ninguna fila que luego no se pueda
+   * cargar, y no hay forma de que se repita en cada arranque (una vez creada, ya no falta). Solo se
+   * crean los que faltan: el resto de filas no se tocan. El upsert pone `updated_at` de las filas
+   * nuevas a ahora, que es la marca de frescura del catálogo; como solo se llama con el catálogo al día
+   * (menos de 24 h), a lo sumo lo da por fresco hasta el `catalog-sync` diario.
+   */
+  private async createMissingIrishEtfs(): Promise<void> {
+    if (!this.providerServesIrishEtfs()) return;
+    const wanted = new Set(this.state.symbols.filter(isIrishListed));
+    if (wanted.size === 0) return;
+    const existing = new Set(
+      (await this.instruments.listActiveBySymbols([...wanted])).map((row) => row.symbol),
+    );
+    const missing = IRISH_ETFS.filter(
+      (entry) => wanted.has(entry.instrument.symbol) && !existing.has(entry.instrument.symbol),
+    );
+    if (missing.length === 0) return;
+    await this.instruments.upsertCatalog(
+      missing.map((entry) => entry.instrument),
+      new Set(this.state.symbols),
+    );
+    this.logger.log(
+      `Faltaban en la BD ${missing.length} ETF irlandés(es) seguidos ` +
+        `(${missing.map((entry) => entry.instrument.symbol).join(', ')}): se crean desde la lista ` +
+        'local, sin consultar al proveedor',
+    );
+  }
+
+  /** `true` si el proveedor configurado puede servir los ETF irlandeses (Alpha Vantage con su clave). */
+  private providerServesIrishEtfs(): boolean {
+    return (
+      this.config.marketDataProvider === 'live' &&
+      (this.env.ALPHA_VANTAGE_API_KEY?.trim() ?? '') !== ''
+    );
   }
 
   /**

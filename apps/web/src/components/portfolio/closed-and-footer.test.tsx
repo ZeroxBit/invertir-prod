@@ -173,14 +173,14 @@ describe('avisos y estados', () => {
     it('cuatro posiciones sin cotización son UNA viñeta, sin repetir el encabezado', () => {
       render(
         <WarningsNotice
-          warnings={[price('AAPL'), price('CSPX.L'), price('EQQQ.L'), price('SXR8.DE')]}
+          warnings={[price('AAPL'), price('CSPX.L'), price('EQQQ.L'), price('EXUS.L')]}
         />,
       );
 
       expect(items()).toHaveLength(1);
       const text = items()[0]?.textContent ?? '';
       expect(text).toBe(
-        'Sin cotización: AAPL, CSPX.L, EQQQ.L y SXR8.DE. No se pueden calcular sus valores ni sus ganancias.',
+        'Sin cotización: AAPL, CSPX.L, EQQQ.L y EXUS.L. No se pueden calcular sus valores ni sus ganancias.',
       );
       expect(text.match(/Sin cotización/g)).toHaveLength(1);
       // Solo el encabezado va en negritas.

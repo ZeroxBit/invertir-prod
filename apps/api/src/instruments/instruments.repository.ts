@@ -33,8 +33,15 @@ export const AVERAGE_VOLUME_SESSIONS = 30;
  *   1 minuto que se leen son solo las posteriores a la última vela diaria, no todo el histórico.
  *
  * Como sustituye a la tabla `candles_1d`, las consultas de `1d`, `1w` y `1M` usan la misma lógica.
+ *
+ * `instrumentId` es un número (el instrumento de una consulta) o una expresión SQL (por ejemplo,
+ * `Prisma.raw('u.id')` dentro de un `LATERAL`, para leer las velas de muchos instrumentos en una
+ * sola consulta, como hace el filtro de acciones).
  */
-function dailyWithProvisional(instrumentId: number, timezone: string): Prisma.Sql {
+export function dailyWithProvisional(
+  instrumentId: number | Prisma.Sql,
+  timezone: string,
+): Prisma.Sql {
   return Prisma.sql`(
     SELECT d.instrument_id, d.time, d.open, d.high, d.low, d.close, d.volume
     FROM candles_1d d
@@ -136,6 +143,28 @@ export class InstrumentsRepository {
       FROM period
     `;
     return row ?? { high: null, low: null, sessions: 0, averageVolume: null };
+  }
+
+  /**
+   * Máximo y mínimo de las velas diarias desde `since` de VARIOS instrumentos, en una sola consulta.
+   * Es {@link findStats} por lotes, con la misma definición (velas de `candles_1d`, sin la
+   * provisional): un instrumento sin velas en el periodo no aparece en el resultado.
+   */
+  async findStatsMany(
+    instrumentIds: readonly number[],
+    since: Date,
+  ): Promise<Map<number, { high: number; low: number }>> {
+    const stats = new Map<number, { high: number; low: number }>();
+    if (instrumentIds.length === 0) return stats;
+    const rows = await this.prisma.$queryRaw<{ instrumentId: number; high: number; low: number }[]>`
+      SELECT instrument_id AS "instrumentId", max(high) AS "high", min(low) AS "low"
+      FROM candles_1d
+      WHERE instrument_id = ANY(${[...instrumentIds]}::int[])
+        AND time >= ${since.toISOString()}::timestamptz
+      GROUP BY instrument_id
+    `;
+    for (const row of rows) stats.set(row.instrumentId, { high: row.high, low: row.low });
+    return stats;
   }
 
   /**

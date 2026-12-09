@@ -302,7 +302,7 @@ describe('SiteHeader: menú móvil (sin cambios de comportamiento)', () => {
     const { rerender } = render(<SiteHeader />);
     fireEvent.click(menuButton());
     const menu = document.getElementById('menu-movil');
-    expect(within(menu!).getByRole('link', { name: 'Screener' }).getAttribute('aria-current')).toBe(
+    expect(within(menu!).getByRole('link', { name: 'Filtro' }).getAttribute('aria-current')).toBe(
       'page',
     );
 

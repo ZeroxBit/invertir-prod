@@ -97,6 +97,24 @@ primero) y su resumen para lectores de pantalla se genera solo.
   título solo para lectores de pantalla; `dense` compacta las filas.
 - `Th` lleva `scope="col"`; para cabeceras de fila usa `<Th scope="row">`.
 
+## `SortableTh`
+
+Cabecera de columna ordenable (`aria-sort` y una flecha decorativa con la dirección). Va dentro de una
+`THead`. Con `onSort` es un botón (el orden vive en el estado del componente: el portafolio); con
+`href` es un enlace (el orden vive en la URL: el filtro de acciones).
+
+```tsx
+<SortableTh active={sort.key === 'value'} direction={sort.direction} onSort={() => sortBy('value')}>
+  Valor
+</SortableTh>
+<SortableTh active={sort.field === 'rsi'} direction={sort.dir} href={sortHref(query, 'rsi')}>
+  RSI (14)
+</SortableTh>
+```
+
+- `numeric` (por defecto sí) alinea a la derecha; `numeric={false}` a la izquierda. El `href` no
+  desplaza la página al principio salvo que pases `scroll`.
+
 ## `Skeleton`
 
 Marcador mientras carga algo. Decorativo (`aria-hidden`); marca el contenedor con `aria-busy`. Se

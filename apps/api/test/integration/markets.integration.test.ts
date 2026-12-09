@@ -113,7 +113,7 @@ describe('GET /markets/overview (integración: API real + PostgreSQL + Timescale
     expect(everything).not.toContain('AAPL');
     expect(everything).not.toContain('DIA');
     expect(everything).not.toContain('OLDA');
-    expect(everything).not.toContain('SXR8.DE');
+    expect(everything).not.toContain('EXUS.L');
     expect(everything).not.toContain('VOO');
   });
 

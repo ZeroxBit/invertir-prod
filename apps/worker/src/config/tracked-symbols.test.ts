@@ -11,7 +11,7 @@ describe('computeTrackedSymbols', () => {
 
     expect(symbols).toEqual(['AAPL', 'EUR/USD', ...IRISH_SYMBOLS]);
     expect(IRISH_SYMBOLS).toContain('CSPX.L');
-    expect(IRISH_SYMBOLS).toContain('SXR8.DE');
+    expect(IRISH_SYMBOLS).toContain('EXUS.L');
     expect(warnings).toEqual([]);
   });
 

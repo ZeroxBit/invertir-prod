@@ -287,26 +287,31 @@ describe('Portafolio y su histórico (integración: API real + PostgreSQL + Redi
     });
 
     it('sin tipo de cambio: aviso missing_fx_rate con el par, y la posición queda sin importe base', async () => {
-      // SXR8.DE cotiza en EUR y EUR/USD solo tiene velas de 1 minuto (ninguna diaria).
+      // En la semilla EXUS.L cotiza en USD: aquí es un ETF que cotiza en EUR (como su línea de Xetra) y
+      // EUR/USD solo tiene velas de 1 minuto (ninguna diaria).
       await api.prisma.quoteLatest.deleteMany({ where: { instrument: { symbol: 'EUR/USD' } } });
-      const sxr8 = await idOf('SXR8.DE');
-      await api.prisma.quoteLatest.create({
-        data: {
-          instrumentId: sxr8,
-          price: 125,
-          change: 0,
-          changePercent: 0,
-          volume: 0,
-          previousClose: 125,
-          dayHigh: 125,
-          dayLow: 125,
-          quotedAt: QUOTED_AT,
-        },
-      });
+      const exus = await idOf('EXUS.L');
       try {
+        await api.prisma.instrument.update({
+          where: { symbol: 'EXUS.L' },
+          data: { currency: 'EUR' },
+        });
+        await api.prisma.quoteLatest.create({
+          data: {
+            instrumentId: exus,
+            price: 125,
+            change: 0,
+            changePercent: 0,
+            volume: 0,
+            previousClose: 125,
+            dayHigh: 125,
+            dayLow: 125,
+            quotedAt: QUOTED_AT,
+          },
+        });
         await post({
           type: 'buy',
-          symbol: 'SXR8.DE',
+          symbol: 'EXUS.L',
           date: '2026-03-10',
           quantity: '4',
           price: '120',
@@ -323,7 +328,11 @@ describe('Portafolio y su histórico (integración: API real + PostgreSQL + Redi
         expect(body.fxRates.map((fx) => fx.pair)).not.toContain('EUR/USD');
         expect(body.totals.value).toBeNull();
       } finally {
-        await api.prisma.quoteLatest.deleteMany({ where: { instrumentId: sxr8 } });
+        await api.prisma.quoteLatest.deleteMany({ where: { instrumentId: exus } });
+        await api.prisma.instrument.update({
+          where: { symbol: 'EXUS.L' },
+          data: { currency: 'USD' },
+        });
       }
     });
 

@@ -11,10 +11,10 @@ import { LivePrice } from './live-price';
 
 /**
  * Cabecera de la ficha: símbolo, nombre, bolsa (con su MIC), tipo y divisa; las insignias de lo
- * que conviene saber ("Cierre diario", "Sin seguimiento", "S&P 500 vía ETF"), la estrella de
- * favoritos (solo acciones y ETF) y, a la derecha, el precio en vivo. Los botones "Crear alerta" y
- * "Añadir al portafolio" van juntos en su propia fila tras el nombre y los datos (en el móvil, en
- * una fila que puede partirse), no entre el símbolo y el nombre.
+ * que conviene saber ("Cierre diario", "Sin seguimiento", "S&P 500 vía ETF") y, a la derecha, el
+ * precio en vivo. Los botones "Añadir a favoritos" (solo acciones y ETF), "Crear alerta" y "Añadir
+ * al portafolio" van juntos, por ese orden, en su propia fila tras el nombre y los datos (en el
+ * móvil, en una fila que puede partirse), no entre el símbolo y el nombre.
  */
 export function InstrumentHeader({ instrument }: { instrument: InstrumentDetail }) {
   const indexName = indexProxyName(instrument.symbol);
@@ -27,12 +27,6 @@ export function InstrumentHeader({ instrument }: { instrument: InstrumentDetail 
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{instrument.symbol}</h1>
-          <FavoriteButton
-            symbol={instrument.symbol}
-            type={instrument.type}
-            item={itemFromInstrument(instrument)}
-            size="md"
-          />
           {indexName && <Badge variant="info">{indexName} vía ETF</Badge>}
           {!instrument.intraday && <Badge>Cierre diario</Badge>}
           {!instrument.tracked && <Badge variant="warning">Sin seguimiento</Badge>}
@@ -45,8 +39,14 @@ export function InstrumentHeader({ instrument }: { instrument: InstrumentDetail 
           <span aria-hidden="true">·</span>
           <span>Divisa: {instrument.currency}</span>
         </p>
-        {/* "Añadir al portafolio" solo aparece con lo que se puede tener en el portafolio. */}
+        {/* Cada botón solo aparece con lo que admite: favoritos (acciones y ETF), alertas y portafolio. */}
         <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="instrument-actions">
+          <FavoriteButton
+            symbol={instrument.symbol}
+            type={instrument.type}
+            item={itemFromInstrument(instrument)}
+            variant="action"
+          />
           <CreateAlertButton instrument={instrument} />
           <AddTransactionButton instrument={instrument} />
         </div>

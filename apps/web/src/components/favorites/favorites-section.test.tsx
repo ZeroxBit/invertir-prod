@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { WS_EVENTS } from '@invertir/shared';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeItem } from '@/components/markets/fixtures';
 import { ApiError } from '@/lib/api';
 import { FavoritesProvider } from '@/lib/favorites';
@@ -9,6 +9,8 @@ import { FavoritesStore } from '@/lib/favorites/store';
 import { FakeFavoritesApi, makeFavorite, makeFavoritesResponse } from '@/lib/favorites/test-utils';
 import { RealtimeClient, setRealtimeClient } from '@/lib/realtime';
 import { FakeSocket, flushMicrotasks, makeQuote } from '@/lib/realtime/test-utils';
+import { WORKER_POLL_MS, WorkerStatusProvider } from '@/lib/worker-status';
+import { setupWorkerStatus } from '@/lib/worker-status/test-utils';
 import { FavoriteButton } from './favorite-button';
 import { FavoritesSection } from './favorites-section';
 import { renderWithFavorites, setupFavorites } from './test-helpers';
@@ -22,6 +24,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.clearAllTimers();
+  vi.useRealTimers();
   setRealtimeClient(null);
 });
 
@@ -404,6 +408,143 @@ describe('FavoritesSection: recién añadido, sin datos', () => {
   });
 });
 
+describe('FavoritesSection: worker apagado', () => {
+  const WORKER_DOWN_TEXT = 'Sin datos: worker apagado';
+  const WORKER_DOWN_TITLE =
+    'El worker, que descarga los precios, no está en marcha. Los datos llegarán en cuanto lo arranques.';
+
+  /** Favoritos con AAPL (con precio) y NVDA (sin cotización) dentro del proveedor del worker. */
+  function renderPending(worker: Parameters<typeof setupWorkerStatus>[0]) {
+    const { store } = setupFavorites([]);
+    store.seed(
+      makeFavoritesResponse([], {
+        items: [makeFavorite('AAPL'), makeFavorite('NVDA', { price: null })],
+      }),
+    );
+    const workerStatus = setupWorkerStatus(worker);
+    render(
+      <WorkerStatusProvider store={workerStatus.store}>
+        <FavoritesProvider store={store}>
+          <FavoritesSection />
+        </FavoritesProvider>
+      </WorkerStatusProvider>,
+    );
+    return workerStatus;
+  }
+
+  const nvda = () => screen.getByRole('link', { name: 'NVDA' }).closest('tr') as HTMLElement;
+
+  async function settleWorker() {
+    await act(async () => {
+      await Promise.resolve();
+    });
+  }
+
+  it('con el worker apagado dice "Sin datos: worker apagado", con su explicación en el title', async () => {
+    renderPending('down');
+    await settleWorker();
+
+    const message = within(nvda()).getByText(WORKER_DOWN_TEXT);
+    expect(message.getAttribute('title')).toBe(WORKER_DOWN_TITLE);
+    expect(within(nvda()).queryByText('Cargando datos…')).toBeNull();
+    expect(nvda().textContent).not.toContain('—');
+  });
+
+  it('la fila que sí tiene cotización no cambia', async () => {
+    renderPending('down');
+    await settleWorker();
+
+    const aapl = screen.getByRole('link', { name: 'AAPL' }).closest('tr') as HTMLElement;
+    expect(within(aapl).queryByText(WORKER_DOWN_TEXT)).toBeNull();
+    expect(aapl.textContent).toContain('100.00');
+  });
+
+  it.each(['up', 'unknown', undefined, 'offline'] as const)(
+    'con el worker %s sigue diciendo "Cargando datos…"',
+    async (worker) => {
+      renderPending(worker);
+      await settleWorker();
+
+      expect(within(nvda()).getByText('Cargando datos…')).toBeTruthy();
+      expect(screen.queryByText(WORKER_DOWN_TEXT)).toBeNull();
+    },
+  );
+
+  it('al principio (antes de la primera consulta) dice "Cargando datos…" y luego cambia', async () => {
+    renderPending('down');
+    expect(within(nvda()).getByText('Cargando datos…')).toBeTruthy();
+
+    await settleWorker();
+
+    expect(within(nvda()).getByText(WORKER_DOWN_TEXT)).toBeTruthy();
+  });
+
+  it('al arrancar el worker, en la siguiente consulta vuelve solo a "Cargando datos…"', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const { setWorker } = renderPending('down');
+    await settleWorker();
+    expect(within(nvda()).getByText(WORKER_DOWN_TEXT)).toBeTruthy();
+
+    setWorker('up');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(WORKER_POLL_MS);
+    });
+
+    expect(within(nvda()).getByText('Cargando datos…')).toBeTruthy();
+    expect(screen.queryByText(WORKER_DOWN_TEXT)).toBeNull();
+  });
+
+  it('y si se apaga con la fila esperando, cambia a "Sin datos: worker apagado"', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const { setWorker } = renderPending('up');
+    await settleWorker();
+    expect(within(nvda()).getByText('Cargando datos…')).toBeTruthy();
+
+    setWorker('down');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(WORKER_POLL_MS);
+    });
+
+    expect(within(nvda()).getByText(WORKER_DOWN_TEXT)).toBeTruthy();
+  });
+
+  it('cuando llega la cotización, la fila se resuelve aunque el worker figure apagado', async () => {
+    renderPending('down');
+    await settleWorker();
+    await act(async () => {
+      socket.receive('connect');
+      await flushMicrotasks();
+      socket.receive(WS_EVENTS.quote, makeQuote('NVDA', { price: 480.25 }));
+    });
+
+    expect(screen.queryByText(WORKER_DOWN_TEXT)).toBeNull();
+    expect(nvda().textContent).toContain('480.25');
+  });
+
+  it('si no hay ninguna fila esperando datos, no se consulta /health', async () => {
+    const { store } = setupFavorites(['AAPL']);
+    const workerStatus = setupWorkerStatus('down');
+    render(
+      <WorkerStatusProvider store={workerStatus.store}>
+        <FavoritesProvider store={store}>
+          <FavoritesSection />
+        </FavoritesProvider>
+      </WorkerStatusProvider>,
+    );
+    await settleWorker();
+
+    expect(workerStatus.fetchHealth).not.toHaveBeenCalled();
+  });
+
+  it('sin proveedor del worker (los tests de siempre) todo queda como antes', () => {
+    const { store } = setupFavorites([]);
+    store.seed(makeFavoritesResponse([], { items: [makeFavorite('NVDA', { price: null })] }));
+    renderWithFavorites(<FavoritesSection />, store);
+
+    expect(within(nvda()).getByText('Cargando datos…')).toBeTruthy();
+  });
+});
+
 describe('FavoritesSection: carga y errores', () => {
   function unseededStore(api = new FakeFavoritesApi(['AAPL'])) {
     return { api, store: new FavoritesStore({ api, createChannel: () => null }) };
@@ -501,15 +642,13 @@ describe('FavoritesSection: refleja al instante lo que se marca en otra parte', 
     render(
       <FavoritesProvider store={store}>
         <FavoritesSection />
-        <FavoriteButton symbol="MSFT" type="stock" size="md" />
+        <FavoriteButton symbol="MSFT" type="stock" variant="action" />
       </FavoritesProvider>,
     );
 
     await act(async () => {
-      // Hay dos estrellas de MSFT (la de la fila y la externa): se pulsa la externa.
-      fireEvent.click(
-        screen.getAllByRole('button', { name: 'Quitar MSFT de favoritos' })[1] as HTMLElement,
-      );
+      // Hay dos botones de MSFT (la estrella de la fila y el botón con texto externo): se pulsa el externo.
+      fireEvent.click(screen.getByRole('button', { name: 'En favoritos' }));
     });
 
     expect(symbolsInTable()).toEqual(['AAPL']);

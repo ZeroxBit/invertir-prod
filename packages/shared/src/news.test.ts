@@ -36,7 +36,7 @@ const IRISH_SYMBOLS = [
   'EQQQ.L',
   'CNDX.L',
   'VWRA.L',
-  'SXR8.DE',
+  'EXUS.L',
 ] as const;
 
 describe('constantes de noticias', () => {
@@ -97,20 +97,20 @@ describe('NEWS_SIMILAR_ETFS', () => {
       'CSPX.L': { symbol: 'SPY', sameIndex: true },
       'VUAA.L': { symbol: 'SPY', sameIndex: true },
       'VUSA.L': { symbol: 'SPY', sameIndex: true },
-      'SXR8.DE': { symbol: 'SPY', sameIndex: true },
       'EQQQ.L': { symbol: 'QQQ', sameIndex: true },
       'CNDX.L': { symbol: 'QQQ', sameIndex: true },
       'IWDA.L': { symbol: 'URTH', sameIndex: true },
       'VWRA.L': { symbol: 'VT', sameIndex: false },
+      'EXUS.L': { symbol: 'EFA', sameIndex: false },
     });
     expect(Object.keys(NEWS_SIMILAR_ETFS).sort()).toEqual([...IRISH_SYMBOLS].sort());
   });
 
-  it('solo VWRA.L sigue un índice distinto (FTSE All-World frente a FTSE Global All Cap)', () => {
+  it('solo VWRA.L y EXUS.L siguen un índice distinto al de su equivalente (FTSE All-World frente a FTSE Global All Cap; MSCI World ex USA frente a MSCI EAFE)', () => {
     const different = Object.entries(NEWS_SIMILAR_ETFS)
       .filter(([, etf]) => !etf.sameIndex)
       .map(([symbol]) => symbol);
-    expect(different).toEqual(['VWRA.L']);
+    expect(different).toEqual(['VWRA.L', 'EXUS.L']);
   });
 
   it('los equivalentes son símbolos válidos de EE.UU., sin sufijo de bolsa europea', () => {
@@ -138,7 +138,7 @@ describe('NEWS_SIMILAR_ETFS', () => {
 describe('hasEuropeanExchangeSuffix', () => {
   it.each([
     'CSPX.L',
-    'SXR8.DE',
+    'SAP.DE',
     'ASML.AS',
     'MC.PA',
     'ENEL.MI',
@@ -187,11 +187,11 @@ describe('newsScopeFor', () => {
     ['CSPX.L', 'SPY', true],
     ['VUAA.L', 'SPY', true],
     ['VUSA.L', 'SPY', true],
-    ['SXR8.DE', 'SPY', true],
     ['EQQQ.L', 'QQQ', true],
     ['CNDX.L', 'QQQ', true],
     ['IWDA.L', 'URTH', true],
     ['VWRA.L', 'VT', false],
+    ['EXUS.L', 'EFA', false],
   ])('el ETF irlandés %s ve las de %s (mismo índice: %s)', (symbol, similar, sameIndex) => {
     expect(newsScopeFor({ symbol, type: 'etf' })).toEqual({
       kind: 'similar',

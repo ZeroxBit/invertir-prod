@@ -306,25 +306,29 @@ describe('InstrumentLayout: favoritos', () => {
     expect(getFavoritesMock).toHaveBeenCalledWith({ cache: 'no-store', timeoutMs: 3000 });
   });
 
-  it('la cabecera lleva la estrella junto al símbolo, vacía si no es favorito', async () => {
+  it('la cabecera lleva «Añadir a favoritos» como primer botón de las acciones, sin marcar si no es favorito', async () => {
     await renderWithFavorites();
 
-    const star = within(header()).getByRole('button', { name: 'Añadir AAPL a favoritos' });
-    expect(star.getAttribute('aria-pressed')).toBe('false');
-    // Junto al símbolo: en el mismo bloque que el h1.
-    expect(star.closest('div')).toBe(screen.getByRole('heading', { level: 1 }).closest('div'));
+    const favorite = within(header()).getByRole('button', { name: 'Añadir a favoritos' });
+    expect(favorite.getAttribute('aria-pressed')).toBe('false');
+    // En la fila de acciones (no junto al título) y la primera.
+    const actions = screen.getByTestId('instrument-actions');
+    expect(actions.firstElementChild?.contains(favorite)).toBe(true);
+    expect(screen.getByRole('heading', { level: 1 }).closest('div')?.contains(favorite)).toBe(
+      false,
+    );
   });
 
   it('sale ya marcada si el servidor dice que es favorito (sin parpadeo de vacía a llena)', async () => {
     getFavoritesMock.mockResolvedValue(makeFavoritesResponse(['AAPL']));
     await renderWithFavorites();
 
-    const star = within(header()).getByRole('button', { name: 'Quitar AAPL de favoritos' });
+    const star = within(header()).getByRole('button', { name: 'En favoritos' });
     expect(star.getAttribute('aria-pressed')).toBe('true');
     expect((star as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('en una divisa no hay estrella', async () => {
+  it('en una divisa no hay botón de favoritos', async () => {
     getInstrumentMock.mockResolvedValue(makeForex());
     await renderWithFavorites('EUR_USD');
 
@@ -337,7 +341,7 @@ describe('InstrumentLayout: favoritos', () => {
     );
     await renderWithFavorites('SPY');
 
-    expect(within(header()).getByRole('button', { name: 'Añadir SPY a favoritos' })).toBeTruthy();
+    expect(within(header()).getByRole('button', { name: 'Añadir a favoritos' })).toBeTruthy();
   });
 
   it('si la API de favoritos falla, la ficha se muestra igual', async () => {
@@ -376,7 +380,7 @@ describe('InstrumentLayout: favoritos', () => {
       [...note.querySelectorAll('p')].map((p) => (p.textContent ?? '').replace(/\s+/g, ' ')),
     ).toEqual([
       'Este instrumento no está en seguimiento: sus precios y gráficos no se actualizan.',
-      'Pulsa la estrella para seguirlo; tendrá datos en unos segundos.',
+      'Añádelo a favoritos para seguirlo; tendrá datos en unos segundos.',
     ]);
     expect(within(note).getByRole('button', { name: 'Seguir AAPL' })).toBeTruthy();
     expect(note.textContent).not.toContain('TRACKED_SYMBOLS');
@@ -404,6 +408,6 @@ describe('InstrumentLayout: favoritos', () => {
     );
     await renderWithFavorites();
 
-    expect(within(header()).getByRole('button', { name: 'Añadir AAPL a favoritos' })).toBeTruthy();
+    expect(within(header()).getByRole('button', { name: 'Añadir a favoritos' })).toBeTruthy();
   });
 });

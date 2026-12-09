@@ -14,7 +14,12 @@ export interface IrishEtfEntry {
 export const DAILY_ONLY_MESSAGE =
   'Solo hay velas diarias para este instrumento (los ETF irlandeses de Londres y Xetra no tienen datos intradía)';
 
-function etf(
+/**
+ * Crea una entrada de la lista curada. Acepta Londres (`LSE`, MIC `XLON`) y Xetra (`XETRA`, MIC
+ * `XETR`): hoy no hay ningún ETF de Xetra en la lista, pero la capacidad se conserva (y se prueba
+ * con entradas inventadas).
+ */
+export function defineIrishEtf(
   symbol: string,
   name: string,
   exchange: 'LSE' | 'XETRA',
@@ -37,10 +42,18 @@ function etf(
   });
 }
 
+const etf = defineIrishEtf;
+
 /**
- * Lista curada de ETF UCITS domiciliados en Irlanda (ISIN `IE…`) que cotizan en Londres y Xetra
- * y replican índices de EE.UU. o globales. Es la ÚNICA fuente de Alpha Vantage: como esa API no
- * da el ISIN, la lista curada es lo que permite saber qué valores son irlandeses.
+ * Lista curada de ETF UCITS domiciliados en Irlanda (ISIN `IE…`) que cotizan en Londres (la lista
+ * admite también Xetra, ver {@link defineIrishEtf}) y replican índices de EE.UU., globales o
+ * globales sin EE.UU. (`EXUS.L`). Es la ÚNICA fuente de Alpha Vantage: como esa API no da el ISIN,
+ * la lista curada es lo que permite saber qué valores son irlandeses. Son 8 y cada uno cuesta una de
+ * las 25 peticiones diarias de Alpha Vantage.
+ *
+ * `SXR8.DE` (iShares Core S&P 500 en Xetra) se retiró: es el mismo fondo que `CSPX.L` (mismo ISIN,
+ * `IE00B5BMR087`) en otra bolsa. En su lugar entró `EXUS.L`, la línea de Londres en dólares del
+ * Xtrackers MSCI World ex USA (la de Xetra, `EXUS.DE`, cotiza en euros y no está en la lista).
  *
  * Las empresas irlandesas que cotizan en EE.UU. (ACN, MDT, LIN…) no están aquí: van por Twelve
  * Data, en tiempo real.
@@ -99,12 +112,12 @@ export const IRISH_ETFS: readonly IrishEtfEntry[] = Object.freeze([
     'VWRA.LON',
   ),
   etf(
-    'SXR8.DE',
-    'iShares Core S&P 500 UCITS ETF USD (Acc)',
-    'XETRA',
-    'EUR',
-    'IE00B5BMR087',
-    'SXR8.DEX',
+    'EXUS.L',
+    'Xtrackers MSCI World ex USA UCITS ETF 1C',
+    'LSE',
+    'USD',
+    'IE0006WW1TQ4',
+    'EXUS.LON',
   ),
 ]);
 

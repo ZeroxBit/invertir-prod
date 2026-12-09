@@ -4,7 +4,17 @@ import type { PortfolioCurrency, PortfolioPosition } from '@invertir/shared';
 import Link from 'next/link';
 import { useId, useMemo, useState } from 'react';
 import { instrumentTypeLabel } from '@/components/search/type-label';
-import { Badge, Card, FlashOnChange, Table, TBody, Td, Th, THead, Tr, cx } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  FlashOnChange,
+  SortableTh,
+  Table,
+  TBody,
+  Td,
+  THead,
+  Tr,
+} from '@/components/ui';
 import { instrumentHref } from '@/lib/links';
 import { QuoteTime } from '@/lib/quote-time';
 import { formatDecimalText } from '@/lib/decimal';
@@ -111,26 +121,15 @@ function SortHeader({
   numeric?: boolean;
   children: string;
 }) {
-  const active = sort.key === column;
   return (
-    <Th
+    <SortableTh
       numeric={numeric}
-      aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined}
+      active={sort.key === column}
+      direction={sort.direction}
+      onSort={() => onSort(column)}
     >
-      <button
-        type="button"
-        onClick={() => onSort(column)}
-        className={cx(
-          'inline-flex cursor-pointer items-center gap-1 rounded text-xs font-medium whitespace-nowrap hover:text-foreground',
-          active ? 'text-foreground' : 'text-muted-foreground',
-        )}
-      >
-        {children}
-        <span aria-hidden="true" className="w-2.5 text-[0.65rem]">
-          {active ? (sort.direction === 'asc' ? '▲' : '▼') : ''}
-        </span>
-      </button>
-    </Th>
+      {children}
+    </SortableTh>
   );
 }
 

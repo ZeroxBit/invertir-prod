@@ -193,7 +193,7 @@ describe('PortfolioService', () => {
     it('con EUR y GBX se piden EUR/USD y GBP/USD (más USD/MXN en pesos), en una sola consulta', async () => {
       givenLedger({
         rows: [buy(1, 1, '2026-03-02', '1', '10'), buy(2, 2, '2026-03-02', '1', '10')],
-        instruments: [instrument(1, 'SXR8.DE', 'EUR'), instrument(2, 'CSPX.L', 'GBX')],
+        instruments: [instrument(1, 'EXUS.DE', 'EUR'), instrument(2, 'CSPX.L', 'GBX')],
       });
 
       await service.getPortfolio('MXN');
@@ -284,7 +284,7 @@ describe('PortfolioService', () => {
         ]);
         givenLedger({
           rows: [buy(1, 1, '2026-03-10', '1', '10'), buy(2, 2, '2026-03-12', '1', '10')],
-          instruments: [instrument(1, 'AAPL'), instrument(2, 'SXR8.DE', 'EUR')],
+          instruments: [instrument(1, 'AAPL'), instrument(2, 'EXUS.DE', 'EUR')],
         });
 
         await service.getPortfolio('MXN');

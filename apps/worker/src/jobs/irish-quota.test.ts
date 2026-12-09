@@ -19,6 +19,7 @@ import {
 } from '../../test/helpers/fakes';
 import { createWorld } from '../../test/helpers/world';
 import { parseWorkerConfig } from '../config/env.schema';
+import { dataKindOf } from '../data-kind/data-kind';
 import { JOB_ATTEMPTS, type JobData, type JobName } from '../constants';
 import { TrackingState } from '../tracking/tracking-state';
 import { TrackingService } from '../tracking/tracking.service';
@@ -44,18 +45,22 @@ const env = {
   TRACKED_SYMBOLS: 'CSPX.L', // más los 8 irlandeses de TRACK_IRISH_ETFS
 };
 
-async function createSimulation(brokenKind: BrokenKind | undefined) {
+async function createSimulation(
+  brokenKind: BrokenKind | undefined,
+  extraEnv: Record<string, string> = {},
+) {
   const world = await createWorld(IRISH, START, { maxCandles: 60 });
   const av = createAlphaVantageWorld();
   if (brokenKind) av.broken.set(BROKEN, brokenKind);
   const marker = new FakeDailySyncMarker();
-  const catalogKind = new FakeCatalogKindStore('mock');
-  const config = parseWorkerConfig(env);
+  const config = parseWorkerConfig({ ...env, ...extraEnv });
+  const kind = dataKindOf(config.marketDataProvider);
+  const catalogKind = new FakeCatalogKindStore(kind);
 
   /** Reinicia el worker a la hora `at` y ejecuta lo que encola (backfill y daily-sync). */
   async function restart(at: Date) {
     world.setNow(at);
-    marker.marks.set('markets', { kind: 'mock', at }); // el daily-sync de mercados no es de este test
+    marker.marks.set('markets', { kind, at }); // el daily-sync de mercados no es de este test
     const process = new AlphaVantageSim(world.provider, av); // proceso nuevo: caché vacía
     const queue = new FakeQueue();
     const state = new TrackingState(config);
@@ -69,7 +74,7 @@ async function createSimulation(brokenKind: BrokenKind | undefined) {
       queue,
       new FakeSetRedis(),
     );
-    tracking.env = { TWELVE_DATA_API_KEY: 'x', ...env };
+    tracking.env = { TWELVE_DATA_API_KEY: 'x', ...env, ...extraEnv };
     const startup = new JobsStartup(
       config,
       queue,
@@ -81,6 +86,7 @@ async function createSimulation(brokenKind: BrokenKind | undefined) {
       marker,
       catalogKind,
     );
+    startup.env = { ...env, ...extraEnv };
     const handlers = createHandlers(process);
     const before = av.requests.length;
     await startup.run();
@@ -266,4 +272,75 @@ describe('cuota de Alpha Vantage con un ETF irlandés roto', () => {
       expect(sim.world.sink.symbols).toContain(BROKEN);
     });
   });
+});
+
+describe('un ETF irlandés nuevo en la lista curada, que aún no existe en la BD', () => {
+  beforeAll(() => {
+    Logger.overrideLogger(false);
+  });
+
+  const NEW_ETF = 'EXUS.L';
+  const LIVE = { MARKET_DATA_PROVIDER: 'live', ALPHA_VANTAGE_API_KEY: 'av-clave' };
+  const LATER = new Date(START.getTime() + 5 * MINUTE);
+
+  /** Simula la BD de antes del cambio: los demás ETF con velas y cotización de hoy, y el nuevo sin fila. */
+  async function dbWithoutNewEtf(extraEnv: Record<string, string>) {
+    const sim = await createSimulation(undefined, extraEnv);
+    expect((await sim.restart(START)).requests).toBe(IRISH.length); // carga inicial de los 8
+    const id = sim.world.instruments.idOf(NEW_ETF);
+    sim.world.instruments.rows.delete(NEW_ETF);
+    sim.world.candles.candles['1d'].delete(id);
+    sim.world.quotes.quotes.delete(id);
+    sim.av.requests.length = 0;
+    return sim;
+  }
+
+  it('con Alpha Vantage al reiniciar se crea sin red y se pide UNA sola vez (la serie), no los 8', async () => {
+    const sim = await dbWithoutNewEtf(LIVE);
+
+    const boot = await sim.restart(LATER);
+
+    expect(boot.requests).toBe(1);
+    expect(sim.av.requests).toEqual([NEW_ETF]);
+    expect(sim.world.instruments.rows.get(NEW_ETF)).toMatchObject({
+      isTracked: true,
+      isActive: true,
+    });
+    // Tiene histórico y cotización: ya no hay que esperar a las 06:00 ni a las 07:00 UTC de mañana.
+    expect(sim.world.candles.count('1d', NEW_ETF)).toBeGreaterThan(0);
+    expect(sim.world.sink.symbols).toContain(NEW_ETF);
+    // El jobs encolados: la carga del histórico y la cotización de ese ETF solamente.
+    expect(boot.queue.added.map((job) => job.name)).toEqual([
+      'backfill',
+      'daily-sync',
+      'quotes-poll',
+    ]);
+    expect(boot.queue.added[1]?.data).toEqual({ scope: 'irish', symbols: [NEW_ETF] });
+  });
+
+  it('el reinicio siguiente ya no pide nada', async () => {
+    const sim = await dbWithoutNewEtf(LIVE);
+    await sim.restart(LATER);
+
+    const again = await sim.restart(new Date(LATER.getTime() + MINUTE));
+
+    expect(again.requests).toBe(0);
+    expect(again.queue.added.map((job) => job.name)).toEqual(['backfill', 'quotes-poll']);
+  });
+
+  it.each([
+    ['con el mock', {}],
+    ['con Alpha Vantage sin clave', { MARKET_DATA_PROVIDER: 'live' }],
+  ])(
+    '%s no crea nada ni pide nada: el ETF espera al catálogo de las 06:00 UTC',
+    async (_name, extra) => {
+      const sim = await dbWithoutNewEtf(extra);
+
+      const boot = await sim.restart(LATER);
+
+      expect(boot.requests).toBe(0);
+      expect(sim.world.instruments.rows.has(NEW_ETF)).toBe(false);
+      expect(boot.queue.added.map((job) => job.name)).toEqual(['backfill', 'quotes-poll']);
+    },
+  );
 });

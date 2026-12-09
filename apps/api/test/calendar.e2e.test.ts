@@ -10,6 +10,7 @@ import { RANGE_REVERSED_ERROR, RANGE_TOO_LONG_ERROR } from '../src/calendar/cale
 import { CalendarRepository } from '../src/calendar/calendar.repository';
 import { CLOCK } from '../src/common/clock';
 import { useTimeZone } from '../src/common/time-zone.test-utils';
+import { MySymbolsService } from '../src/my-symbols/my-symbols.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { withFakeRedis } from './helpers/fake-redis';
 
@@ -31,8 +32,8 @@ describe('Calendario de resultados (HTTP, repositorio y Redis simulados)', () =>
   const repository = {
     rows: vi.fn<CalendarRepository['rows']>(),
     sync: vi.fn<CalendarRepository['sync']>(),
-    mySymbols: vi.fn<CalendarRepository['mySymbols']>(),
   };
+  const mySymbols = { symbols: vi.fn<MySymbolsService['symbols']>() };
   const http = () => request(app.getHttpServer());
 
   beforeAll(async () => {
@@ -43,7 +44,9 @@ describe('Calendario de resultados (HTTP, repositorio y Redis simulados)', () =>
         .overrideProvider(CLOCK)
         .useValue(() => NOW)
         .overrideProvider(CalendarRepository)
-        .useValue(repository),
+        .useValue(repository)
+        .overrideProvider(MySymbolsService)
+        .useValue(mySymbols),
     ).compile();
     app = moduleRef.createNestApplication();
     configureApp(app, { corsOrigin: 'http://localhost:3200' });
@@ -77,7 +80,7 @@ describe('Calendario de resultados (HTTP, repositorio y Redis simulados)', () =>
       coveredFrom: new Date('2026-11-18T00:00:00.000Z'),
       coveredTo: new Date('2027-03-10T00:00:00.000Z'),
     });
-    repository.mySymbols.mockReset().mockResolvedValue(new Set(['AAPL']));
+    mySymbols.symbols.mockReset().mockResolvedValue(new Set(['AAPL']));
   });
 
   describe('GET /api/v1/calendar/earnings', () => {
@@ -142,7 +145,7 @@ describe('Calendario de resultados (HTTP, repositorio y Redis simulados)', () =>
         state: { status: 'pending', message: null, updatedAt: null, refreshing: false },
       });
       // Sin filas no hace falta saber cuáles son mis valores.
-      expect(repository.mySymbols).not.toHaveBeenCalled();
+      expect(mySymbols.symbols).not.toHaveBeenCalled();
     });
 
     it('un símbolo que no está en el catálogo no es un 404', async () => {

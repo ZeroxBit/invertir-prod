@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createWorld, marketError } from '../../../test/helpers/world';
 import { QuotesPollHandler } from './quotes-poll.handler';
 
-const TRACKED = ['AAPL', 'SPY', 'EUR/USD', 'BTC/USD', 'CSPX.L', 'IWDA.L', 'SXR8.DE'];
+const TRACKED = ['AAPL', 'SPY', 'EUR/USD', 'BTC/USD', 'CSPX.L', 'IWDA.L', 'EXUS.L'];
 /** QUOTE_POLL_INTERVAL_SECONDS de los tests (el valor por defecto con un proveedor real). */
 const STALE_AFTER_SECONDS = 900;
 
@@ -37,7 +37,7 @@ describe('QuotesPollHandler', () => {
     await handler.run();
 
     const requested = world.provider.calls.getQuotes.flat();
-    for (const irish of ['CSPX.L', 'IWDA.L', 'SXR8.DE']) {
+    for (const irish of ['CSPX.L', 'IWDA.L', 'EXUS.L']) {
       expect(requested).not.toContain(irish);
       expect(world.sink.symbols).not.toContain(irish);
     }
@@ -396,7 +396,7 @@ describe('QuotesPollHandler: pasada final tras el cierre', () => {
   });
 
   it('los ETF irlandeses nunca entran en la pasada final', async () => {
-    const { world, handler } = await setup(['CSPX.L', 'SXR8.DE'], new Date('2026-11-30T23:00:00Z'));
+    const { world, handler } = await setup(['CSPX.L', 'EXUS.L'], new Date('2026-11-30T23:00:00Z'));
 
     const summary = await handler.run();
 
@@ -549,7 +549,7 @@ describe('QuotesPollHandler con staleOnly (sondeo puntual del arranque)', () => 
   });
 
   it('nunca pide los ETF irlandeses, aunque no tengan cotización', async () => {
-    const { world, handler } = await setup(['AAPL', 'CSPX.L', 'SXR8.DE']);
+    const { world, handler } = await setup(['AAPL', 'CSPX.L', 'EXUS.L']);
 
     await handler.run({ staleOnly: true });
 

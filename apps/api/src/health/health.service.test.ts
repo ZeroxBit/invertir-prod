@@ -1,16 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { MarketDataKind } from '@invertir/shared';
+import type { MarketDataKind, WorkerHealth } from '@invertir/shared';
 
 import type { MarketDataKindService } from '../market-data/market-data-kind.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { RedisHealthService } from '../redis/redis-health.service';
 import { HealthService } from './health.service';
+import type { WorkerHealthService } from './worker-health.service';
+
+const WORKER_UP: WorkerHealth = { status: 'up', lastHeartbeat: '2026-01-15T10:29:40.000Z' };
 
 function createService(
   database: boolean,
   redis = true,
   read: () => Promise<MarketDataKind | null> = () => Promise.resolve('real'),
+  worker: () => Promise<WorkerHealth> = () => Promise.resolve(WORKER_UP),
 ): HealthService {
   const prisma = { isHealthy: vi.fn().mockResolvedValue(database) };
   const redisHealth = { isHealthy: vi.fn().mockResolvedValue(redis) };
@@ -18,6 +22,7 @@ function createService(
     prisma as unknown as PrismaService,
     redisHealth as unknown as RedisHealthService,
     { read: vi.fn(read) } as unknown as MarketDataKindService,
+    { read: vi.fn(worker) } as unknown as WorkerHealthService,
   );
 }
 
@@ -62,6 +67,7 @@ describe('HealthService', () => {
       { isHealthy: slow(true) } as unknown as PrismaService,
       { isHealthy: slow(true) } as unknown as RedisHealthService,
       { read: slow(true) } as unknown as MarketDataKindService,
+      { read: slow(true) } as unknown as WorkerHealthService,
     );
 
     const check = service.check();
@@ -114,6 +120,59 @@ describe('HealthService', () => {
 
       expect(result.marketDataKind).toBe('mock');
       expect(result.status).toBe('degraded');
+    });
+  });
+
+  describe('worker', () => {
+    it('lo devuelve tal cual lo lee el servicio del latido', async () => {
+      const result = await createService(true, true, undefined, () =>
+        Promise.resolve({ status: 'down', lastHeartbeat: '2026-01-15T10:00:00.000Z' }),
+      ).check();
+
+      expect(result.worker).toEqual({ status: 'down', lastHeartbeat: '2026-01-15T10:00:00.000Z' });
+    });
+
+    it.each<WorkerHealth>([
+      WORKER_UP,
+      { status: 'down', lastHeartbeat: null },
+      { status: 'unknown', lastHeartbeat: null },
+    ])(
+      'con el worker %j, el estado global sigue siendo ok (no cuenta para status)',
+      async (worker) => {
+        const result = await createService(true, true, undefined, () =>
+          Promise.resolve(worker),
+        ).check();
+
+        expect(result.status).toBe('ok');
+        expect(result.services).toEqual({ database: 'up', redis: 'up' });
+        expect(result.worker).toEqual(worker);
+      },
+    );
+
+    it('con la base de datos caída, el worker se informa igual y degraded es por la base', async () => {
+      const result = await createService(false, true, undefined, () =>
+        Promise.resolve(WORKER_UP),
+      ).check();
+
+      expect(result.status).toBe('degraded');
+      expect(result.worker).toEqual(WORKER_UP);
+    });
+
+    it('se lee a la vez que los demás, no después', async () => {
+      vi.useFakeTimers();
+      const slow = <T>(value: T) =>
+        vi.fn(() => new Promise<T>((resolve) => setTimeout(() => resolve(value), 1900)));
+      const service = new HealthService(
+        { isHealthy: slow(true) } as unknown as PrismaService,
+        { isHealthy: slow(true) } as unknown as RedisHealthService,
+        { read: slow('real' as MarketDataKind) } as unknown as MarketDataKindService,
+        { read: slow(WORKER_UP) } as unknown as WorkerHealthService,
+      );
+
+      const check = service.check();
+      await vi.advanceTimersByTimeAsync(1900);
+
+      await expect(check).resolves.toMatchObject({ status: 'ok', worker: WORKER_UP });
     });
   });
 

@@ -1,4 +1,4 @@
-import { MockMarketDataProvider } from '@invertir/market-data';
+import { IRISH_ETFS, MockMarketDataProvider } from '@invertir/market-data';
 import { Logger } from '@nestjs/common';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -89,6 +89,7 @@ function setup(
     catalogKind,
   );
   tracking.env = { TWELVE_DATA_API_KEY: 'x', ...env, ...options.extraEnv };
+  startup.env = { ...env, ...options.extraEnv }; // sin la clave de Alpha Vantage salvo que se pase
   return {
     startup,
     queue,
@@ -110,7 +111,7 @@ function seedCatalog(instruments: FakeInstrumentStore, ageMs: number, now: Date 
     { symbol: 'AAPL', isTracked: true, updatedAt },
     { symbol: 'EUR/USD', type: 'forex', isTracked: true, updatedAt },
     { symbol: 'CSPX.L', type: 'etf', isTracked: true, updatedAt },
-    { symbol: 'SXR8.DE', type: 'etf', isTracked: true, updatedAt },
+    { symbol: 'EXUS.L', type: 'etf', isTracked: true, updatedAt },
   ]);
 }
 
@@ -121,7 +122,7 @@ function seedIrishQuotes(
   ageMs: number,
   now: Date = NOW,
 ) {
-  for (const symbol of ['CSPX.L', 'SXR8.DE']) {
+  for (const symbol of ['CSPX.L', 'EXUS.L']) {
     quotes.quotes.set(instruments.idOf(symbol), {
       quote: {} as never,
       writtenAt: new Date(now.getTime() - ageMs),
@@ -195,7 +196,7 @@ describe('JobsStartup', () => {
 
     expect(queue.added).toEqual([
       { name: 'backfill', data: undefined },
-      { name: 'daily-sync', data: { scope: 'irish', symbols: ['CSPX.L', 'SXR8.DE'] } },
+      { name: 'daily-sync', data: { scope: 'irish', symbols: ['CSPX.L', 'EXUS.L'] } },
       { name: 'quotes-poll', data: { staleOnly: true } },
     ]);
   });
@@ -214,13 +215,13 @@ describe('JobsStartup', () => {
     const { startup, queue, instruments, quotes } = setup();
     seedCatalog(instruments, HOUR);
     seedIrishQuotes(instruments, quotes, HOUR);
-    quotes.quotes.delete(instruments.idOf('SXR8.DE'));
+    quotes.quotes.delete(instruments.idOf('EXUS.L'));
 
     await startup.run();
 
     expect(queue.addedNames).toEqual(['backfill', 'daily-sync', 'quotes-poll']);
     // Solo el que falta: los demás ya gastaron su petición de Alpha Vantage hoy.
-    expect(queue.added[1]?.data).toEqual({ scope: 'irish', symbols: ['SXR8.DE'] });
+    expect(queue.added[1]?.data).toEqual({ scope: 'irish', symbols: ['EXUS.L'] });
   });
 
   it('sin ETF irlandeses seguidos no encola daily-sync', async () => {
@@ -256,6 +257,175 @@ describe('JobsStartup', () => {
 
     expect(instruments.rows.get('MSFT')?.isTracked).toBe(true);
     expect(instruments.rows.get('AAPL')?.isTracked).toBe(false);
+  });
+
+  describe('ETF irlandeses seguidos que faltan en la BD', () => {
+    const LIVE_WITH_KEY = { MARKET_DATA_PROVIDER: 'live', ALPHA_VANTAGE_API_KEY: 'av-clave' };
+    const NEW_ETF = 'EXUS.L';
+    const IRISH = IRISH_ETFS.map((entry) => entry.instrument.symbol);
+
+    /** `setup` con la marca del `daily-sync` de mercados al día para el tipo de datos del proveedor. */
+    function setupFor(
+      extraEnv: Record<string, string>,
+      instruments?: FakeInstrumentStore,
+    ): ReturnType<typeof setup> {
+      const marker = new FakeDailySyncMarker();
+      const kind = extraEnv.MARKET_DATA_PROVIDER === undefined ? 'mock' : 'real';
+      marker.marks.set('markets', { kind, at: NOW });
+      return setup({ extraEnv, marker, ...(instruments ? { instruments } : {}) });
+    }
+
+    /** BD con AAPL y todos los ETF irlandeses menos `without`, con cotización de hoy de los que hay. */
+    function seedWorld(
+      instruments: FakeInstrumentStore,
+      quotes: FakeQuoteStore,
+      without: readonly string[] = [],
+    ) {
+      const updatedAt = new Date(NOW.getTime() - HOUR);
+      instruments.seed([
+        { symbol: 'AAPL', isTracked: true, updatedAt },
+        { symbol: 'EUR/USD', type: 'forex', isTracked: true, updatedAt },
+        ...IRISH.filter((symbol) => !without.includes(symbol)).map((symbol) => ({
+          symbol,
+          type: 'etf' as const,
+          isTracked: true,
+          updatedAt,
+        })),
+      ]);
+      for (const symbol of IRISH.filter((item) => !without.includes(item))) {
+        quotes.quotes.set(instruments.idOf(symbol), {
+          quote: {} as never,
+          writtenAt: new Date(NOW.getTime() - HOUR),
+        });
+      }
+    }
+
+    /** Anota cada llamada a `upsertCatalog` (los símbolos que se escriben y los que se marcan seguidos). */
+    function spyOnUpserts(instruments: FakeInstrumentStore) {
+      const upserts: Array<{ symbols: string[]; tracked: string[] }> = [];
+      const original = instruments.upsertCatalog.bind(instruments);
+      instruments.upsertCatalog = async (list, tracked) => {
+        upserts.push({ symbols: list.map((i) => i.symbol), tracked: [...tracked] });
+        return original(list, tracked);
+      };
+      return upserts;
+    }
+
+    it('lo crea desde la lista local (sin catalog-sync) y pide solo ese: histórico y cotización', async () => {
+      const { startup, queue, instruments, quotes } = setupFor(LIVE_WITH_KEY);
+      seedWorld(instruments, quotes, [NEW_ETF]);
+      const before = instruments.rows.get('CSPX.L');
+      const upserts = spyOnUpserts(instruments);
+
+      await startup.run();
+
+      expect(upserts).toHaveLength(1);
+      expect(upserts[0]?.symbols).toEqual([NEW_ETF]);
+      expect(upserts[0]?.tracked).toContain(NEW_ETF);
+      expect(instruments.rows.get(NEW_ETF)).toMatchObject({
+        type: 'etf',
+        isTracked: true,
+        isActive: true,
+      });
+      expect(instruments.rows.get('CSPX.L')).toEqual(before); // las demás filas no se tocan
+      expect(queue.added).toEqual([
+        { name: 'backfill', data: undefined },
+        { name: 'daily-sync', data: { scope: 'irish', symbols: [NEW_ETF] } },
+        { name: 'quotes-poll', data: { staleOnly: true } },
+      ]);
+    });
+
+    it('lo crea antes de encolar el backfill, para que este ya lo encuentre', async () => {
+      const { startup, queue, instruments, quotes } = setupFor(LIVE_WITH_KEY);
+      seedWorld(instruments, quotes, [NEW_ETF]);
+      let existedWhenQueued: boolean | undefined;
+      const add = queue.add.bind(queue);
+      queue.add = async (name, data) => {
+        if (name === 'backfill') existedWhenQueued = instruments.rows.has(NEW_ETF);
+        return add(name, data);
+      };
+
+      await startup.run();
+
+      expect(existedWhenQueued).toBe(true);
+    });
+
+    it('con todos presentes no hace nada nuevo', async () => {
+      const { startup, queue, instruments, quotes } = setupFor(LIVE_WITH_KEY);
+      seedWorld(instruments, quotes);
+      const upserts = spyOnUpserts(instruments);
+
+      await startup.run();
+
+      expect(upserts).toEqual([]);
+      expect(queue.addedNames).toEqual(['backfill', 'quotes-poll']);
+    });
+
+    it('no se repite: tras crearlo, el siguiente arranque ya no escribe nada', async () => {
+      const first = setupFor(LIVE_WITH_KEY);
+      seedWorld(first.instruments, first.quotes, [NEW_ETF]);
+      const upserts = spyOnUpserts(first.instruments);
+      await first.startup.run();
+
+      const second = setupFor(LIVE_WITH_KEY, first.instruments);
+      await second.startup.run();
+
+      expect(upserts).toHaveLength(1);
+    });
+
+    it('si el ETF está en la BD pero inactivo, se reactiva', async () => {
+      const { startup, instruments, quotes } = setupFor(LIVE_WITH_KEY);
+      seedWorld(instruments, quotes, [NEW_ETF]);
+      instruments.seed([{ symbol: NEW_ETF, type: 'etf', isActive: false }]);
+
+      await startup.run();
+
+      expect(instruments.rows.get(NEW_ETF)).toMatchObject({ isActive: true, isTracked: true });
+    });
+
+    it('con el catálogo caducado no crea nada por su cuenta: lo hará catalog-sync, y se piden todos como siempre', async () => {
+      const { startup, queue, instruments, quotes } = setupFor(LIVE_WITH_KEY);
+      seedWorld(instruments, quotes, [NEW_ETF]);
+      for (const row of instruments.rows.values())
+        row.updatedAt = new Date(NOW.getTime() - 25 * HOUR);
+      const upserts = spyOnUpserts(instruments);
+
+      await startup.run();
+
+      expect(upserts).toEqual([]);
+      expect(queue.added).toEqual([
+        { name: 'catalog-sync', data: undefined },
+        { name: 'backfill', data: undefined },
+        { name: 'daily-sync', data: { scope: 'irish' } },
+        { name: 'quotes-poll', data: { staleOnly: true } },
+      ]);
+    });
+
+    it.each([
+      ['con Alpha Vantage sin clave', { MARKET_DATA_PROVIDER: 'live' }],
+      ['con la clave en blanco', { MARKET_DATA_PROVIDER: 'live', ALPHA_VANTAGE_API_KEY: '  ' }],
+      ['con el mock', {}],
+      [
+        'con twelvedata (no sigue irlandeses)',
+        { MARKET_DATA_PROVIDER: 'twelvedata', ALPHA_VANTAGE_API_KEY: 'av-clave' },
+      ],
+    ])(
+      '%s no crea nada: ni filas, ni catalog-sync, ni bucles al reiniciar',
+      async (_name, extraEnv) => {
+        const first = setupFor(extraEnv);
+        seedWorld(first.instruments, first.quotes, [NEW_ETF]);
+        const upserts = spyOnUpserts(first.instruments);
+
+        await first.startup.run();
+        const second = setupFor(extraEnv, first.instruments);
+        await second.startup.run();
+
+        expect(upserts).toEqual([]);
+        expect(first.instruments.rows.has(NEW_ETF)).toBe(false);
+        expect(first.queue.addedNames).not.toContain('catalog-sync');
+        expect(second.queue.addedNames).not.toContain('catalog-sync');
+      },
+    );
   });
 
   describe('con favoritos', () => {

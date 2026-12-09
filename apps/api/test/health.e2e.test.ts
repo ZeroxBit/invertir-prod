@@ -46,6 +46,7 @@ describe('API (e2e)', () => {
     findSetting.mockReset().mockResolvedValue({ value: 'real' });
     redis.commands.status = 'ready';
     redis.commands.ping.mockReset().mockResolvedValue('PONG');
+    redis.commands.get.mockReset().mockResolvedValue(null);
   });
 
   describe('GET /health', () => {
@@ -63,6 +64,7 @@ describe('API (e2e)', () => {
         uptimeSeconds: expect.any(Number),
         services: { database: 'up', redis: 'up' },
         marketDataKind: 'real',
+        worker: { status: 'down', lastHeartbeat: null },
       });
       expect(new Date(body.timestamp).toISOString()).toBe(body.timestamp);
       expect(Number.isInteger(body.uptimeSeconds)).toBe(true);
@@ -80,6 +82,7 @@ describe('API (e2e)', () => {
         uptimeSeconds: expect.any(Number),
         services: { database: 'down', redis: 'up' },
         marketDataKind: null,
+        worker: { status: 'down', lastHeartbeat: null },
       });
     });
 
@@ -95,6 +98,7 @@ describe('API (e2e)', () => {
         uptimeSeconds: expect.any(Number),
         services: { database: 'up', redis: 'down' },
         marketDataKind: 'real',
+        worker: { status: 'unknown', lastHeartbeat: null },
       });
 
       redis.commands.status = 'ready';
@@ -156,6 +160,87 @@ describe('API (e2e)', () => {
 
       expect((third.body as HealthStatus).marketDataKind).toBe('mock');
       expect(findSetting).toHaveBeenCalledTimes(1);
+    });
+
+    describe('worker (latido en Redis)', () => {
+      const heartbeatAgo = (ms: number) => new Date(nowMs - ms).toISOString();
+
+      it('up con un latido reciente: lo lee de worker:heartbeat y devuelve la fecha', async () => {
+        isHealthy.mockResolvedValue(true);
+        redis.commands.get.mockResolvedValue(heartbeatAgo(20_000));
+
+        const response = await request(app.getHttpServer()).get('/health').expect(200);
+
+        expect(redis.commands.get).toHaveBeenCalledWith('worker:heartbeat');
+        expect((response.body as HealthStatus).worker).toEqual({
+          status: 'up',
+          lastHeartbeat: heartbeatAgo(20_000),
+        });
+      });
+
+      it('con el worker apagado (down) /health sigue respondiendo 200 y ok', async () => {
+        isHealthy.mockResolvedValue(true);
+
+        const absent = await request(app.getHttpServer()).get('/health').expect(200);
+        expect(absent.body).toMatchObject({
+          status: 'ok',
+          worker: { status: 'down', lastHeartbeat: null },
+        });
+
+        redis.commands.get.mockResolvedValue(heartbeatAgo(300_000));
+        const old = await request(app.getHttpServer()).get('/health').expect(200);
+        expect(old.body).toMatchObject({
+          status: 'ok',
+          worker: { status: 'down', lastHeartbeat: heartbeatAgo(300_000) },
+        });
+
+        redis.commands.get.mockResolvedValue('basura');
+        const garbage = await request(app.getHttpServer()).get('/health').expect(200);
+        expect(garbage.body).toMatchObject({
+          status: 'ok',
+          worker: { status: 'down', lastHeartbeat: null },
+        });
+      });
+
+      it('con Redis caído, unknown (y el 503 es por Redis, no por el worker)', async () => {
+        isHealthy.mockResolvedValue(true);
+        redis.commands.status = 'reconnecting';
+
+        const response = await request(app.getHttpServer()).get('/health').expect(503);
+
+        expect(response.body).toMatchObject({
+          status: 'degraded',
+          services: { database: 'up', redis: 'down' },
+          worker: { status: 'unknown', lastHeartbeat: null },
+        });
+        expect(redis.commands.get).not.toHaveBeenCalled();
+      });
+
+      it('si leer el latido falla, unknown sin que /health falle', async () => {
+        isHealthy.mockResolvedValue(true);
+        redis.commands.get.mockRejectedValue(new Error('READONLY'));
+
+        const response = await request(app.getHttpServer()).get('/health').expect(200);
+
+        expect(response.body).toMatchObject({
+          status: 'ok',
+          worker: { status: 'unknown', lastHeartbeat: null },
+        });
+      });
+
+      it('no se cachea: cada petición lee el latido y lleva Cache-Control no-store', async () => {
+        isHealthy.mockResolvedValue(true);
+        redis.commands.get.mockResolvedValue(heartbeatAgo(1_000));
+        const first = await request(app.getHttpServer()).get('/health').expect(200);
+        redis.commands.get.mockResolvedValue(null);
+        const second = await request(app.getHttpServer()).get('/health').expect(200);
+
+        expect(first.headers['cache-control']).toBe('no-store');
+        expect(second.headers['cache-control']).toBe('no-store');
+        expect((first.body as HealthStatus).worker?.status).toBe('up');
+        expect((second.body as HealthStatus).worker?.status).toBe('down');
+        expect(redis.commands.get).toHaveBeenCalledTimes(2);
+      });
     });
 
     it('queda fuera del prefijo api/v1', async () => {

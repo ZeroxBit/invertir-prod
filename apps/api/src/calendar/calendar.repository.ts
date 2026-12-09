@@ -1,12 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { openQuantities } from '@invertir/portfolio';
 import { Prisma } from '@prisma/client';
 
-import { LEDGER_ROW_SELECT, toLedgerRow } from '../portfolio/transactions.repository';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CalendarRow, CalendarSyncRow } from './calendar.types';
 
-/** Acceso de LECTURA al calendario de resultados, su estado de descarga y «mis valores». */
+/** Acceso de LECTURA al calendario de resultados y a su estado de descarga. */
 @Injectable()
 export class CalendarRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -54,29 +52,5 @@ export class CalendarRepository {
         coveredTo: true,
       },
     });
-  }
-
-  /**
-   * Los símbolos de «mis valores»: los favoritos y los que tienen una posición ABIERTA en el
-   * portafolio. La posición abierta la decide la misma lógica del portafolio (`openQuantities` de
-   * `@invertir/portfolio`: compras, ventas y splits; una posición cerrada o reducida a cero no
-   * cuenta). No pide cotizaciones.
-   */
-  async mySymbols(): Promise<Set<string>> {
-    const [favorites, records] = await Promise.all([
-      this.prisma.favorite.findMany({ select: { instrument: { select: { symbol: true } } } }),
-      this.prisma.transaction.findMany({ select: LEDGER_ROW_SELECT }),
-    ]);
-    const symbols = new Set(favorites.map((favorite) => favorite.instrument.symbol));
-
-    const openIds = [...openQuantities(records.map(toLedgerRow)).keys()];
-    if (openIds.length > 0) {
-      const instruments = await this.prisma.instrument.findMany({
-        where: { id: { in: openIds } },
-        select: { symbol: true },
-      });
-      for (const instrument of instruments) symbols.add(instrument.symbol);
-    }
-    return symbols;
   }
 }

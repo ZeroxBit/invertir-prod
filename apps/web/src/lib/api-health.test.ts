@@ -1,6 +1,12 @@
 import type { HealthStatus } from '@invertir/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { describeApiHealth, getApiHealth, marketDataKindOf } from './api-health';
+import {
+  describeApiHealth,
+  fetchApiHealth,
+  getApiHealth,
+  marketDataKindOf,
+  workerStatusOf,
+} from './api-health';
 
 const okBody: HealthStatus = {
   status: 'ok',
@@ -207,5 +213,71 @@ describe('getApiHealth: marketDataKind', () => {
     fetchMock.mockResolvedValue(jsonResponse(okBody, 200));
 
     expect(marketDataKindOf(await getApiHealth())).toBeNull();
+  });
+});
+
+describe('workerStatusOf', () => {
+  const withWorker = (worker: unknown) => ({
+    state: 'online' as const,
+    health: { ...okBody, worker } as HealthStatus,
+  });
+
+  it('devuelve el estado del worker que dice la API', () => {
+    expect(
+      workerStatusOf(withWorker({ status: 'up', lastHeartbeat: '2026-12-09T15:00:00Z' })),
+    ).toBe('up');
+    expect(workerStatusOf(withWorker({ status: 'down', lastHeartbeat: null }))).toBe('down');
+    expect(workerStatusOf(withWorker({ status: 'unknown', lastHeartbeat: null }))).toBe('unknown');
+  });
+
+  it('es unknown si la API no trae el campo (versión antigua) o trae algo que no se reconoce', () => {
+    expect(workerStatusOf({ state: 'online', health: okBody })).toBe('unknown');
+    expect(workerStatusOf(withWorker({ status: 'sleeping', lastHeartbeat: null }))).toBe('unknown');
+    expect(workerStatusOf(withWorker('down'))).toBe('unknown');
+    expect(workerStatusOf(withWorker(null))).toBe('unknown');
+  });
+
+  it('es unknown con la API caída', () => {
+    expect(workerStatusOf({ state: 'offline', health: null })).toBe('unknown');
+  });
+
+  it('también se lee con la API degradada: el worker no cuenta para el estado global', () => {
+    const worker = { status: 'down', lastHeartbeat: null } as const;
+    expect(workerStatusOf({ state: 'degraded', health: { ...degradedBody, worker } })).toBe('down');
+  });
+});
+
+describe('fetchApiHealth: worker', () => {
+  const fetchMock = vi.fn<typeof fetch>();
+
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://api.test');
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    fetchMock.mockReset();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('conserva el campo worker de /health y no lo exige', async () => {
+    const worker = { status: 'down', lastHeartbeat: null } as const;
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ...okBody, worker }, 200));
+    const withField = await fetchApiHealth();
+    expect(withField).toEqual({ state: 'online', health: { ...okBody, worker } });
+    expect(workerStatusOf(withField)).toBe('down');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(okBody, 200));
+    expect(workerStatusOf(await fetchApiHealth())).toBe('unknown');
+  });
+
+  it('no repite la consulta de una llamada a otra (sin caché de React)', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(okBody, 200)));
+
+    await fetchApiHealth();
+    await fetchApiHealth();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

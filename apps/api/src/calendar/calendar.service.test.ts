@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useTimeZone } from '../common/time-zone.test-utils';
+import type { MySymbolsService } from '../my-symbols/my-symbols.service';
 import { RANGE_TOO_LONG_ERROR } from './calendar-range';
 import type { CalendarRepository } from './calendar.repository';
 import { CalendarService } from './calendar.service';
@@ -31,16 +32,20 @@ describe('CalendarService', () => {
   const repository = {
     rows: vi.fn<CalendarRepository['rows']>(),
     sync: vi.fn<CalendarRepository['sync']>(),
-    mySymbols: vi.fn<CalendarRepository['mySymbols']>(),
   };
+  const mySymbols = { symbols: vi.fn<MySymbolsService['symbols']>() };
   let service: CalendarService;
 
   beforeEach(() => {
     vi.resetAllMocks();
     repository.rows.mockResolvedValue([]);
     repository.sync.mockResolvedValue(null);
-    repository.mySymbols.mockResolvedValue(new Set());
-    service = new CalendarService(repository as unknown as CalendarRepository, () => NOW);
+    mySymbols.symbols.mockResolvedValue(new Set());
+    service = new CalendarService(
+      repository as unknown as CalendarRepository,
+      mySymbols as unknown as MySymbolsService,
+      () => NOW,
+    );
   });
 
   it('sin fechas pide la semana del día LOCAL (no la del día UTC)', async () => {
@@ -88,7 +93,7 @@ describe('CalendarService', () => {
 
   it('marca mine con los símbolos que da el repositorio', async () => {
     repository.rows.mockResolvedValue([row('AAPL', '2026-12-10'), row('MSFT', '2026-12-10')]);
-    repository.mySymbols.mockResolvedValue(new Set(['MSFT']));
+    mySymbols.symbols.mockResolvedValue(new Set(['MSFT']));
     const { items } = await service.list({});
     expect(items.map((item) => [item.symbol, item.mine])).toEqual([
       ['AAPL', false],
@@ -99,7 +104,7 @@ describe('CalendarService', () => {
   it('sin filas no consulta favoritos ni posiciones', async () => {
     const response = await service.list({});
     expect(response.items).toEqual([]);
-    expect(repository.mySymbols).not.toHaveBeenCalled();
+    expect(mySymbols.symbols).not.toHaveBeenCalled();
   });
 
   it('une el instrumento del catálogo o null', async () => {

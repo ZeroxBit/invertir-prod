@@ -163,11 +163,12 @@ Lo que se comprobó de Twelve Data (2026-11-30):
 - `SYMBOL_SEARCH` también consume cuota, así que la búsqueda va primero contra la BD.
 - Se comprobó con `CSPX.LON` (búsqueda, cotización y velas).
 
-**Símbolo canónico**: los instrumentos de EE.UU., forex y cripto usan el ticker tal cual (`AAPL`, `BRK.B`, `EUR/USD`). Los de bolsas europeas llevan sufijo de bolsa: `.L` Londres, `.DE` Xetra, `.AS` Ámsterdam (`CSPX.L`, `SXR8.DE`). Cada adaptador traduce al formato de su proveedor (Alpha Vantage: `CSPX.LON`, `SXR8.DEX`, `CSPX.AMS`). Así `symbol` sigue siendo único aunque el mismo ticker cotice en varias bolsas.
+**Símbolo canónico**: los instrumentos de EE.UU., forex y cripto usan el ticker tal cual (`AAPL`, `BRK.B`, `EUR/USD`). Los de bolsas europeas llevan sufijo de bolsa: `.L` Londres, `.DE` Xetra, `.AS` Ámsterdam (`CSPX.L`, `EXUS.L`). Cada adaptador traduce al formato de su proveedor (Alpha Vantage: `CSPX.LON`, `EXUS.LON`; Xetra sería `.DEX`). Así `symbol` sigue siendo único aunque el mismo ticker cotice en varias bolsas.
 
 **Enrutado** (con `MARKET_DATA_PROVIDER=live`; con `mock`, que es el valor por defecto, todo es simulado):
 - **Alpha Vantage**: SOLO valores domiciliados en Irlanda (ISIN que empieza por `IE`) que cotizan en bolsas europeas. Como Alpha Vantage no da el ISIN, se usa una lista curada en código (`packages/market-data`) con símbolo canónico, ISIN y símbolo del proveedor:
-  - CSPX.L (IE00B5BMR087), VUAA.L (IE00BFMXXD54), VUSA.L (IE00B3XXRP09), IWDA.L (IE00B4L5Y983), EQQQ.L (IE0032077012), CNDX.L (IE00B53SZB19), VWRA.L (IE00BK5BQT80) y SXR8.DE (IE00B5BMR087).
+  - CSPX.L (IE00B5BMR087), VUAA.L (IE00BFMXXD54), VUSA.L (IE00B3XXRP09), IWDA.L (IE00B4L5Y983), EQQQ.L (IE0032077012), CNDX.L (IE00B53SZB19), VWRA.L (IE00BK5BQT80) y EXUS.L (IE0006WW1TQ4, Xtrackers MSCI World ex USA, en USD).
+  - El 2026-12-09 EXUS.L sustituyó a SXR8.DE, que era el mismo fondo que CSPX.L en EUR. A petición del usuario, se prefieren las líneas en USD. Las velas de SXR8.DE se conservan en la BD, pero ya no se sigue.
 - **Twelve Data**: todo lo demás (acciones y ETF de EE.UU., forex y cripto). Las empresas domiciliadas en Irlanda que cotizan en EE.UU. (ACN, MDT, LIN…) se quedan aquí, en tiempo real y sin gastar la cuota de Alpha Vantage.
 - Los valores de bolsas europeas no irlandeses quedan fuera del catálogo.
 
@@ -187,13 +188,13 @@ Variables de entorno (las añade el usuario en `.env`; nunca se suben al reposit
 - `transactions` (compra, venta, dividendo o split; cantidad, precio, comisión, fecha y tipo de cambio opcional)
 - `alerts` (tipo, condición, umbral, estado, si está en espera y último disparo), `notifications`
 - Con cuentas (Fase 5B): `users`, `refresh_tokens`, `watchlists`, `watchlist_items`
-- `saved_screens`, `chart_layouts` (jsonb)
+- `saved_screens` (filtros guardados con nombre, sin usuario, como `favorites`; Fase 6C) y `chart_layouts` (jsonb)
 
 ### 3.4 API (REST `/api/v1`)
 - `GET /instruments/search?q=`
 - `GET /instruments/:symbol` (también `/quote`, `/candles?interval=&from=&to=`, `/technical?interval=`, `/financials?statement=&period=`, `/ratios`, `/dividends`, `/earnings`, `/profile` y `/news`)
 - `GET /markets/overview`, `GET /markets/movers?type=gainers|losers|active`, `GET /markets/heatmap?index=`
-- `POST /screener`
+- `GET /screener?…` (los filtros van en la URL, como en la web) y CRUD de `/screener/saved`
 - `GET /calendar/earnings?from=&to=&symbol=` (el calendario económico queda fuera)
 - `GET /news?category=&limit=&cursor=` y `GET /instruments/:symbol/news?limit=&cursor=`
 - `GET /portfolio?currency=USD|MXN`, `GET /portfolio/history` y CRUD de `/portfolio/transactions`
@@ -437,7 +438,7 @@ Decidido con el usuario el 2026-12-07: primero lo útil para un uso local de una
 - **Por valor, bajo demanda**: al abrir la ficha, la API pide la carga si los datos tienen más de 15 minutos, y mientras sirve lo que hay. Mismo mecanismo que los fundamentales (la BD es la fuente de verdad; Redis solo avisa), con cola propia para no esperar a la SEC.
 - **Qué noticias ve cada tipo**:
   - Acciones y ETF de EE.UU.: las suyas.
-  - ETF irlandeses: las de un ETF de EE.UU. con el mismo índice o uno parecido, y la ficha lo dice. CSPX, VUAA, VUSA y SXR8 → SPY; EQQQ y CNDX → QQQ; IWDA → URTH; VWRA → VT.
+  - ETF irlandeses: las de un ETF de EE.UU. con el mismo índice o uno parecido, y la ficha lo dice. CSPX, VUAA y VUSA → SPY; EQQQ y CNDX → QQQ; IWDA → URTH; VWRA → VT; EXUS → EFA (índice parecido).
   - Cripto: la categoría de cripto. Divisas: las de divisas y las generales. El resto: las generales.
 - **`general` se llama «Generales» en la web**, no «Mercados»: Reuters mezcla ahí economía, política y sucesos con la misma etiqueta.
 - **Una lista vacía no se cree a la primera**: se vuelve a preguntar una vez. Nunca borra lo guardado.
@@ -481,10 +482,51 @@ Decidido con el usuario el 2026-12-07: primero lo útil para un uso local de una
 | F6B.4 ⇄ | API: `GET /calendar/earnings` | `apps/api/**` | Marca mis valores; une con el catálogo |
 | F6B.5 | Web: página Calendario y «Próximos resultados» en la ficha | `apps/web/**` | Semana navegable, sin desplazar días por la zona horaria |
 
-#### 6C y 6D
+#### 6C — Filtro de acciones
+**Punto de partida (2026-12-09)**: hay precios de 25 valores (acciones, ETF, divisas y bitcoin) y fundamentales de 14 acciones. No hay nada precalculado: ratios, RSI, medias y máximos de 52 semanas se calculan al pedir, valor a valor. El sector del catálogo es un resto de los datos simulados; la industria fiable es la de Finnhub (`company_profiles.industry`).
+
+**Decisiones**:
+- **Universo**: acciones y ETF activos con cotización o con perfil. Sin divisas ni cripto. Crece solo con cada favorito, posición, alerta o ficha abierta.
+- **Cálculo en la API al pedir**, por lotes (una consulta por tipo de dato, nunca una por valor) y con caché de 60 s. Sin tabla precalculada ni trabajo en el worker: con decenas o cientos de valores sobra. Si algún día se amplía a todo el mercado, se añadiría una tabla que el worker rellene, con el mismo contrato.
+- **Datos por valor**:
+  - cotización: precio, cambio % del día, volumen y hora del dato;
+  - perfil y estados: capitalización, P/E, rendimiento por dividendo e industria, con las mismas funciones que la pestaña Ratios;
+  - velas diarias, con la vela de hoy provisional como en la ficha: RSI 14 con 300 velas, precio frente a las medias de 50 y 200 sesiones, distancia al máximo de 52 semanas, rendimiento a 1 mes, 3 meses y 1 año, y minigráfico de 30 sesiones.
+- **Filtros**:
+  - tipo (acción o ETF), bolsa e industria;
+  - rangos de capitalización, P/E, rendimiento por dividendo, cambio %, RSI, volumen y rendimiento a 1 mes, 3 meses y 1 año;
+  - precio por encima o por debajo de las medias de 50 y 200;
+  - «Mis valores».
+  Un valor sin el dato de un filtro activo queda fuera, y la web dice cuántos.
+- **Monedas**: no hay filtro de precio, porque los ETF irlandeses cotizan en USD, GBP, GBX o EUR. La capitalización (solo acciones de EE.UU.) va en USD.
+- **Columnas por vistas**: Resumen, Fundamentales, Técnico y Rendimiento, como pestañas. Se ordena por cualquier columna; los vacíos van siempre al final.
+- **Estado en la URL** (`/screener?...`). La API recibe los mismos parámetros, con un solo analizador en shared para la web y la API.
+- **Filtros guardados**: tabla `saved_screens` con nombre único y los parámetros; como mucho 20.
+- **Precios viejos**: si el dato de un valor es de una sesión anterior a la más reciente de la tabla, se marca.
+
 | ID | Subtarea | Archivos | Terminado cuando |
 |---|---|---|---|
-| F6C | Filtro de acciones sobre los valores de los que la app ya tiene datos, con filtros guardados | `apps/api/src/screener/**`, `apps/web/src/app/screener/**` | Combina filtros; responde en menos de 500 ms |
+| F6C.1 | Contratos y analizador de filtros en shared; tabla `saved_screens` | `packages/shared/**`, `prisma/**` | Analizador con tests; migración sin deriva |
+| F6C.2 ⇄ | API: `GET /screener` por lotes y CRUD de `/screener/saved` | `apps/api/**` | Combina filtros; menos de 500 ms con 300 valores de prueba |
+| F6C.3 ⇄ | Web: página Filtro de acciones con vistas, orden y filtros guardados | `apps/web/**` | Estado en la URL; bien a 360 px |
+
+**Hecho (2026-12-09)**:
+- La API responde en unos 120–235 ms con 311 valores de prueba sin caché, y en 3–5 ms con caché.
+- Probado en el navegador con datos reales (28 valores): filtros, atajos, vistas, orden, filtros guardados y 360 px.
+- Cambios de contrato surgidos al revisar:
+  - la distancia al máximo de 52 semanas también es rango (`maximo`, de −100 a 0; el atajo «Cerca de máximos» usa `maximo_min=-5`);
+  - la fila trae `dailyOnly`, con el mismo criterio que la ficha;
+  - el tope de 20 filtros guardados responde 422 y el nombre repetido 409.
+- «Mis valores» (favoritos y posiciones abiertas) es ahora un proveedor común de la API (`MySymbolsService`), que usan el calendario y el filtro.
+- **Aviso de worker apagado**:
+  - `GET /health` añade `worker` (`up`, `down` o `unknown`), leído del latido `worker:heartbeat` (máximo 120 s), sin afectar al `status` global;
+  - la web lo consulta cada 10 s, con la pestaña visible;
+  - con el worker apagado, los favoritos sin datos dicen «Sin datos: worker apagado», la ficha lo explica y el pie avisa.
+- **Arranque del worker**: si falta en la BD un ETF irlandés de la lista, lo crea desde la lista local y solo pide ese a Alpha Vantage (con `live` y clave).
+
+#### 6D
+| ID | Subtarea | Archivos | Terminado cuando |
+|---|---|---|---|
 | F6D | Mapa de calor y conversor de divisas | `apps/web/src/app/herramientas/**` | El mapa se colorea por cambio %; el conversor indica la hora del tipo de cambio |
 
 ### Fase 7 — Calidad y despliegue

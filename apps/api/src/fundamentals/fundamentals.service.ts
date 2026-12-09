@@ -21,14 +21,10 @@ import { FundamentalsRepository } from './fundamentals.repository';
 import type { InstrumentLookup } from './fundamentals.types';
 import { splitEarnings, toCompanyProfile, toRecommendationTrend, toStatementRow } from './mappers';
 import { decideRequest } from './request-policy';
-import { buildRatios } from './ratios';
+import { RATIOS_ANNUAL_ROWS, RATIOS_QUARTER_ROWS, buildRatios } from './ratios';
 
 /** Mensaje del 400 al pedir los fundamentales de algo que no es una acción. */
 export const NOT_A_STOCK_ERROR = 'Solo las acciones tienen datos fundamentales';
-
-/** Periodos anuales y trimestrales que se leen para calcular los ratios (y sus crecimientos). */
-const RATIOS_ANNUAL_ROWS = 3;
-const RATIOS_QUARTER_ROWS = 8;
 
 /** Periodos de más que se leen para que el ROE y el ROA del histórico tengan todos sus datos. */
 const HISTORY_EXTRA_ROWS: Record<PeriodType, number> = { annual: 1, quarter: 3 };

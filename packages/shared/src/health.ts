@@ -8,6 +8,20 @@ export type ServiceStatus = 'up' | 'down';
 export type MarketDataKind = 'mock' | 'real';
 
 /**
+ * Estado del worker (el proceso que descarga los precios), según su latido en Redis
+ * (`worker:heartbeat`).
+ *
+ * - `up`: el worker late con regularidad.
+ * - `down`: el último latido es demasiado antiguo o no hay ninguno: el worker no está en marcha.
+ * - `unknown`: no se puede saber (por ejemplo, Redis está caído y no se puede leer el latido).
+ */
+export interface WorkerHealth {
+  status: 'up' | 'down' | 'unknown';
+  /** Fecha del último latido, en formato ISO 8601; `null` si no hay ninguno o no se pudo leer. */
+  lastHeartbeat: string | null;
+}
+
+/**
  * Respuesta de `GET /health` de la API.
  *
  * `status` es `ok` si todos los servicios están `up` y `degraded` en caso contrario.
@@ -33,4 +47,10 @@ export interface HealthStatus {
    * registrado). Opcional para no romper a quien construya un `HealthStatus` a mano.
    */
   marketDataKind?: MarketDataKind | null;
+  /**
+   * Estado del worker. No cuenta para `status`: con el worker apagado la API sigue `ok`. La web lo
+   * usa para avisar de que los datos nuevos no llegarán hasta que se arranque. Opcional para no
+   * romper a quien construya un `HealthStatus` a mano.
+   */
+  worker?: WorkerHealth;
 }

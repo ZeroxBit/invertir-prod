@@ -162,17 +162,18 @@ export interface NewsSimilarEtf {
  * no tiene noticias de los valores de Londres y Xetra (responde 403), así que se muestran las de un
  * ETF de EE.UU. con el mismo índice o uno parecido, y la ficha lo dice. Es de solo lectura.
  *
- * `VWRA.L` sigue el FTSE All-World y `VT`, el FTSE Global All Cap: por eso `sameIndex` es `false`.
+ * `VWRA.L` sigue el FTSE All-World y `VT`, el FTSE Global All Cap; `EXUS.L` sigue el MSCI World ex
+ * USA y `EFA`, el MSCI EAFE (que además deja fuera Canadá): por eso `sameIndex` es `false` en los dos.
  */
 export const NEWS_SIMILAR_ETFS: Readonly<Record<string, NewsSimilarEtf>> = Object.freeze({
   'CSPX.L': Object.freeze({ symbol: 'SPY', sameIndex: true }),
   'VUAA.L': Object.freeze({ symbol: 'SPY', sameIndex: true }),
   'VUSA.L': Object.freeze({ symbol: 'SPY', sameIndex: true }),
-  'SXR8.DE': Object.freeze({ symbol: 'SPY', sameIndex: true }),
   'EQQQ.L': Object.freeze({ symbol: 'QQQ', sameIndex: true }),
   'CNDX.L': Object.freeze({ symbol: 'QQQ', sameIndex: true }),
   'IWDA.L': Object.freeze({ symbol: 'URTH', sameIndex: true }),
   'VWRA.L': Object.freeze({ symbol: 'VT', sameIndex: false }),
+  'EXUS.L': Object.freeze({ symbol: 'EFA', sameIndex: false }),
 });
 
 /**

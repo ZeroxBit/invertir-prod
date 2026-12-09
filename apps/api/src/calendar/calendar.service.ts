@@ -3,6 +3,7 @@ import { compareEarningsItems, type EarningsCalendarResponse } from '@invertir/s
 
 import { CLOCK, type Clock } from '../common/clock';
 import { todayForUser } from '../common/dates';
+import { MySymbolsService } from '../my-symbols/my-symbols.service';
 import { resolveCalendarRange } from './calendar-range';
 import { coverageOf, summarizeCalendarState } from './calendar-state';
 import { toCalendarItem } from './calendar.mapper';
@@ -17,6 +18,7 @@ import type { CalendarQueryDto } from './dto/calendar-query.dto';
 export class CalendarService {
   constructor(
     private readonly repository: CalendarRepository,
+    private readonly mySymbols: MySymbolsService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -33,7 +35,7 @@ export class CalendarService {
       this.repository.sync(),
     ]);
     // Sin filas no hace falta saber cuáles son mis valores.
-    const mine = rows.length === 0 ? new Set<string>() : await this.repository.mySymbols();
+    const mine = rows.length === 0 ? new Set<string>() : await this.mySymbols.symbols();
     const items = rows.map((row) => toCalendarItem(row, mine)).sort(compareEarningsItems);
     return { from, to, items, coverage: coverageOf(sync), state: summarizeCalendarState(sync) };
   }

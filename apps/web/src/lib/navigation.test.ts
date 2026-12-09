@@ -19,6 +19,11 @@ describe('isActivePath', () => {
 });
 
 describe('NAV_ITEMS', () => {
+  it('la sección del filtro se llama «Filtro» y sigue en /screener', () => {
+    expect(NAV_ITEMS.find((item) => item.href === '/screener')?.label).toBe('Filtro');
+    expect(NAV_ITEMS.map((item) => item.label)).not.toContain('Screener');
+  });
+
   it('define las siete secciones principales, con Portafolio y Alertas al final', () => {
     expect(NAV_ITEMS.map((item) => item.href)).toEqual([
       '/',

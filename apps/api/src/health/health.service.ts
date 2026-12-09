@@ -4,6 +4,7 @@ import type { HealthStatus, MarketDataKind, ServiceStatus } from '@invertir/shar
 import { MarketDataKindService } from '../market-data/market-data-kind.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisHealthService } from '../redis/redis-health.service';
+import { WorkerHealthService } from './worker-health.service';
 
 /** Tiempo máximo que se espera a leer el tipo de datos; pasado, `marketDataKind` es `null`. */
 const MARKET_DATA_KIND_TIMEOUT_MS = 2000;
@@ -16,14 +17,16 @@ export class HealthService {
     private readonly prisma: PrismaService,
     private readonly redis: RedisHealthService,
     private readonly marketDataKind: MarketDataKindService,
+    private readonly worker: WorkerHealthService,
   ) {}
 
   async check(): Promise<HealthStatus> {
     // En paralelo: un servicio lento no suma su espera a la del otro.
-    const [database, redis, marketDataKind] = await Promise.all([
+    const [database, redis, marketDataKind, worker] = await Promise.all([
       this.prisma.isHealthy(),
       this.redis.isHealthy(),
       this.readMarketDataKind(),
+      this.worker.read(),
     ]);
     const services = { database: toStatus(database), redis: toStatus(redis) };
 
@@ -34,6 +37,8 @@ export class HealthService {
       services,
       // Con la base de datos caída no se puede saber, aunque haya un valor recordado.
       marketDataKind: database ? marketDataKind : null,
+      // Informativo: no cuenta para `status`, con el worker apagado la API sigue `ok`.
+      worker,
     };
   }
 

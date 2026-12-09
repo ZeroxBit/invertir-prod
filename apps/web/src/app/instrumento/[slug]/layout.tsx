@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Pick<LayoutProps, 'params'>):
  */
 export default async function InstrumentLayout({ children, params }: LayoutProps) {
   const { slug } = await params;
-  // Los favoritos se piden a la vez que el instrumento: la estrella sale marcada ya en el HTML.
+  // Los favoritos se piden a la vez que el instrumento: el botón de favoritos sale marcado ya en el HTML.
   const favoritesRequest = loadFavorites();
   favoritesRequest.catch(() => undefined);
   const instrument = await loadInstrument(slug);

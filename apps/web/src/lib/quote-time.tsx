@@ -18,7 +18,7 @@ const DAY_MS = 86_400_000;
 
 /**
  * `true` si la hora de la cotización no es un momento sino una SESIÓN: los instrumentos con solo
- * velas diarias (CSPX.L, SXR8.DE…) guardan siempre las 00:00:00 UTC del día de la sesión. En una
+ * velas diarias (CSPX.L, EXUS.L…) guardan siempre las 00:00:00 UTC del día de la sesión. En una
  * zona al oeste de Greenwich (México) eso se leería como "18:00 del día anterior".
  *
  * Sin `dailyOnly`, se considera una sesión toda hora que sea justo medianoche UTC, salvo en divisas y

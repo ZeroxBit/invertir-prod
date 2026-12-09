@@ -168,6 +168,28 @@ describe('PositionsSection: tabla', () => {
     expect(valueHeader.getAttribute('aria-sort')).toBeNull();
   });
 
+  it('las ocho cabeceras son botones del SortableTh genérico (no enlaces) y la flecha sigue a la columna activa', () => {
+    render(<PositionsSection positions={[etf, apple, crypto]} currency="USD" />);
+
+    const headers = within(table()).getAllByRole('columnheader');
+    expect(headers).toHaveLength(8);
+    for (const header of headers) {
+      expect(within(header).getAllByRole('button')).toHaveLength(1);
+      expect(within(header).queryByRole('link')).toBeNull();
+    }
+    const value = within(table()).getByRole('columnheader', { name: /^Valor/ });
+    expect(value.textContent).toBe('Valor▼');
+
+    // Primero la dirección contraria en la misma columna y luego otra columna: de cifras, de mayor a menor.
+    fireEvent.click(within(value).getByRole('button'));
+    expect(value.textContent).toBe('Valor▲');
+    const weight = within(table()).getByRole('columnheader', { name: /^Peso/ });
+    fireEvent.click(within(weight).getByRole('button'));
+    expect(weight.getAttribute('aria-sort')).toBe('descending');
+    expect(weight.textContent).toBe('Peso▼');
+    expect(value.textContent).toBe('Valor');
+  });
+
   it('lo que falta es "Sin dato" con su motivo, nunca un cero, y va al final', () => {
     render(<PositionsSection positions={[noPrice, apple]} currency="USD" />);
     expect(order()).toEqual(['AAPL', 'SAP']);

@@ -87,6 +87,11 @@ describe('Resiliencia (integración: servicios caídos)', () => {
     expect((health.body as HealthStatus).services).toEqual({ database: 'up', redis: 'down' });
     // El tipo de datos viene de la base de datos: con Redis caído sigue disponible (aquí, sin valor).
     expect(health.body).toHaveProperty('marketDataKind', null);
+    // Sin Redis no se puede leer el latido del worker: se desconoce (no «caído»).
+    expect((health.body as HealthStatus).worker).toEqual({
+      status: 'unknown',
+      lastHeartbeat: null,
+    });
     // No espera al límite de 2 s: la conexión caída se detecta al instante.
     expect(elapsed).toBeLessThan(1000);
 
@@ -171,6 +176,10 @@ describe('Resiliencia (integración: servicios caídos)', () => {
 
     expect((health.body as HealthStatus).services).toEqual({ database: 'down', redis: 'down' });
     expect(health.body).toHaveProperty('marketDataKind', null);
+    expect((health.body as HealthStatus).worker).toEqual({
+      status: 'unknown',
+      lastHeartbeat: null,
+    });
   });
 
   it('con Redis caído los favoritos funcionan igual: se añade (201), se lista y el intervalo es null', async () => {

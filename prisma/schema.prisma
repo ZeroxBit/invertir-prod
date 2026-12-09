@@ -642,3 +642,24 @@ model EarningsCalendarSync {
 
   @@map("earnings_calendar_sync")
 }
+
+/// Filtros guardados del filtro de acciones (Fase 6C): un nombre y los parámetros de la URL del filtro
+/// (`params`, la cadena de consulta canónica de `serializeScreenerParams` de `@invertir/shared`, sin el
+/// «?» inicial; puede ser vacía: el filtro por defecto). Como mucho `SAVED_SCREENS_MAX`. Sin usuario y
+/// sin relación con otras tablas: el proyecto es local y de un solo usuario, igual que `favorites`.
+///
+/// Los CHECK y el índice único de la migración `saved_screens` garantizan: nombre sin espacios al
+/// principio ni al final y de 1 a `SAVED_SCREEN_NAME_MAX` caracteres; `params` de como mucho
+/// `SCREENER_PARAMS_MAX_LENGTH` caracteres y sin «?» inicial; y nombre único sin distinguir
+/// mayúsculas (índice único sobre `lower(name)`, que Prisma no sabe expresar).
+model SavedScreen {
+  id        Int      @id @default(autoincrement())
+  /// Nombre elegido por quien guarda el filtro; único sin distinguir mayúsculas.
+  name      String
+  /// Parámetros del filtro como cadena de consulta canónica, sin «?».
+  params    String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("saved_screens")
+}

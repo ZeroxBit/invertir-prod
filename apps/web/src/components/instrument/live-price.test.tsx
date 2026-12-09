@@ -204,10 +204,10 @@ describe('LivePrice: cotización de una sesión (ETF irlandeses con solo velas d
     render(
       <LivePrice
         instrument={{
-          symbol: 'SXR8.DE',
-          currency: 'EUR',
+          symbol: 'EXUS.L',
+          currency: 'USD',
           type: 'etf',
-          quote: makeQuote('SXR8.DE', { updatedAt: '2026-12-04T00:00:00.000Z' }),
+          quote: makeQuote('EXUS.L', { updatedAt: '2026-12-04T00:00:00.000Z' }),
         }}
       />,
     );

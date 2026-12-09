@@ -27,7 +27,8 @@ interface PendingFocus {
  * que anuncian la nueva posición. Debajo del título dice cada cuánto se actualizan los precios.
  *
  * Refleja al instante lo que se marca en cualquier otra parte de la página, porque lee del mismo
- * almacén que las estrellas. Un favorito recién añadido sin cotización muestra "Cargando datos…",
+ * almacén que las estrellas. Un favorito recién añadido sin cotización muestra "Cargando datos…"
+ * (o "Sin datos: worker apagado" si la API dice que el worker no está en marcha),
  * que se resuelve solo con el tiempo real y el auto-refresco.
  */
 export function FavoritesSection({ loadFailed = false }: FavoritesSectionProps) {

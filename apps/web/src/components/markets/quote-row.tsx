@@ -9,6 +9,7 @@ import { formatPrice, formatVolume } from '@/lib/format';
 import { instrumentHref } from '@/lib/links';
 import { priceCurrency, priceOptions, showsVolume } from '@/lib/markets/sections';
 import { useLiveQuote } from '@/lib/realtime';
+import { WORKER_DOWN_ROW_TEXT, WORKER_DOWN_ROW_TITLE, useWorkerStatus } from '@/lib/worker-status';
 import { FROM_TABLET, SYMBOL_LINK } from './columns';
 
 /** Cómo se comporta la fila dentro de la lista "Mis favoritos". */
@@ -31,9 +32,28 @@ export interface QuoteRowProps {
   favoriteColumn?: boolean;
   /**
    * Fila de "Mis favoritos": añade los botones "Subir" y "Bajar" y, mientras no hay cotización,
-   * escribe "Cargando datos…" en lugar de guiones.
+   * escribe "Cargando datos…" en lugar de guiones (o "Sin datos: worker apagado" si la API dice
+   * que el worker, que descarga los precios, no está en marcha).
    */
   favoriteList?: FavoriteListRow;
+}
+
+/**
+ * Lo que dice una fila de favoritos mientras no tiene cotización. Es un componente aparte porque
+ * leer el estado del worker activa la consulta a `/health`, y solo debe hacerse mientras la fila
+ * espera datos. Con el worker apagado cambia (en cuanto una consulta lo detecta) y vuelve solo a
+ * "Cargando datos…" cuando se arranca.
+ */
+function PendingQuote() {
+  const worker = useWorkerStatus();
+  if (worker === 'down') {
+    return (
+      <span title={WORKER_DOWN_ROW_TITLE} className="text-warning">
+        {WORKER_DOWN_ROW_TEXT}
+      </span>
+    );
+  }
+  return 'Cargando datos…';
 }
 
 /**
@@ -67,7 +87,7 @@ export function QuoteRow({ item, sectionId, favoriteColumn = false, favoriteList
       </th>
       {loading ? (
         <Td colSpan={3} className="text-sm text-muted-foreground italic">
-          Cargando datos…
+          <PendingQuote />
         </Td>
       ) : (
         <>

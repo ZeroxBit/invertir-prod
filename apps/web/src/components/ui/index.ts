@@ -5,6 +5,7 @@ export { FlashOnChange, type FlashDirection, type FlashOnChangeProps } from './f
 export { Modal, type ModalProps } from './modal';
 export { PriceChange, type PriceChangeProps } from './price-change';
 export { Skeleton } from './skeleton';
+export { SortableTh, type SortableDirection, type SortableThProps } from './sortable-th';
 export { Sparkline, type SparklineProps } from './sparkline';
 export {
   Table,

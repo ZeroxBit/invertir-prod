@@ -81,8 +81,14 @@ describe('quoteSessionDate', () => {
       );
     });
 
-    it('también los de otras bolsas de la lista curada', () => {
-      expect(quoteSessionDate('SXR8.DE', 'etf', new Date('2026-12-07T00:00:00Z'))).toBe(
+    it('también los demás de la lista curada', () => {
+      expect(quoteSessionDate('EXUS.L', 'etf', new Date('2026-12-07T00:00:00Z'))).toBe(
+        '2026-12-07',
+      );
+    });
+
+    it('un valor de Xetra que no está en la lista (SAP.DE) sigue la fecha de Nueva York', () => {
+      expect(quoteSessionDate('SAP.DE', 'stock', new Date('2026-12-08T01:30:00Z'))).toBe(
         '2026-12-07',
       );
     });

@@ -8,6 +8,13 @@ import type {
 
 import type { ProfileRow, QuoteSnapshot } from './fundamentals.types';
 
+/**
+ * Periodos anuales y trimestrales que se leen para calcular los ratios (y sus crecimientos). Los
+ * usan la pestaña Ratios y el filtro de acciones, para que den el mismo P/E y el mismo rendimiento.
+ */
+export const RATIOS_ANNUAL_ROWS = 3;
+export const RATIOS_QUARTER_ROWS = 8;
+
 /** Datos para {@link buildRatios}. */
 export interface BuildRatiosInput {
   /** Años, del más reciente al más antiguo. */
@@ -16,8 +23,8 @@ export interface BuildRatiosInput {
   quarter: readonly FinancialStatementRow[];
   /** Última cotización de la acción (`quotes_latest`), o `null` si no se sigue. */
   quote: QuoteSnapshot | null;
-  /** Perfil de la empresa, o `null` si todavía no hay. */
-  profile: ProfileRow | null;
+  /** Perfil de la empresa (basta con las acciones, la capitalización y la beta), o `null` si todavía no hay. */
+  profile: Pick<ProfileRow, 'marketCap' | 'sharesOutstanding' | 'beta'> | null;
   /** Cuándo cargó el worker el perfil de Finnhub (fecha del precio implícito del perfil). */
   profileFetchedAt: Date | null;
   /** Origen de las cotizaciones guardadas; `null` (sin valor registrado) cuenta como `real`. */

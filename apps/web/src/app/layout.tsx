@@ -9,6 +9,7 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { NotificationsProvider } from '@/lib/alerts/provider';
 import { FavoritesProvider } from '@/lib/favorites';
 import { SITE_NAME, TITLE_TEMPLATE } from '@/lib/site';
+import { WorkerStatusProvider } from '@/lib/worker-status';
 import './globals.css';
 
 const inter = Inter({
@@ -23,7 +24,7 @@ export const metadata: Metadata = {
     template: TITLE_TEMPLATE,
   },
   description:
-    'Cotizaciones, gráficos y análisis de acciones de EE.UU. en español: mercados, screener, calendario y noticias.',
+    'Cotizaciones, gráficos y análisis de acciones de EE.UU. en español: mercados, filtro de acciones, calendario y noticias.',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -43,22 +44,24 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           >
             Saltar al contenido
           </a>
-          <FavoritesProvider>
-            <NotificationsProvider>
-              <SiteHeader
-                marketBadge={
-                  <Suspense fallback={null}>
-                    <MarketDataBadge />
-                  </Suspense>
-                }
-              />
-              <main id="contenido" className="flex-1">
-                {children}
-              </main>
-              <SiteFooter />
-              <FavoritesNotice />
-            </NotificationsProvider>
-          </FavoritesProvider>
+          <WorkerStatusProvider>
+            <FavoritesProvider>
+              <NotificationsProvider>
+                <SiteHeader
+                  marketBadge={
+                    <Suspense fallback={null}>
+                      <MarketDataBadge />
+                    </Suspense>
+                  }
+                />
+                <main id="contenido" className="flex-1">
+                  {children}
+                </main>
+                <SiteFooter />
+                <FavoritesNotice />
+              </NotificationsProvider>
+            </FavoritesProvider>
+          </WorkerStatusProvider>
         </ThemeProvider>
       </body>
     </html>

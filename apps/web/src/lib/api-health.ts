@@ -1,4 +1,4 @@
-import type { HealthStatus, MarketDataKind } from '@invertir/shared';
+import type { HealthStatus, MarketDataKind, WorkerHealth } from '@invertir/shared';
 import { cache } from 'react';
 
 /** Estado normalizado de la API, pensado para mostrarlo en la interfaz. */
@@ -43,8 +43,12 @@ function isHealthStatus(value: unknown): value is HealthStatus {
  *   contesta 503 con un cuerpo válido, por eso no se trata como un error.
  * - `offline`: sin URL configurada, error de red, tiempo agotado, código HTTP inesperado o
  *   cuerpo que no es un `HealthStatus`.
+ *
+ * Sin caché: funciona igual en el servidor y en el navegador (es lo que sondea
+ * `lib/worker-status`). En el servidor, para no repetir la llamada dentro de una misma petición,
+ * se usa {@link getApiHealth}.
  */
-async function fetchApiHealth(): Promise<ApiHealthResult> {
+export async function fetchApiHealth(): Promise<ApiHealthResult> {
   const baseUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
   if (!baseUrl) return OFFLINE;
 
@@ -79,6 +83,16 @@ export const getApiHealth: () => Promise<ApiHealthResult> = cache(fetchApiHealth
 /** Origen de las cotizaciones según la API (`mock`, `real`), o `null` si no se sabe. */
 export function marketDataKindOf(result: ApiHealthResult): MarketDataKind | null {
   return result.health?.marketDataKind ?? null;
+}
+
+/**
+ * Estado del worker según la API. `unknown` si la API no responde, si no trae el campo `worker`
+ * (una API anterior) o si trae un valor que no se reconoce: en ninguno de esos casos se puede
+ * afirmar que esté apagado.
+ */
+export function workerStatusOf(result: ApiHealthResult): WorkerHealth['status'] {
+  const status: unknown = result.health?.worker?.status;
+  return status === 'up' || status === 'down' ? status : 'unknown';
 }
 
 /** Texto que se muestra al usuario para cada resultado. */

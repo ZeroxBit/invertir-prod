@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { ApiStatus } from './api-status';
 import { ApiStatusBadge } from './api-status-badge';
+import { WorkerDownNote } from './worker-down-note';
 
 export function SiteFooter() {
   return (
@@ -10,9 +11,12 @@ export function SiteFooter() {
           La información de este sitio es solo informativa y no constituye asesoría de inversión.
           Los datos pueden tener retraso.
         </p>
-        <Suspense fallback={<ApiStatusBadge state="checking" label="Comprobando API…" />}>
-          <ApiStatus />
-        </Suspense>
+        <div className="flex flex-col gap-1 md:shrink-0 md:items-end">
+          <Suspense fallback={<ApiStatusBadge state="checking" label="Comprobando API…" />}>
+            <ApiStatus />
+          </Suspense>
+          <WorkerDownNote />
+        </div>
       </div>
     </footer>
   );

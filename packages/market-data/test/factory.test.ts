@@ -257,10 +257,10 @@ describe('parseTrackedSymbols', () => {
   });
 
   it('admite los ETF irlandeses con sufijo de bolsa (como en .env.example)', () => {
-    expect(parseTrackedSymbols('aapl, cspx.l ,sxr8.de, EUR/USD')).toEqual([
+    expect(parseTrackedSymbols('aapl, cspx.l ,sap.de, EUR/USD')).toEqual([
       'AAPL',
       'CSPX.L',
-      'SXR8.DE',
+      'SAP.DE',
       'EUR/USD',
     ]);
   });
@@ -349,7 +349,7 @@ describe('createMarketDataProvider: live (Twelve Data + Alpha Vantage)', () => {
     const symbols = (await provider.listInstruments()).map((i) => i.symbol);
     expect(symbols).toContain('AAPL');
     expect(symbols).toContain('CSPX.L');
-    expect(symbols).toContain('SXR8.DE');
+    expect(symbols).toContain('EXUS.L');
     // El catálogo y la búsqueda irlandeses son locales: Alpha Vantage no recibe peticiones.
     expect(stub.calls.some((c) => c.url.hostname === 'www.alphavantage.co')).toBe(false);
   });

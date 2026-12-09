@@ -55,7 +55,7 @@ describe('sectionOf', () => {
     ['XLK', 'etf', 'etfs'],
     ['CSPX.L', 'etf', 'irish-etfs'],
     ['VUAA.L', 'etf', 'irish-etfs'],
-    ['SXR8.DE', 'etf', 'irish-etfs'],
+    ['EXUS.L', 'etf', 'irish-etfs'],
     ['EUR/USD', 'forex', 'forex'],
     ['BTC/USD', 'crypto', 'crypto'],
   ] as const)('%s (%s) va en la sección %s', (symbol, type, expected) => {

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithFavorites, setupFavorites } from '@/components/favorites/test-helpers';
 import { makeAlert, makeAlertsResponse } from '@/lib/alerts/test-utils';
 import { RealtimeClient, setRealtimeClient } from '@/lib/realtime';
 import { FakeSocket } from '@/lib/realtime/test-utils';
@@ -124,7 +125,7 @@ describe('InstrumentHeader: botones de alertas y portafolio', () => {
     const badge = screen.getByText('Cierre diario');
     const name = screen.getByText('Apple Inc.');
     const data = screen.getByText(/^Divisa: /);
-    // Orden en el móvil: símbolo (con la estrella) y etiqueta; nombre; datos; y después los botones.
+    // Orden en el móvil: símbolo y etiqueta; nombre; datos; y después los botones.
     expect(follows(heading, badge)).toBe(true);
     expect(follows(badge, name)).toBe(true);
     expect(follows(name, data)).toBe(true);
@@ -195,5 +196,137 @@ describe('InstrumentHeader: botones de alertas y portafolio', () => {
     expect(dialog.textContent).toContain('Apple Inc.');
     // Con el instrumento puesto no hay buscador.
     expect(screen.queryByRole('combobox', { name: 'Buscar instrumentos' })).toBeNull();
+  });
+});
+
+describe('InstrumentHeader: favoritos', () => {
+  const actions = () => within(screen.getByTestId('instrument-actions'));
+  const buttonNames = () =>
+    within(screen.getByTestId('instrument-actions'))
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+
+  it('el botón «Añadir a favoritos» es el PRIMERO de la fila de acciones, antes de «Crear alerta» y «Añadir al portafolio»', async () => {
+    const { store } = setupFavorites([]);
+    renderWithFavorites(<InstrumentHeader instrument={makeInstrument()} />, store);
+
+    expect(buttonNames()).toEqual(['Añadir a favoritos', 'Crear alerta', 'Añadir al portafolio']);
+    await waitFor(() => expect(getAlerts).toHaveBeenCalled());
+  });
+
+  it('ya no hay una estrella suelta junto al título', async () => {
+    const { store } = setupFavorites([]);
+    renderWithFavorites(<InstrumentHeader instrument={makeInstrument()} />, store);
+
+    const titleRow = screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;
+    expect(within(titleRow).queryByRole('button')).toBeNull();
+    expect(titleRow.querySelector('svg')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Añadir AAPL a favoritos' })).toBeNull();
+    await waitFor(() => expect(getAlerts).toHaveBeenCalled());
+  });
+
+  it('con favorito: «En favoritos», pulsado, con estrella llena y título «Quitar de favoritos»', async () => {
+    const { store } = setupFavorites(['AAPL']);
+    renderWithFavorites(<InstrumentHeader instrument={makeInstrument()} />, store);
+
+    const favorite = actions().getByRole('button', { name: 'En favoritos' });
+    expect(favorite.getAttribute('aria-pressed')).toBe('true');
+    expect(favorite.title).toBe('Quitar de favoritos');
+    expect(favorite.querySelector('svg')?.getAttribute('fill')).toBe('currentColor');
+    expect(favorite.querySelector('svg')?.getAttribute('class')).toContain('text-accent');
+    await waitFor(() => expect(getAlerts).toHaveBeenCalled());
+  });
+
+  it('añade y quita con el mismo botón, con los datos del instrumento para "Mis favoritos"', async () => {
+    const { api, store } = setupFavorites([]);
+    renderWithFavorites(<InstrumentHeader instrument={makeInstrument()} />, store);
+
+    await act(async () => {
+      fireEvent.click(actions().getByRole('button', { name: 'Añadir a favoritos' }));
+      await store.settled();
+    });
+    expect(actions().getByRole('button', { name: 'En favoritos' })).toBeTruthy();
+    expect(api.callsOf('add')).toEqual(['AAPL']);
+    expect(store.getSnapshot().items.map((item) => item.instrument.symbol)).toEqual(['AAPL']);
+
+    await act(async () => {
+      fireEvent.click(actions().getByRole('button', { name: 'En favoritos' }));
+      await store.settled();
+    });
+    expect(actions().getByRole('button', { name: 'Añadir a favoritos' })).toBeTruthy();
+    expect(api.callsOf('remove')).toEqual(['AAPL']);
+    await waitFor(() => expect(getAlerts).toHaveBeenCalled());
+  });
+
+  it('con el tope de 30, el botón se deshabilita y lo explica a su lado', async () => {
+    const { store } = setupFavorites(Array.from({ length: 30 }, (_, index) => `S${index}`));
+    renderWithFavorites(<InstrumentHeader instrument={makeInstrument()} />, store);
+
+    const blocked = actions().getByRole('button', {
+      name: 'Añadir a favoritos',
+    }) as HTMLButtonElement;
+    expect(blocked.disabled).toBe(true);
+    expect(blocked.title).toBe('Máximo 30 favoritos');
+    expect(actions().getByText('Máximo 30 favoritos').className).not.toContain('sr-only');
+    // Los otros botones siguen activos.
+    expect(
+      (actions().getByRole('button', { name: 'Crear alerta' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+    await waitFor(() => expect(getAlerts).toHaveBeenCalled());
+  });
+
+  it('un ETF también se puede marcar', async () => {
+    const { store } = setupFavorites([]);
+    renderWithFavorites(
+      <InstrumentHeader instrument={makeInstrument({ symbol: 'SPY', type: 'etf' })} />,
+      store,
+    );
+
+    expect(buttonNames()).toEqual(['Añadir a favoritos', 'Crear alerta', 'Añadir al portafolio']);
+    await waitFor(() => expect(getAlerts).toHaveBeenCalled());
+  });
+
+  it.each([
+    ['una divisa', makeForex(), ['Crear alerta']],
+    ['un índice', makeInstrument({ symbol: 'SPX', type: 'index' }), []],
+    [
+      'una criptomoneda',
+      makeInstrument({ symbol: 'BTC/USD', type: 'crypto' }),
+      ['Crear alerta', 'Añadir al portafolio'],
+    ],
+  ] as const)(
+    'con %s no hay botón de favoritos (solo los otros que admite)',
+    (_name, instrument, rest) => {
+      const { store } = setupFavorites([]);
+      renderWithFavorites(<InstrumentHeader instrument={instrument} />, store);
+
+      expect(screen.queryByRole('button', { name: /favoritos/ })).toBeNull();
+      expect(
+        within(screen.getByTestId('instrument-actions'))
+          .queryAllByRole('button')
+          .map((button) => button.textContent),
+      ).toEqual(rest);
+    },
+  );
+
+  it('sin proveedor de favoritos no hay botón de favoritos', async () => {
+    render(<InstrumentHeader instrument={makeInstrument()} />);
+
+    expect(screen.queryByRole('button', { name: /favoritos/ })).toBeNull();
+    expect(buttonNames()).toEqual(['Crear alerta', 'Añadir al portafolio']);
+    await waitFor(() => expect(getAlerts).toHaveBeenCalled());
+  });
+
+  it('un instrumento sin seguimiento se puede marcar igual (al marcarlo el worker lo empieza a seguir)', async () => {
+    const { store } = setupFavorites([]);
+    renderWithFavorites(
+      <InstrumentHeader
+        instrument={makeInstrument({ tracked: false, quote: null, stats: null })}
+      />,
+      store,
+    );
+
+    expect(actions().getByRole('button', { name: 'Añadir a favoritos' })).toBeTruthy();
+    await waitFor(() => expect(getAlerts).toHaveBeenCalled());
   });
 });

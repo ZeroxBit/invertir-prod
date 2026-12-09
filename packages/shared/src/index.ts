@@ -9,6 +9,7 @@ export * from './markets';
 export * from './news';
 export * from './portfolio';
 export * from './realtime';
+export * from './screener';
 export * from './slugs';
 export * from './symbols';
 export * from './technical';

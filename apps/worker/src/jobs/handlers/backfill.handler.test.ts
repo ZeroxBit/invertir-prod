@@ -65,7 +65,7 @@ describe('BackfillHandler', () => {
   });
 
   it('los ETF irlandeses nunca piden velas de 1 minuto', async () => {
-    const { world, handler } = await setup(['CSPX.L', 'SXR8.DE']);
+    const { world, handler } = await setup(['CSPX.L', 'EXUS.L']);
 
     await handler.run();
 
